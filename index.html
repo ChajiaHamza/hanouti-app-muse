@@ -39,6 +39,14 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
+/* بلا تحديد أزرق للنص عند الضغط/الضغط المطوّل: الواجهة ما كتتحددش،
+   والكتابة في الخانات كتبقى قابلة للتحديد. وإلا تحدد شي نص، اللون ديال التطبيق. */
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text}
+::selection{background:var(--teal-800);color:#fff}
+input::selection,textarea::selection{background:var(--teal-800);color:#fff}
+button:focus-visible,[role="button"]:focus-visible,a:focus-visible{
+  outline:2px solid var(--amber-500);outline-offset:2px}
 html,body{margin:0;padding:0}
 body{
   font-family:"Cairo","Tajawal","Segoe UI",Tahoma,system-ui,sans-serif;
@@ -102,7 +110,11 @@ svg.ic{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-wid
 .hero-amount{font-size:2.35rem;font-weight:900;line-height:1.25;position:relative;z-index:1}
 .hero-amount .cur{font-size:1rem;font-weight:700;color:var(--amber-500)}
 .hero-row{display:flex;gap:10px;margin-top:14px;position:relative;z-index:1}
-.hero-stat{flex:1;background:rgba(255,255,255,.11);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:10px 12px}
+.hero-stat{flex:1;background:rgba(255,255,255,.11);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:10px 12px;
+  transition:transform .15s,border-color .15s,box-shadow .15s}
+.hero-stat[role="button"]{cursor:pointer}
+.hero-stat.selected{border-color:var(--amber-500);box-shadow:inset 0 0 0 2px var(--amber-500),0 10px 24px rgba(0,0,0,.28);
+  transform:translateY(-3px)}
 .hero-stat .k{font-size:.74rem;color:#bfe3da}
 .hero-stat .v{font-weight:800;font-size:1.05rem;display:flex;align-items:center;gap:6px}
 .eye-btn{color:#bfe3da;padding:2px;display:grid;place-items:center}
@@ -110,7 +122,15 @@ svg.ic{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-wid
 
 .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(min-width:640px){.grid-2{grid-template-columns:repeat(4,1fr)}}
-.stat-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px}
+.stat-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;
+  transition:transform .15s,border-color .15s,box-shadow .15s}
+.stat-card[role="button"]{cursor:pointer}
+/* البطاقة المختارة: إطار واضح ورفعة خفيفة باش تبان هي اللي تخيّرات */
+.stat-card.selected{border-color:var(--amber-500);
+  box-shadow:inset 0 0 0 2px var(--amber-500),0 12px 28px rgba(8,77,71,.18);
+  transform:translateY(-3px)}
+button.stat-card:active{border-color:var(--amber-500);
+  box-shadow:inset 0 0 0 2px var(--amber-500),0 12px 28px rgba(8,77,71,.18)}
 .stat-ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;margin-bottom:8px}
 .stat-ic svg{width:20px;height:20px}
 .stat-ic.teal{background:var(--teal-50);color:var(--teal-800)}
@@ -141,7 +161,8 @@ svg.ic{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-wid
 .list{display:flex;flex-direction:column;gap:10px}
 .row-item{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);
   padding:12px 14px;display:flex;align-items:center;gap:12px;width:100%;text-align:start;transition:transform .1s}
-button.row-item:active{transform:scale(.985)}
+button.row-item:active{transform:scale(.985);border-color:var(--amber-500);
+  box-shadow:inset 0 0 0 2px var(--amber-500),var(--shadow)}
 .row-main{flex:1;min-width:0}
 .row-title{font-weight:800;color:var(--ink);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .row-sub{font-size:.82rem;color:var(--ink-2);margin-top:1px}
@@ -305,7 +326,8 @@ button.row-item:active{transform:scale(.985)}
 .total-line.grand{font-size:1.22rem;font-weight:900;color:var(--teal-950);border-top:2px solid var(--line);margin-top:6px;padding-top:13px}
 .pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .pick-item{background:var(--card);border:1.5px solid var(--line);border-radius:15px;padding:12px;text-align:start;box-shadow:var(--shadow)}
-.pick-item:active{transform:scale(.97)}
+.pick-item:active{transform:scale(.97);border-color:var(--amber-500);
+  box-shadow:inset 0 0 0 2px var(--amber-500),var(--shadow)}
 .pick-item .pn{font-weight:800;font-size:.92rem;line-height:1.4}
 .pick-item .pp{color:var(--teal-800);font-weight:900;margin-top:3px}
 .pick-item.out{opacity:.45}
@@ -3747,6 +3769,7 @@ function render() {
     more:viewMore, purchase:viewPurchase, adjust:viewAdjust, reports:viewReports,
     archive:viewArchive, labels:viewLabels, plans:viewPlans, settings:viewSettings};
   (views[UI.route] || viewHome)($('#view'));
+  bindSelectableCards($('#view'));
   persistCart();
   if (restoreScrollY !== null) {
     const y = restoreScrollY; restoreScrollY = null;
@@ -3874,6 +3897,35 @@ function lowStockListText() {
   return [`لائحة الشراء — ${S.settings.shopName} (${fmtDateShort(Date.now())})`, ...lines].join('\n');
 }
 function bindGo(root) { $$('[data-go]', root).forEach(b => b.onclick = () => go(b.dataset.go)); }
+/* بطاقات الأرقام: الضغط عليها كيختارها بإطار ورفعة خفيفة (بلا تحديد أزرق للنص)،
+   والضغط على وحدة أخرى كيحيّد الاختيار من اللي قبلها في نفس المجموعة. */
+function toggleSelectedCard(card, siblings) {
+  const was = card.classList.contains('selected');
+  siblings.forEach(c => { c.classList.remove('selected'); c.setAttribute('aria-pressed', 'false'); });
+  if (!was) { card.classList.add('selected'); card.setAttribute('aria-pressed', 'true'); }
+  return !was;
+}
+function bindSelectableCards(root) {
+  if (!root || !root.querySelectorAll) return;
+  root.querySelectorAll('.stat-card, .hero-stat').forEach(card => {
+    if (card.tagName === 'BUTTON' || card.dataset.selectBound) return; // أزرار التنقل كتبقى كيف هي
+    if (card.querySelector && card.querySelector('button, a, input, select, textarea')) return;
+    card.dataset.selectBound = '1';
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', '0');
+    card.setAttribute('aria-pressed', 'false');
+    const pick = (e) => {
+      if (e.target.closest && e.target.closest('button, a, input, select, textarea')) return;
+      const group = card.parentElement
+        ? [...card.parentElement.querySelectorAll('.stat-card, .hero-stat')] : [card];
+      toggleSelectedCard(card, group);
+    };
+    card.addEventListener('click', pick);
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e); }
+    });
+  });
+}
 function thumbHtml(p) {
   return p.photo ? `<img class="thumb" src="${p.photo}" alt="">`
     : `<span class="thumb-ph">${esc(initials(p.name))}</span>`;
@@ -4161,18 +4213,26 @@ function openProductForm(existing=null, opts={}) {
     }
   });
 }
+/* آخر حركات المنتوج: الأحدث لفوق. خاص كل حركة تحمل وقت إنشاء السجل الأصلي،
+   وإلا حركات نفس النهار (شراء بتاريخ منتصف الليل) كتبقى بترتيب الإدخال. */
+function productMovements(id) {
+  return [
+    ...S.purchases.flatMap(pu => pu.items.filter(l=>l.productId===id)
+      .map(l=>({date:pu.date, createdAt:pu.createdAt, updatedAt:pu.updatedAt, id:pu.id,
+        txt:`دخول سلعة${pu.supplier ? ' من ' + pu.supplier : ''}`, delta:'+'+fmt(l.qty), cls:'pos'}))),
+    ...S.adjustments.filter(a=>a.productId===id)
+      .map(a=>({date:a.date, createdAt:a.createdAt, updatedAt:a.updatedAt, id:a.id,
+        txt:`${a.reason}${a.note?' — '+a.note:''}`, delta:(a.delta>0?'+':'')+fmt(a.delta), cls:a.delta>=0?'pos':'neg'})),
+    ...S.sales.flatMap(s => s.items.filter(l=>l.productId===id)
+      .map(l=>({date:s.date, createdAt:s.createdAt, updatedAt:s.updatedAt, id:s.id,
+        txt:`بيع #${s.no}`, delta:'-'+fmt(l.qty-(l.returnedQty||0)), cls:'neg'})))
+  ].sort(byNewest).slice(0,8);
+}
 function openProductDetail(id) {
   const p = productById(id); if (!p) return;
   const sold = S.sales.reduce((a,s)=>a+s.items.filter(l=>l.productId===id)
     .reduce((x,l)=>x+l.qty-(l.returnedQty||0),0),0);
-  const history = [
-    ...S.purchases.flatMap(pu => pu.items.filter(l=>l.productId===id)
-      .map(l=>({date:pu.date, txt:`دخول سلعة${pu.supplier ? ' من ' + pu.supplier : ''}`, delta:'+'+fmt(l.qty), cls:'pos'}))),
-    ...S.adjustments.filter(a=>a.productId===id)
-      .map(a=>({date:a.date, txt:`${a.reason}${a.note?' — '+a.note:''}`, delta:(a.delta>0?'+':'')+fmt(a.delta), cls:a.delta>=0?'pos':'neg'})),
-    ...S.sales.flatMap(s => s.items.filter(l=>l.productId===id)
-      .map(l=>({date:s.date, txt:`بيع #${s.no}`, delta:'-'+fmt(l.qty-(l.returnedQty||0)), cls:'neg'})))
-  ].sort(byNewest).slice(0,8);
+  const history = productMovements(id);
   openSheet(p.name, `
     <div style="display:flex;gap:14px;align-items:center;margin-bottom:16px">
       ${p.photo ? `<img class="thumb" style="width:74px;height:74px;border-radius:18px" src="${p.photo}" alt="">`

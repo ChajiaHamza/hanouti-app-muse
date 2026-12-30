@@ -255,6 +255,36 @@ const tests=`
   S.purchases=savedPurchases; S.sales=savedSales;
   const wrapped=[{date:day,p:{id:'a',createdAt:1}},{date:day,p:{id:'b',createdAt:2}}].sort(byNewest);
   ok('wrapped events tie-break by createdAt', wrapped[0].p.id==='b');
+  // آخر حركات المنتوج: الأحدث لفوق حتى إلا كان الشراء بتاريخ منتصف الليل
+  {
+    const keep={purchases:S.purchases,sales:S.sales,adjustments:S.adjustments};
+    S.purchases=[{id:'mp1',supplier:'مورد',date:day,createdAt:day+1000,updatedAt:day+1000,
+      items:[{productId:'px',qty:10}],total:100,paid:100}];
+    S.adjustments=[{id:'ma1',productId:'px',date:day,createdAt:day+2000,updatedAt:day+2000,
+      reason:'جرد',note:'',delta:-1}];
+    S.sales=[{id:'ms1',no:9,date:day,createdAt:day+3000,updatedAt:day+3000,
+      items:[{productId:'px',qty:2,returnedQty:0}]}];
+    const mv=productMovements('px');
+    ok('product movements newest first same day',
+      mv.map(x=>x.txt).join(',')==='بيع #9,جرد,دخول سلعة من مورد');
+    ok('product movements carry createdAt', mv[0].createdAt===day+3000&&mv[2].createdAt===day+1000);
+    Object.assign(S,keep);
+  }
+  // اختيار بطاقة الأرقام: وحدة مختارة في المجموعة، والضغط عليها ثاني كيحيّد الاختيار
+  {
+    const mkCard=()=>{ const cls=new Set(); return {attrs:{},
+      classList:{add:c=>cls.add(c),remove:c=>cls.delete(c),contains:c=>cls.has(c)},
+      setAttribute(k,v){this.attrs[k]=v}}; };
+    const c1=mkCard(), c2=mkCard(), c3=mkCard(), group=[c1,c2,c3];
+    ok('card select marks pressed', toggleSelectedCard(c2,group)===true&&
+      c2.classList.contains('selected')&&c2.attrs['aria-pressed']==='true'&&
+      !c1.classList.contains('selected'));
+    ok('card select moves within group', toggleSelectedCard(c3,group)===true&&
+      c3.classList.contains('selected')&&!c2.classList.contains('selected')&&
+      c2.attrs['aria-pressed']==='false');
+    ok('card re-tap deselects', toggleSelectedCard(c3,group)===false&&
+      !c3.classList.contains('selected')&&c3.attrs['aria-pressed']==='false');
+  }
   // صافي نقدي موحّد: نفس أرقام فيديو حمزة (ملخص الفترة vs الفلوس والتقارير)
   {
     const keep={sales:S.sales,purchases:S.purchases,supplierPayments:S.supplierPayments,
@@ -328,3 +358,15 @@ const tests=`
 })();`;
 sandbox.makeElStub=makeEl; sandbox.process=process;
 vm.runInContext(src+tests,sandbox);
+// ستايل: بلا تحديد أزرق، والبطاقة المختارة بإطار ورفعة
+const css=fs.readFileSync(path.join(__dirname,'..','styles.css'),'utf8');
+const cssOk=[
+  ['no tap highlight', css.includes('-webkit-tap-highlight-color:transparent')],
+  ['ui text not selectable', /body\{[^}]*user-select:none/.test(css)],
+  ['inputs stay selectable', /input,textarea,select,\[contenteditable\]\{[^}]*user-select:text/.test(css)],
+  ['selection in app colors', css.includes('::selection{background:var(--teal-800)')],
+  ['selected stat card frame+lift', /\.stat-card\.selected\{[^}]*inset 0 0 0 2px var\(--amber-500\)[^}]*translateY\(-3px\)/.test(css)],
+  ['selected hero stat frame+lift', /\.hero-stat\.selected\{[^}]*translateY\(-3px\)/.test(css)],
+];
+cssOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' css: '+n));
+if(cssOk.some(([,c])=>!c)) process.exitCode=1;

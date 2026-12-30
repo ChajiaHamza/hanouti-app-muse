@@ -845,6 +845,7 @@ function render() {
     more:viewMore, purchase:viewPurchase, adjust:viewAdjust, reports:viewReports,
     archive:viewArchive, labels:viewLabels, plans:viewPlans, settings:viewSettings};
   (views[UI.route] || viewHome)($('#view'));
+  bindSelectableCards($('#view'));
   persistCart();
   if (restoreScrollY !== null) {
     const y = restoreScrollY; restoreScrollY = null;
@@ -972,6 +973,35 @@ function lowStockListText() {
   return [`لائحة الشراء — ${S.settings.shopName} (${fmtDateShort(Date.now())})`, ...lines].join('\n');
 }
 function bindGo(root) { $$('[data-go]', root).forEach(b => b.onclick = () => go(b.dataset.go)); }
+/* بطاقات الأرقام: الضغط عليها كيختارها بإطار ورفعة خفيفة (بلا تحديد أزرق للنص)،
+   والضغط على وحدة أخرى كيحيّد الاختيار من اللي قبلها في نفس المجموعة. */
+function toggleSelectedCard(card, siblings) {
+  const was = card.classList.contains('selected');
+  siblings.forEach(c => { c.classList.remove('selected'); c.setAttribute('aria-pressed', 'false'); });
+  if (!was) { card.classList.add('selected'); card.setAttribute('aria-pressed', 'true'); }
+  return !was;
+}
+function bindSelectableCards(root) {
+  if (!root || !root.querySelectorAll) return;
+  root.querySelectorAll('.stat-card, .hero-stat').forEach(card => {
+    if (card.tagName === 'BUTTON' || card.dataset.selectBound) return; // أزرار التنقل كتبقى كيف هي
+    if (card.querySelector && card.querySelector('button, a, input, select, textarea')) return;
+    card.dataset.selectBound = '1';
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', '0');
+    card.setAttribute('aria-pressed', 'false');
+    const pick = (e) => {
+      if (e.target.closest && e.target.closest('button, a, input, select, textarea')) return;
+      const group = card.parentElement
+        ? [...card.parentElement.querySelectorAll('.stat-card, .hero-stat')] : [card];
+      toggleSelectedCard(card, group);
+    };
+    card.addEventListener('click', pick);
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e); }
+    });
+  });
+}
 function thumbHtml(p) {
   return p.photo ? `<img class="thumb" src="${p.photo}" alt="">`
     : `<span class="thumb-ph">${esc(initials(p.name))}</span>`;
@@ -1259,18 +1289,26 @@ function openProductForm(existing=null, opts={}) {
     }
   });
 }
+/* آخر حركات المنتوج: الأحدث لفوق. خاص كل حركة تحمل وقت إنشاء السجل الأصلي،
+   وإلا حركات نفس النهار (شراء بتاريخ منتصف الليل) كتبقى بترتيب الإدخال. */
+function productMovements(id) {
+  return [
+    ...S.purchases.flatMap(pu => pu.items.filter(l=>l.productId===id)
+      .map(l=>({date:pu.date, createdAt:pu.createdAt, updatedAt:pu.updatedAt, id:pu.id,
+        txt:`دخول سلعة${pu.supplier ? ' من ' + pu.supplier : ''}`, delta:'+'+fmt(l.qty), cls:'pos'}))),
+    ...S.adjustments.filter(a=>a.productId===id)
+      .map(a=>({date:a.date, createdAt:a.createdAt, updatedAt:a.updatedAt, id:a.id,
+        txt:`${a.reason}${a.note?' — '+a.note:''}`, delta:(a.delta>0?'+':'')+fmt(a.delta), cls:a.delta>=0?'pos':'neg'})),
+    ...S.sales.flatMap(s => s.items.filter(l=>l.productId===id)
+      .map(l=>({date:s.date, createdAt:s.createdAt, updatedAt:s.updatedAt, id:s.id,
+        txt:`بيع #${s.no}`, delta:'-'+fmt(l.qty-(l.returnedQty||0)), cls:'neg'})))
+  ].sort(byNewest).slice(0,8);
+}
 function openProductDetail(id) {
   const p = productById(id); if (!p) return;
   const sold = S.sales.reduce((a,s)=>a+s.items.filter(l=>l.productId===id)
     .reduce((x,l)=>x+l.qty-(l.returnedQty||0),0),0);
-  const history = [
-    ...S.purchases.flatMap(pu => pu.items.filter(l=>l.productId===id)
-      .map(l=>({date:pu.date, txt:`دخول سلعة${pu.supplier ? ' من ' + pu.supplier : ''}`, delta:'+'+fmt(l.qty), cls:'pos'}))),
-    ...S.adjustments.filter(a=>a.productId===id)
-      .map(a=>({date:a.date, txt:`${a.reason}${a.note?' — '+a.note:''}`, delta:(a.delta>0?'+':'')+fmt(a.delta), cls:a.delta>=0?'pos':'neg'})),
-    ...S.sales.flatMap(s => s.items.filter(l=>l.productId===id)
-      .map(l=>({date:s.date, txt:`بيع #${s.no}`, delta:'-'+fmt(l.qty-(l.returnedQty||0)), cls:'neg'})))
-  ].sort(byNewest).slice(0,8);
+  const history = productMovements(id);
   openSheet(p.name, `
     <div style="display:flex;gap:14px;align-items:center;margin-bottom:16px">
       ${p.photo ? `<img class="thumb" style="width:74px;height:74px;border-radius:18px" src="${p.photo}" alt="">`
