@@ -4681,8 +4681,9 @@ function openDayClose() {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px">
       <button class="btn btn-ghost" id="dcPrint">${icon('printer')} طبع</button>
       <a class="btn btn-primary" target="_blank" rel="noopener"
-        href="https://wa.me/?text=${encodeURIComponent(dayCloseText())}">${icon('whatsapp')} صيفط واتساب</a>
-    </div>`, (root) => {
+        href="https://wa.me/?text=${encodeURIComponent(dayCloseText())}">${icon('whatsapp')} شارك الملخص في واتساب</a>
+    </div>
+    <div class="muted small" style="margin-top:10px;text-align:center;line-height:1.7">غادي يتحل واتساب وتختار شكون تصيفط ليه (راسك، شريكك ولا المحاسب)</div>`, (root) => {
     $('#dcPrint',root).onclick = () => printHtml(dayClosePrintHtml());
   });
 }
