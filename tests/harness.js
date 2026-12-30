@@ -1,0 +1,191 @@
+/* اختبارات وظيفية بلا متصفح: DOM وهمي خفيف + منطق التطبيق الحقيقي */
+const fs=require('fs'), vm=require('vm'), path=require('path');
+function makeEl(){ const el={children:[],style:{},dataset:{},classList:{add(){},remove(){},toggle(){}},hidden:false,
+  _html:'',textContent:'',value:'',checked:false,
+  set innerHTML(v){this._html=v}, get innerHTML(){return this._html},
+  querySelector:()=>makeEl(), querySelectorAll:()=>[], addEventListener(){}, appendChild(c){this.children.push(c)},
+  focus(){}, setSelectionRange(){}, click(){}, remove(){}}; return el; }
+const store={};
+const sandbox={console,setTimeout,clearTimeout,setInterval,clearInterval,Date,Math,JSON,Promise,Intl,
+  crypto:require('crypto').webcrypto, TextEncoder,TextDecoder,btoa:s=>Buffer.from(s,'binary').toString('base64'),
+  atob:s=>Buffer.from(s,'base64').toString('binary'), URL, Blob:class{}, navigator:{onLine:true},
+  localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=v},
+  qrcode:()=>({addData(){},make(){},getModuleCount:()=>2,isDark:()=>false}),
+  document:{querySelector:()=>makeEl(),querySelectorAll:()=>[],createElement:()=>makeEl(),
+    addEventListener(){},body:makeEl()},
+  location:{protocol:'file:'}};
+sandbox.window=sandbox; sandbox.window.addEventListener=()=>{}; sandbox.window.matchMedia=()=>({matches:false});
+vm.createContext(sandbox);
+const src=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
+const tests=`
+;(async () => {
+  const T=[]; const ok=(name,cond)=>T.push([name,!!cond]);
+  S = blankState(); seedDemo();
+  ok('seed products', S.products.length===14);
+  ok('demo barcode', findByAnyCode('6111242100017')?.name.includes('زيت'));
+  ok('find by HNT code', findByAnyCode(S.products[0].code)===S.products[0]);
+  ok('expiring soon includes milk', expiringSoon().some(p=>p.name.includes('حليب')));
+  ok('supplier debt demo 300', totalSupplierDebt()===300);
+  ok('supplier balance row', supplierBalances()[0].balance===300);
+  // تخليص مورد
+  S.supplierPayments.push(newRec({supplier:supplierBalances()[0].supplier,amount:120,note:'',date:Date.now()}));
+  ok('supplier debt after pay 180', totalSupplierDebt()===180);
+  // تخفيض
+  const oil=S.products[0]; UI.cart=[{productId:oil.id,qty:2}]; UI.discountMode='amount'; UI.discountValue='10';
+  ok('cart subtotal 150', cartSubtotal()===150);
+  ok('cart total 140', cartTotal()===140);
+  UI.discountMode='pct'; UI.discountValue='10';
+  ok('cart pct discount 15', cartDiscount()===15 && cartTotal()===135);
+  UI.discountMode='amount'; UI.discountValue='10';
+  const qtyBefore=oil.qty;
+  completeSale({type:'cash',paid:140,customerId:null});
+  const sale=S.sales[S.sales.length-1];
+  ok('sale subtotal/discount/total', sale.subtotal===150&&sale.discount===10&&sale.total===140);
+  ok('stock decreased', oil.qty===qtyBefore-2);
+  ok('sale profit (75-62)*2-10=16', saleProfit(sale)===16);
+  ok('discount cleared', UI.discountValue===''&&UI.cart.length===0);
+  // إرجاع مع تخفيض: قيمة وحدة = 75*140/150=70
+  sale.items[0].returnedQty=1; sale.returnedTotal=70;
+  ok('sale net after return 70', saleNet(sale)===70);
+  ok('profit after return 13-5=8', saleProfit(sale)===8);
+  // ترحيل حالة قديمة
+  const old=JSON.parse(JSON.stringify(S));
+  delete old.supplierPayments; old.purchases.forEach(p=>delete p.paid);
+  old.sales.forEach(x=>{delete x.discount;delete x.subtotal});
+  old.products.forEach(p=>{delete p.barcode;delete p.expiry});
+  const mig=normalizeState(old);
+  ok('migration supplierPayments', Array.isArray(mig.supplierPayments));
+  ok('migration purchase paid=total', mig.purchases[0].paid===mig.purchases[0].total);
+  ok('migration sale defaults', mig.sales[0].discount===0&&mig.sales[0].subtotal===mig.sales[0].total);
+  ok('migration product defaults', mig.products[0].barcode===''&&mig.products[0].expiry===null);
+  ok('QR codes unique', new Set(S.meta.usedCodes).size===S.meta.usedCodes.length);
+  // الدخول بالإيميل
+  S.settings.accountEmail=''; S.settings.accountPassHash=null; S.settings.authSession=null;
+  let r=await Auth.email('bad','12345678'); ok('auth bad email rejected', !!r.error);
+  r=await Auth.email('hamza@test.ma','short'); ok('auth short pass rejected', !!r.error);
+  r=await Auth.email('hamza@test.ma','password123'); ok('auth create ok', r.ok&&r.created);
+  ok('auth session persisted', Auth.current().method==='email');
+  Auth.signOut(); ok('auth signout', Auth.current()===null);
+  r=await Auth.email('hamza@test.ma','wrongpass'); ok('auth wrong pass rejected', !!r.error);
+  r=await Auth.email('other@test.ma','password123'); ok('auth other email rejected', !!r.error);
+  r=await Auth.email('hamza@test.ma','password123'); ok('auth signin ok', r.ok&&!r.created);
+  // بلا هاتف وبلا دخول بلا حساب: غير Google/Facebook/إيميل
+  ok('no phone sign-in method', typeof Auth.phoneRequest==='undefined' && typeof Auth.phoneContinue==='undefined');
+  ok('no guest method', typeof Auth.guest==='undefined');
+  S.settings.authSession={method:'guest',identifier:'',at:Date.now()};
+  ok('guest session blocked', Auth.current()===null && S.settings.authSession===null);
+  S.settings.authSession={method:'phone',identifier:'0612345678',at:Date.now()};
+  ok('phone session blocked', Auth.current()===null && S.settings.authSession===null);
+  ok('google pending', Auth.provider('google').pending===true);
+  ok('facebook pending', Auth.provider('facebook').pending===true);
+  // إقفال اليوم + CSV + لائحة الشراء
+  const dc=dayCloseData(); ok('day close computes', typeof dc.cashIn==='number'&&dc.st.count>=1);
+  ok('day close text', dayCloseText().includes('إقفال اليوم'));
+  ok('low stock text', lowStockListText().includes('لائحة الشراء'));
+  ok('csv cell escape', csvCell('a"b')==='"a""b"');
+  // إخفاء الربح على البائع في كل الشاشات
+  S.settings.hideProfit=true;
+  ok('profitHidden on', profitHidden()===true);
+  ok('pMoney masks', pMoney(123)==='••••••' && pFmt(123)==='••••');
+  ok('day close text hides profit', !dayCloseText().includes('الربح ديال اليوم'));
+  ok('day close print hides profit', !dayClosePrintHtml().includes('الربح ديال اليوم'));
+  ok('day close print branded table', dayClosePrintHtml().includes('pdoc-head') && dayClosePrintHtml().includes('الصافي النقدي اليوم'));
+  const elP=makeElStub(); viewProducts(elP);
+  ok('products hide buy/profit', elP.innerHTML.includes('••••') && !elP.innerHTML.includes('شراء <span class="num">'+fmt(S.products[0].buy)));
+  const elR=makeElStub(); viewReports(elR);
+  ok('reports hide profit', elR.innerHTML.includes('••••••'));
+  S.settings.hideProfit=false;
+  ok('pMoney shows when off', pMoney(123).includes('123'));
+  ok('day close text shows profit when off', dayCloseText().includes('الربح ديال اليوم'));
+  ok('day close print shows profit when off', dayClosePrintHtml().includes('الربح ديال اليوم'));
+  ok('receipt print thermal branded', receiptPrintHtml(sale).includes('pdoc-receipt') && receiptPrintHtml(sale).includes('وصل بيع'));
+  // كتابة الكمية نيشان في السلة
+  UI.cart=[{productId:S.products[0].id, qty:1}];
+  ok('setCartQty direct', setCartQty(S.products[0].id,'22')===true && UI.cart[0].qty===Math.min(22,S.products[0].qty));
+  ok('setCartQty decimal', setCartQty(S.products[0].id,'2.5')===true && UI.cart[0].qty===2.5);
+  ok('setCartQty invalid keeps', setCartQty(S.products[0].id,'abc')===false && UI.cart[0].qty===2.5);
+  ok('setCartQty zero removes', setCartQty(S.products[0].id,'0')===true && UI.cart.length===0);
+  // زيد السلعة لمنتوج سالا (من التعديل/البطاقة/السكان)
+  const outP=S.products.find(x=>x.qty>0); outP.qty=0;
+  const purBefore=S.purchases.length;
+  let qr=quickStockIn(outP.id,{qty:'12',buy:outP.buy,supplier:'موزع الأطلس — الدار البيضاء',paid:''});
+  ok('quick stock-in ok', qr.ok===true && outP.qty===12);
+  ok('quick stock-in recorded purchase', S.purchases.length===purBefore+1 && S.purchases[S.purchases.length-1].items[0].qty===12);
+  ok('quick stock-in paid full default', qr.purchase.paid===qr.purchase.total);
+  qr=quickStockIn(outP.id,{qty:2,buy:10,supplier:'مورد جديد',paid:5});
+  ok('quick stock-in partial debt', qr.ok && outP.qty===14 && qr.purchase.total===20 && qr.purchase.paid===5);
+  ok('quick stock-in debt tracked', supplierBalances().some(x=>x.supplier==='مورد جديد'&&x.balance===15));
+  qr=quickStockIn(outP.id,{qty:1,buy:10,supplier:'',paid:0});
+  ok('quick stock-in no supplier forced full', qr.ok && qr.purchase.paid===qr.purchase.total && outP.qty===15);
+  ok('quick stock-in invalid qty', !!quickStockIn(outP.id,{qty:0}).error && outP.qty===15);
+  ok('quick stock-in find by code when out', (()=>{outP.qty=0; const f=findByAnyCode(outP.code); const r=quickStockIn(f.id,{qty:3}); return r.ok&&outP.qty===3;})());
+  let qerr=null; try{ openQuickStockIn(outP); }catch(e){ qerr=e; }
+  ok('render quick stock-in sheet', !qerr); if(qerr) console.log('  quick sheet error',qerr.message);
+  ok('full reset exists', typeof fullDeviceReset==='function');
+  ok('toggle profit exists', typeof toggleHideProfit==='function');
+  ok('new state hides profit by default', blankState().settings.hideProfit===true);
+  // رسم الشاشات الأساسية بلا أخطاء
+  for (const [name,fn] of [['home',viewHome],['products',viewProducts],['sell',viewSell],
+      ['purchase',viewPurchase],['reports',viewReports],['archive',viewArchive],
+      ['settings',viewSettings],['more',viewMore],['customers',viewCustomers],['labels',viewLabels]]) {
+    const el=makeElStub(); let err=null;
+    try{ fn(el); }catch(e){ err=e; }
+    ok('render '+name, !err && el.innerHTML.length>100);
+    if(err) console.log('  render error',name,err.message);
+  }
+  let err=null; try{ showAuth(); }catch(e){ err=e; } ok('render auth screen', !err);
+  if(err) console.log('  auth error',err.message);
+  err=null; try{ openOnboarding(); }catch(e){ err=e; } ok('render onboarding', !err);
+  if(err) console.log('  onboarding error',err.message);
+  err=null; try{ openDayClose(); openSupplierPayment(supplierBalances()[0].supplier); }catch(e){ err=e; }
+  ok('render dayclose+supplier pay', !err); if(err) console.log('  sheet error',err.message);
+  ok('money unit bidi isolate', money(75)==='<bdi class="money-unit "><span class="num">75</span> <span class="cur">د.م.</span></bdi>');
+  const elL=makeElStub(); viewLabels(elL);
+  ok('labels price adjacent currency', elL.innerHTML.includes('<bdi class="money-unit "><span class="num">75</span> <span class="cur">'));
+  S.settings.receiptPrintSize='thermal80';
+  ok('receipt thermal80 class', receiptPrintSize()==='thermal80' && receiptPrintHtml(S.sales[0]).includes('pdoc-receipt-80'));
+  S.settings.receiptPrintSize='thermal58';
+  ok('receipt thermal58 class', receiptPrintSize()==='thermal58' && receiptPrintHtml(S.sales[0]).includes('pdoc-receipt-58'));
+  S.settings.receiptPrintSize='a4';
+  ok('receipt a4 class', receiptPrintSize()==='a4' && receiptPrintHtml(S.sales[0]).includes('pdoc-receipt-a4'));
+  S.settings.receiptPrintSize='thermal';
+  ok('receipt legacy thermal migrates 80', receiptPrintSize()==='thermal80');
+  S.settings.receiptPrintSize='bogus';
+  ok('receipt size fallback thermal80', receiptPrintSize()==='thermal80');
+  ok('blank state receipt thermal80', blankState().settings.receiptPrintSize==='thermal80');
+  // Snapshot نهاري: آخر 7، بلا تكرار نفس النهار
+  let snaps=[];
+  for(let i=0;i<9;i++) snaps=addDailySnapshot(snaps,{meta:{},n:i},Date.now()-i*DAY);
+  ok('daily snapshots keep 7', snaps.length===7);
+  ok('daily snapshots newest first', snaps[0].day===toDateInput(Date.now()));
+  const dup=addDailySnapshot(snaps,{meta:{},n:99},Date.now());
+  ok('daily snapshot no dup same day', dup.length===7 && dup[0].state.n===0);
+  ok('daily snapshot deep clone', (()=>{const st={meta:{},x:[1]}; const l=addDailySnapshot([],st); st.x.push(2); return l[0].state.x.length===1;})());
+  // حدود الخطة الأساسية
+  const savedPlan=S.meta.plan, savedProducts=S.products, savedCustomers=S.customers;
+  S.meta.plan='basic';
+  S.products=Array.from({length:200},(_,i)=>({id:'p'+i,deleted:false}));
+  ok('basic product limit blocks 201st', canAddProduct().ok===false && canAddProduct().error.includes('200'));
+  S.products=S.products.slice(0,199);
+  ok('basic product under limit ok', canAddProduct().ok===true);
+  S.customers=Array.from({length:100},(_,i)=>({id:'c'+i,deleted:false}));
+  ok('basic customer limit blocks 101st', canAddCustomer().ok===false && canAddCustomer().error.includes('100'));
+  S.meta.plan='pro';
+  ok('pro unlimited products/customers', canAddProduct().ok===true && canAddCustomer().ok===true);
+  S.products=savedProducts; S.customers=savedCustomers; S.meta.plan=savedPlan;
+  // جدول الخطط صادق: اللي ما خدامش قريباً
+  const soonFeats=PLANS.flatMap(pl=>pl.feats.filter(f=>f[1]==='soon').map(f=>f[0]));
+  ok('plans soon sync/backup/sellers/branches',
+    soonFeats.some(f=>f.includes('مزامنة')) && soonFeats.some(f=>f.includes('نسخ احتياطي تلقائي')) &&
+    soonFeats.includes('حساب لكل بائع وصلاحيات') && soonFeats.includes('تقارير لكل فرع وبائع'));
+  ok('plans no soon feat marked done', !PLANS.some(pl=>pl.feats.some(f=>f[1]===1 &&
+    (f[0].includes('مزامنة')||f[0].includes('نسخ احتياطي تلقائي')||f[0].includes('حساب لكل بائع')||f[0].includes('تقارير لكل فرع')))));
+  const elPlans=makeElStub(); viewPlans(elPlans);
+  ok('plans render قريباً badge', elPlans.innerHTML.includes('قريباً'));
+  const failed=T.filter(t=>!t[1]);
+  T.forEach(t=>console.log((t[1]?'PASS':'FAIL')+' '+t[0]));
+  console.log(T.length+' assertions, '+failed.length+' failed');
+  if(failed.length) process.exitCode=1;
+})();`;
+sandbox.makeElStub=makeEl; sandbox.process=process;
+vm.runInContext(src+tests,sandbox);

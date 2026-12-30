@@ -147,6 +147,42 @@ const deviceId = () => S.meta.deviceId;
 const stamp = (o) => { const now = Date.now(); o.updatedAt = now; o.deviceId = deviceId(); return o; };
 const newRec = (o) => stamp(Object.assign({id: uid(), createdAt: Date.now()}, o));
 let saveTimer = null, lastSnapshotAt = 0, saveWarned = false;
+/* Snapshot نهاري محلي في IndexedDB: آخر 7 أيام، والرجوع لأي واحد من الإعدادات.
+   هادا ماشي نسخ خارج التيليفون — إلا ضاع التيليفون، الملف المشفّر هو الحل. */
+const DAILY_SNAPSHOTS_KEY = 'daily-snapshots';
+const MAX_DAILY_SNAPSHOTS = 7;
+function addDailySnapshot(list, state, now = Date.now()) {
+  const day = toDateInput(now);
+  const arr = Array.isArray(list) ? list.filter(x => x && x.day && x.state) : [];
+  if (arr.some(x => x.day === day)) return arr.slice(0, MAX_DAILY_SNAPSHOTS);
+  arr.unshift({day, at: now, state: JSON.parse(JSON.stringify(state))});
+  return arr.sort((a,b) => b.day.localeCompare(a.day)).slice(0, MAX_DAILY_SNAPSHOTS);
+}
+let dailySnapshotDayChecked = null;
+async function ensureDailySnapshot() {
+  if (!S) return;
+  const today = toDateInput(Date.now());
+  if (dailySnapshotDayChecked === today) return;
+  dailySnapshotDayChecked = today;
+  try {
+    const list = await DB.get(DAILY_SNAPSHOTS_KEY);
+    const next = addDailySnapshot(list, S);
+    if (!Array.isArray(list) || next.length !== list.length) await DB.set(DAILY_SNAPSHOTS_KEY, next);
+  } catch {}
+}
+async function restoreDailySnapshot(day) {
+  const list = await DB.get(DAILY_SNAPSHOTS_KEY);
+  const snap = Array.isArray(list) ? list.find(x => x.day === day) : null;
+  const restored = snap ? normalizeState(JSON.parse(JSON.stringify(snap.state))) : null;
+  if (!restored) { toast('هاد النسخة ما صالحاش للرجوع', 'error'); return false; }
+  /* كنحتافظو بالحالة الحالية قبل الرجوع، باش حتى الرجوع بالغلط يتصلّح */
+  await DB.set('pre-restore-state', S);
+  S = restored;
+  dailySnapshotDayChecked = toDateInput(Date.now());
+  save(); render();
+  toast('رجعنا معلوماتك لنسخة ' + relDay(snap.at));
+  return true;
+}
 function save() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
@@ -161,6 +197,7 @@ function save() {
       lastSnapshotAt = Date.now();
       DB.set('state-snapshot', S);
     }
+    ensureDailySnapshot();
   }, 60);
 }
 function blankState() {
@@ -292,6 +329,25 @@ function seedDemo() {
 /* ---------- حسابات ---------- */
 const activeProducts = () => S.products.filter(p => !p.deleted);
 const activeCustomers = () => S.customers.filter(c => !c.deleted);
+/* حدود الخطة الأساسية كتتطبق بالصح: 200 منتوج و100 زبون كريدي.
+   اللي عندو أكثر من قبل ما كيتمسح ليه والو — غير الزيادة كتوقف حتى يرقّي الخطة. */
+const PLAN_LIMITS = {basic:{products:200, customers:100}};
+function planLimit(kind) {
+  const lim = PLAN_LIMITS[S?.meta?.plan];
+  return lim ? lim[kind] : Infinity;
+}
+function canAddProduct() {
+  const max = planLimit('products');
+  if (activeProducts().length >= max)
+    return {ok:false, error:`وصلتي لحد الخطة الأساسية: ${max} منتوج. رقّي الخطة باش تزيد منتوجات آخرين.`};
+  return {ok:true};
+}
+function canAddCustomer() {
+  const max = planLimit('customers');
+  if (activeCustomers().length >= max)
+    return {ok:false, error:`وصلتي لحد الخطة الأساسية: ${max} زبون كريدي. رقّي الخطة باش تزيد زبناء آخرين.`};
+  return {ok:true};
+}
 const productById = (id) => S.products.find(p => p.id === id);
 const customerById = (id) => S.customers.find(c => c.id === id);
 const saleNet = (s) => Math.max(0, round2(s.total - (s.returnedTotal || 0)));
@@ -869,6 +925,8 @@ function openProductForm(existing=null) {
         Object.assign(existing, data); stamp(existing);
         if (!silent) toast('تبدّل المنتوج');
       } else {
+        const lim = canAddProduct();
+        if (!lim.ok) { toast(lim.error, 'error'); return false; }
         const np = newRec({...data, code: nextProductCode(),
           qty: Math.max(0, parseFloat($('#fQty',root).value)||0), deleted:false});
         S.products.push(np);
@@ -1181,6 +1239,8 @@ function checkout(type) {
         if (cid === '__new') {
           const name = $('#ncName',root).value.trim(), phone = $('#ncPhone',root).value.trim();
           if (!name || !phone) return toast('دخّل اسم الزبون ورقم الهاتف', 'error');
+          const lim = canAddCustomer();
+          if (!lim.ok) return toast(lim.error, 'error');
           const nc = newRec({name, phone, note:'', deleted:false});
           S.customers.push(nc); cid = nc.id;
         }
@@ -1392,7 +1452,11 @@ function openCustomerForm(existing=null) {
       const name = $('#cName',root).value.trim(), phone = $('#cPhone',root).value.trim();
       if (!name || !phone) return toast('دخّل الاسم ورقم الهاتف', 'error');
       if (existing) { Object.assign(existing, {name, phone, note:$('#cNote',root).value.trim()}); stamp(existing); }
-      else S.customers.push(newRec({name, phone, note:$('#cNote',root).value.trim(), deleted:false}));
+      else {
+        const lim = canAddCustomer();
+        if (!lim.ok) return toast(lim.error, 'error');
+        S.customers.push(newRec({name, phone, note:$('#cNote',root).value.trim(), deleted:false}));
+      }
       save(); closeSheet(); render(); toast('تحفظ الزبون');
     };
   });
@@ -2166,16 +2230,16 @@ const PLANS = [
   {id:'basic', name:'الأساسية', price:200, tagline:'للحانوت الصغير اللي يالاه بدا',
    feats:[['حتى 200 منتوج',1],['حتى 100 زبون كريدي',1],['البيع بالسكان وملصقات QR',1],
      ['تقارير اليوم والشهر',1],['يخدم بلا أنترنت',1],['نسخ احتياطي يدوي (ملف)',1],
-     ['مزامنة بين الهواتف',0],['تقارير متقدمة وفترات خاصة',0]]},
+     ['مزامنة بين الهواتف','soon'],['تقارير متقدمة وفترات خاصة',0]]},
   {id:'pro', name:'الاحترافية', price:500, tagline:'للتاجر اللي خدام كل نهار', featured:true,
    feats:[['منتوجات وزبناء بلا حدود',1],['البيع بالسكان وملصقات QR',1],
      ['تقارير متقدمة وفترات خاصة',1],['يخدم بلا أنترنت',1],
-     ['نسخ احتياطي تلقائي مشفّر',1],['مزامنة بين جوج هواتف',1],
+     ['نسخ احتياطي تلقائي مشفّر','soon'],['مزامنة بين جوج هواتف','soon'],
      ['تنبيهات نقص السلعة',1],['دعم بالواتساب',1]]},
   {id:'business', name:'الأعمال', price:750, tagline:'للمحلات اللي عندها فريق ولا فروع',
-   feats:[['كل مزايا الاحترافية',1],['مزامنة بين 5 هواتف',1],
-     ['حساب لكل بائع وصلاحيات',1],['تقارير لكل فرع وبائع',1],
-     ['نسخ احتياطي تلقائي مشفّر',1],['أولوية في الدعم',1],
+   feats:[['كل مزايا الاحترافية',1],['مزامنة بين 5 هواتف','soon'],
+     ['حساب لكل بائع وصلاحيات','soon'],['تقارير لكل فرع وبائع','soon'],
+     ['نسخ احتياطي تلقائي مشفّر','soon'],['أولوية في الدعم',1],
      ['مرافقة في الإعداد والتدريب',1]]}
 ];
 function viewPlans(el) {
@@ -2193,8 +2257,9 @@ function viewPlans(el) {
           <div class="muted small">${plan.tagline}</div></div>
           <div style="text-align:end"><div class="plan-price"><bdi class="money-unit"><span class="num">${plan.price}</span> <span class="per">درهم/شهر</span></bdi></div></div>
         </div>
-        <ul class="plan-feats">${plan.feats.map(([f,ok])=>
-          `<li class="${ok?'':'no'}">${icon(ok?'check':'x')}<span>${f}</span></li>`).join('')}</ul>
+        <ul class="plan-feats">${plan.feats.map(([f,ok])=> ok==='soon'
+          ? `<li class="soon">${icon('clock')}<span>${f}</span><span class="badge amber">قريباً</span></li>`
+          : `<li class="${ok?'':'no'}">${icon(ok?'check':'x')}<span>${f}</span></li>`).join('')}</ul>
         ${current
           ? `<button class="btn btn-ghost btn-block" disabled>${icon('check')} هادي هي خطتك دابا</button>`
           : `<button class="btn ${plan.featured?'btn-amber':'btn-primary'} btn-block" data-plan="${plan.id}">
@@ -2203,7 +2268,7 @@ function viewPlans(el) {
     }).join('')}
     </div>
     <div class="info-box" style="margin-top:20px">${icon('info')}
-      <span>الدفع الإلكتروني غادي يتفعّل قريباً. دابا تقدر تبدّل الخطة هنا للتجربة، والتفعيل الحقيقي غادي يكون من بعد ما يتوفر الدفع.</span></div>`;
+      <span>الدفع الإلكتروني غادي يتفعّل قريباً. دابا تقدر تبدّل الخطة هنا للتجربة، والتفعيل الحقيقي غادي يكون من بعد ما يتوفر الدفع. واللي مكتوب حداها «قريباً» مازال ما خداماش — ما كنبيعوهاش كأنها موجودة.</span></div>`;
   $$('[data-plan]',el).forEach(b=>b.onclick=async()=>{
     const plan = PLANS.find(p=>p.id===b.dataset.plan);
     const ok = await confirmDialog({title:`خطة ${plan.name}`,
@@ -2352,6 +2417,9 @@ function viewSettings(el) {
           : '<span class="badge amber">ما درتي حتى وحدة</span>'}</span></div>
       ${(!S.settings.lastBackupAt || Date.now() - S.settings.lastBackupAt > 7 * DAY)
         ? `<div class="warn-box" style="margin:12px 0">${icon('alert')}<span>دير نسخة احتياطية دابا وخليها برا التلفون (واتساب عندك، إيميل، ولا حاسوب) — إلا ضاع التلفون، هي اللي غادي ترجع ليك معلومات الزبناء والكريدي.</span></div>` : ''}
+      <div class="kv" style="margin-top:6px"><span class="k">نسخ نهارية محلية (آخر 7 أيام)</span></div>
+      <p class="muted small" style="line-height:1.8;margin-top:0">التطبيق كيدير نسخة محلية كل نهار في هاد الجهاز، وتقدر ترجع لأي وحدة فيهم. هادي كتحميك من غلط ولا تلف في البيانات، ولكن ما كتعوضش الملف المشفّر إلا ضاع التيليفون.</p>
+      <div id="dailySnapshots"><p class="muted small">كنقلّبو على النسخ النهارية…</p></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <button class="btn btn-primary" id="exportBtn">${icon('download')} نزّل نسخة</button>
         <label class="btn btn-ghost" for="importFile">${icon('upload')} رجّع نسخة</label>
@@ -2410,6 +2478,25 @@ function viewSettings(el) {
         <br>رقم هاد الجهاز: <span class="num">${esc(S.meta.deviceId.slice(0,14))}…</span></div>
     </div>`;
   bindGo(el);
+  (async () => {
+    const box = $('#dailySnapshots', el);
+    if (!box) return;
+    await ensureDailySnapshot();
+    const list = await DB.get(DAILY_SNAPSHOTS_KEY);
+    if (!Array.isArray(list) || !list.length) {
+      box.innerHTML = '<p class="muted small">ما كاينة حتى نسخة نهارية بعد — أول وحدة غادي تدار اليوم.</p>';
+      return;
+    }
+    box.innerHTML = list.map(snap => `
+      <div class="kv"><span class="k">${esc(relDay(snap.at))} · <span class="num">${esc(fmtDateShort(snap.at))}</span></span>
+        <span class="v"><button class="btn btn-ghost" data-restore-snap="${esc(snap.day)}" style="padding:6px 14px">${icon('undo')} رجوع</button></span></div>`).join('');
+    $$('[data-restore-snap]', box).forEach(b => b.onclick = async () => {
+      const snap = list.find(x => x.day === b.dataset.restoreSnap);
+      const ok = await confirmDialog({title:'الرجوع لنسخة نهارية؟', danger:true, confirmText:'أييه، رجّع هاد النسخة',
+        body:`معلوماتك غادي ترجع كيف كانت <b>${esc(relDay(snap.at))}</b>، وأي حاجة تدارت من بعد غادي تمشي. الحالة الحالية غادي تتحفظ قبل الرجوع.`});
+      if (ok) await restoreDailySnapshot(b.dataset.restoreSnap);
+    });
+  })();
   $('#saveSettings',el).onclick = () => {
     S.settings.shopName = $('#setShop',el).value.trim() || 'حانوتي';
     S.settings.ownerName = $('#setOwner',el).value.trim();
@@ -2874,6 +2961,7 @@ async function init() {
     if (S) { DB.set('state', S); setTimeout(()=>toast('رجعنا معلوماتك من النسخة الداخلية'), 800); }
   }
   if (!S) { S = blankState(); seedDemo(); save(); }
+  ensureDailySnapshot();
   setupAutoLock();
   $('#lockBtn').onclick = () => { if (S.settings.pinHash) showLock(); };
   updateNetBadge();
