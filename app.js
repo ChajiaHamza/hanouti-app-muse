@@ -218,6 +218,40 @@ function preserveDeviceSettings(restored, current) {
   }
   return restored;
 }
+/* أمان الجهاز كيتخزن بوحدو برا الحالة والنسخ: إلا رجع التطبيق تلقائياً
+   من نسخة مجرّدة من الأسرار، الـPIN والحساب والجلسة كيرجعو من هنا
+   عوض ما يتمسحو ويبقى الحانوت مفتوح بلا تفسير */
+const DEVICE_SECURITY_KEY = 'device-security';
+function deviceSecurityOf(state) {
+  const st = (state && state.settings) || {};
+  return {
+    pinHash: st.pinHash ?? null, pinSalt: st.pinSalt ?? null,
+    pinFails: st.pinFails || 0, pinLockedUntil: st.pinLockedUntil || 0,
+    accountEmail: st.accountEmail || '', accountPhone: st.accountPhone || '',
+    accountPassHash: st.accountPassHash ?? null, accountPassSalt: st.accountPassSalt ?? null,
+    authSession: st.authSession ?? null, lastBackupAt: st.lastBackupAt ?? null,
+    deviceId: state?.meta?.deviceId || null,
+    plan: state?.meta?.plan || null, planSince: state?.meta?.planSince || null
+  };
+}
+function applyDeviceSecurity(state, sec) {
+  if (!state || !sec || typeof sec !== 'object') return false;
+  const rs = state.settings;
+  rs.pinHash = sec.pinHash ?? null; rs.pinSalt = sec.pinSalt ?? null;
+  rs.pinFails = sec.pinFails || 0; rs.pinLockedUntil = sec.pinLockedUntil || 0;
+  if (sec.accountEmail) rs.accountEmail = sec.accountEmail;
+  if (sec.accountPhone) rs.accountPhone = sec.accountPhone;
+  rs.accountPassHash = sec.accountPassHash ?? null; rs.accountPassSalt = sec.accountPassSalt ?? null;
+  rs.authSession = sec.authSession ?? null;
+  if (sec.lastBackupAt) rs.lastBackupAt = sec.lastBackupAt;
+  if (sec.deviceId) state.meta.deviceId = sec.deviceId;
+  if (sec.plan) { state.meta.plan = sec.plan; state.meta.planSince = sec.planSince || state.meta.planSince; }
+  return !!(sec.pinHash || sec.accountPassHash || sec.authSession);
+}
+async function persistDeviceSecurity() {
+  if (!S) return;
+  try { await DB.set(DEVICE_SECURITY_KEY, deviceSecurityOf(S)); } catch {}
+}
 function addDailySnapshot(list, state, now = Date.now()) {
   const day = toDateInput(now);
   const arr = Array.isArray(list) ? list.filter(x => x && x.day && x.state) : [];
@@ -319,6 +353,7 @@ function save() {
   saveTimer = setTimeout(async () => {
     S.meta.updatedAt = Date.now();
     const ok = await DB.set('state', S);
+    persistDeviceSecurity();
     if (ok === false && !saveWarned) {
       saveWarned = true;
       toast('تنبيه: ما قدرناش نحفظو في الجهاز — نزّل نسخة احتياطية دابا', 'error');
@@ -339,7 +374,7 @@ function blankState() {
   return {
     version: 1,
     meta: { deviceId: 'dev-' + uid(), seeded: false, onboarded: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'basic', planSince: Date.now() },
-    settings: { shopName: 'حانوتي', ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: true, receiptPrintSize: 'thermal80', lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null },
+    settings: { shopName: 'حانوتي', ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: true, receiptPrintSize: 'thermal80', lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null, securityResetNeeded: false },
     products: [], customers: [], sales: [], purchases: [], adjustments: [],
     payments: [], expenses: [], returns: [], supplierPayments: []
   };
@@ -1374,14 +1409,21 @@ function checkout(type) {
         $('#crRemain',root).innerHTML = `غادي يبقى على الزبون: <b class="num">${fmt(total-paid)}</b> درهم.`;
         $('#newCustomerFields',root).hidden = $('#crCustomer',root).value !== '__new';
       };
-      $('#crCustomer',root).onchange = upd; $('#crPaid',root).oninput = upd; upd();
+      $('#crCustomer',root).onchange = () => {
+        upd();
+        if ($('#crCustomer',root).value === '__new') {
+          const lim = canAddCustomer();
+          if (!lim.ok) planLimitDialog(lim.error);
+        }
+      };
+      $('#crPaid',root).oninput = upd; upd();
       $('#confirmCredit',root).onclick = () => {
         let cid = $('#crCustomer',root).value;
         if (cid === '__new') {
           const name = $('#ncName',root).value.trim(), phone = $('#ncPhone',root).value.trim();
           if (!name || !phone) return toast('دخّل اسم الزبون ورقم الهاتف', 'error');
           const lim = canAddCustomer();
-          if (!lim.ok) return toast(lim.error, 'error');
+          if (!lim.ok) { planLimitDialog(lim.error); return; }
           const nc = newRec({name, phone, note:'', deleted:false});
           S.customers.push(nc); cid = nc.id;
         }
@@ -2461,7 +2503,7 @@ async function verifyPin(pin) {
   /* رمز قديم بصيغة SHA-256: كنقبلوه مرة وحدة وكنرقّيوه لـ PBKDF2 */
   if ((await legacyHashPin(pin, S.settings.pinSalt)) !== stored) return false;
   S.settings.pinSalt = randomSalt();
-  S.settings.pinHash = await hashPin(pin, S.settings.pinSalt);
+  S.settings.pinHash = await hashPin(pin, S.settings.pinSalt); S.settings.securityResetNeeded = false;
   return true;
 }
 async function toggleHideProfit() {
@@ -2538,6 +2580,7 @@ function viewSettings(el) {
 
     <div class="section-title">${icon('shield')} الخصوصية والأمان</div>
     <div class="card">
+      ${S.settings.securityResetNeeded ? `<div class="warn-box" style="margin:0 0 14px">${icon('alert')}<span>رجعنا معلوماتك من نسخة احتياطية وما لقيناش الـPIN والحساب ديالك — عاود حط رمز PIN هنا باش يبقى الحانوت مقفل في هاد الجهاز.</span></div>` : ''}
       <div class="kv"><span class="k">قفل التطبيق بـ PIN</span>
         <span class="v">${S.settings.pinHash
           ? '<span class="badge green">مفعّل</span>' : '<span class="badge grey">ما مفعّلش</span>'}</span></div>
@@ -2731,7 +2774,7 @@ function openPinSetup() {
       if (!/^\d{4}$/.test(p1)) return toast('الرمز خاصو يكون 4 أرقام', 'error');
       if (p1 !== p2) return toast('الرمزين ما متطابقينش', 'error');
       S.settings.pinSalt = randomSalt();
-      S.settings.pinHash = await hashPin(p1, S.settings.pinSalt);
+      S.settings.pinHash = await hashPin(p1, S.settings.pinSalt); S.settings.securityResetNeeded = false;
       save(); closeSheet(); render(); toast('تفعّل قفل التطبيق');
     };
   });
@@ -3011,7 +3054,7 @@ function openOnboarding() {
       S.settings.ownerName = owner;
       if (pin) {
         S.settings.pinSalt = randomSalt();
-        S.settings.pinHash = await hashPin(pin, S.settings.pinSalt);
+        S.settings.pinHash = await hashPin(pin, S.settings.pinSalt); S.settings.securityResetNeeded = false;
       }
       S.meta.onboarded = true;
       save(); closeSheet(); render();
@@ -3104,6 +3147,7 @@ async function init() {
   const rawState = await DB.get('state');
   const stateReadError = DB._getError;
   S = normalizeState(rawState);
+  let recoveredFromSnapshot = false;
   if (!S) {
     /* البيانات الرئيسية ما صالحاش: كنرجعو للنسخة الداخلية قبل ما نبداو من الصفر */
     const internal = await DB.get('state-snapshot');
@@ -3111,7 +3155,7 @@ async function init() {
     if (S) {
       const rawStore = await DB.get(PHOTO_STORE_KEY);
       rehydratePhotos(S, (rawStore && typeof rawStore === 'object') ? rawStore : {});
-      DB.set('state', S); setTimeout(()=>toast('رجعنا معلوماتك من النسخة الداخلية'), 800);
+      recoveredFromSnapshot = true;
     }
   }
   if (!S && !stateReadError) {
@@ -3123,8 +3167,7 @@ async function init() {
       if (S) {
         const rawStore = await DB.get(PHOTO_STORE_KEY);
         rehydratePhotos(S, (rawStore && typeof rawStore === 'object') ? rawStore : {});
-        DB.set('state', S);
-        setTimeout(()=>toast('رجعنا معلوماتك من آخر نسخة نهارية'), 800);
+        recoveredFromSnapshot = true;
       }
     }
   }
@@ -3136,6 +3179,20 @@ async function init() {
     return;
   }
   if (!S) { S = blankState(); seedDemo(); save(); }
+  if (recoveredFromSnapshot) {
+    /* النسخة المسترجعة مجرّدة من الأسرار: كنرجعو أمان الجهاز من تخزينو المنفصل
+       قبل ما يتحفظ أي شيء، وإلا ما كانش كنعلمو التاجر يعاود يحط الـPIN */
+    const sec = await DB.get(DEVICE_SECURITY_KEY);
+    const restoredSecurity = applyDeviceSecurity(S, sec);
+    S.settings.securityResetNeeded = !restoredSecurity;
+    await DB.set('state', S);
+    persistDeviceSecurity();
+    setTimeout(()=>toast(restoredSecurity
+      ? 'رجعنا معلوماتك من النسخة الاحتياطية — الـPIN والحساب ديالك باقيين كيفما هما'
+      : 'رجعنا معلوماتك من النسخة الاحتياطية، ولكن الـPIN والحساب ما لقيناهمش — عاود حط الـPIN من الإعدادات ← الأمان باش يبقى الحانوت مقفل', restoredSecurity ? undefined : 'error'), 800);
+  } else {
+    persistDeviceSecurity();
+  }
   ensureDailySnapshot();
   setupAutoLock();
   $('#lockBtn').onclick = () => { if (S.settings.pinHash) showLock(); };

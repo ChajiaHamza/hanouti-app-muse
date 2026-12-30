@@ -202,6 +202,19 @@ const tests=`
   ok('restore keeps current pin', restoredOld.settings.pinHash==='new-hash' && restoredOld.settings.pinSalt==='new-salt');
   ok('restore keeps current account and plan', restoredOld.settings.accountEmail==='new@test.ma' && restoredOld.settings.accountPassHash==='new-pass' && restoredOld.meta.plan==='pro');
   ok('new shop starts on basic plan', blankState().meta.plan==='basic');
+  // أمان الجهاز منفصل: الاسترجاع التلقائي من نسخة مجرّدة ما كيمسحش PIN/الحساب
+  const secState=blankState(); secState.meta.plan='pro';
+  secState.settings.pinHash='pin-h'; secState.settings.pinSalt='pin-s';
+  secState.settings.accountEmail='me@test.ma'; secState.settings.accountPassHash='acc-h';
+  secState.settings.authSession={method:'email',identifier:'me@test.ma'};
+  const sec=deviceSecurityOf(secState);
+  const stripped=normalizeState(JSON.parse(JSON.stringify(snapshotCopy(secState).state)));
+  ok('stripped snapshot has no pin before recovery', stripped.settings.pinHash===null && stripped.settings.authSession===null);
+  ok('device security restores pin/account/session', applyDeviceSecurity(stripped, sec)===true &&
+    stripped.settings.pinHash==='pin-h' && stripped.settings.accountPassHash==='acc-h' &&
+    stripped.settings.authSession.identifier==='me@test.ma' && stripped.meta.plan==='pro');
+  ok('no device security reports not restored', applyDeviceSecurity(blankState(), null)===false);
+  ok('blank state security reset flag off', blankState().settings.securityResetNeeded===false);
   const failed=T.filter(t=>!t[1]);
   T.forEach(t=>console.log((t[1]?'PASS':'FAIL')+' '+t[0]));
   console.log(T.length+' assertions, '+failed.length+' failed');
