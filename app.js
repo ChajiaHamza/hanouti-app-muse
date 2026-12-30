@@ -119,14 +119,17 @@ const DB = {
   },
   set(key, val) {
     if (this._useLS || !this._db) {
-      try { localStorage.setItem('hanouti:' + key, JSON.stringify(val)); } catch(e) { console.warn(e); }
-      return Promise.resolve();
+      try { localStorage.setItem('hanouti:' + key, JSON.stringify(val)); return Promise.resolve(true); }
+      catch(e) { console.warn(e); return Promise.resolve(false); }
     }
     return new Promise((resolve) => {
       const tx = this._db.transaction('kv', 'readwrite');
       tx.objectStore('kv').put(val, key);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => { try { localStorage.setItem('hanouti:' + key, JSON.stringify(val)); } catch{} resolve(); };
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => {
+        try { localStorage.setItem('hanouti:' + key, JSON.stringify(val)); resolve(true); }
+        catch { resolve(false); }
+      };
     });
   }
 };
@@ -136,19 +139,46 @@ let S = null; // state
 const deviceId = () => S.meta.deviceId;
 const stamp = (o) => { const now = Date.now(); o.updatedAt = now; o.deviceId = deviceId(); return o; };
 const newRec = (o) => stamp(Object.assign({id: uid(), createdAt: Date.now()}, o));
-let saveTimer = null;
+let saveTimer = null, lastSnapshotAt = 0, saveWarned = false;
 function save() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => DB.set('state', S), 60);
+  saveTimer = setTimeout(async () => {
+    S.meta.updatedAt = Date.now();
+    const ok = await DB.set('state', S);
+    if (ok === false && !saveWarned) {
+      saveWarned = true;
+      toast('تنبيه: ما قدرناش نحفظو في الجهاز — نزّل نسخة احتياطية دابا', 'error');
+    }
+    /* نسخة احتياطية داخلية كتدور كل 5 دقائق: إلا تضررات البيانات الرئيسية كنرجعو ليها */
+    if (Date.now() - lastSnapshotAt > 5 * 60 * 1000) {
+      lastSnapshotAt = Date.now();
+      DB.set('state-snapshot', S);
+    }
+  }, 60);
 }
 function blankState() {
   return {
     version: 1,
     meta: { deviceId: 'dev-' + uid(), seeded: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'pro', planSince: Date.now() },
-    settings: { shopName: 'حانوتي', ownerName: '', currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: false },
+    settings: { shopName: 'حانوتي', ownerName: '', currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: false, lastBackupAt: null, pinFails: 0, pinLockedUntil: 0 },
     products: [], customers: [], sales: [], purchases: [], adjustments: [],
     payments: [], expenses: [], returns: []
   };
+}
+/* تنقية أي حالة جاية من التخزين ولا من ملف نسخة: كنكمّلو الناقص وكنحيّدو الخطر */
+function normalizeState(state) {
+  if (!state || typeof state !== 'object' || !state.meta || typeof state.meta !== 'object') return null;
+  const base = blankState();
+  const out = Object.assign(base, state);
+  out.meta = Object.assign(base.meta, state.meta);
+  out.settings = Object.assign(base.settings, state.settings || {});
+  for (const k of ['products','customers','sales','purchases','adjustments','payments','expenses','returns'])
+    if (!Array.isArray(out[k])) out[k] = [];
+  if (!Array.isArray(out.meta.usedCodes)) out.meta.usedCodes = [];
+  /* الصور غير من الجهاز (data:image) — حتى رابط خارجي ما يدخلش من ملف مستورد */
+  for (const p of out.products)
+    if (p && p.photo && !String(p.photo).startsWith('data:image/')) p.photo = null;
+  return out;
 }
 /* كود فريد لكل منتوج — ما كيتعاودش أبداً حتى بعد الحذف */
 function nextProductCode() {
@@ -1607,15 +1637,46 @@ function viewPlans(el) {
 }
 
 /* ---------- الإعدادات والأمان ---------- */
-async function hashPin(pin, salt) {
+const PIN_ITERATIONS = 210000;
+function randomSalt() {
+  if (crypto?.getRandomValues) {
+    const b = new Uint8Array(16); crypto.getRandomValues(b);
+    return [...b].map(x=>x.toString(16).padStart(2,'0')).join('');
+  }
+  return uid() + uid();
+}
+async function hashPin(pin, salt, iterations = PIN_ITERATIONS) {
+  if (crypto?.subtle) {
+    /* PBKDF2 بطيء بالعمد: كيخلي تجريب كل الرموز الممكنة مكلف بزاف */
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits(
+      {name:'PBKDF2', hash:'SHA-256', salt:new TextEncoder().encode(salt), iterations}, key, 256);
+    return 'pbkdf2$' + iterations + '$' +
+      [...new Uint8Array(bits)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  }
+  let h = 5381; const s = salt + ':' + pin;
+  for (let i=0;i<s.length;i++) h = ((h<<5)+h+s.charCodeAt(i)) >>> 0;
+  return 'fb' + h.toString(16);
+}
+async function legacyHashPin(pin, salt) {
   const data = new TextEncoder().encode(salt + ':' + pin);
   if (crypto?.subtle) {
     const buf = await crypto.subtle.digest('SHA-256', data);
     return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
   }
-  let h = 5381; const s = salt + ':' + pin;
-  for (let i=0;i<s.length;i++) h = ((h<<5)+h+s.charCodeAt(i)) >>> 0;
-  return 'fb' + h.toString(16);
+  return hashPin(pin, salt);
+}
+async function verifyPin(pin) {
+  const stored = S.settings.pinHash || '';
+  if (stored.startsWith('pbkdf2$')) {
+    const iterations = parseInt(stored.split('$')[1], 10) || PIN_ITERATIONS;
+    return (await hashPin(pin, S.settings.pinSalt, iterations)) === stored;
+  }
+  /* رمز قديم بصيغة SHA-256: كنقبلوه مرة وحدة وكنرقّيوه لـ PBKDF2 */
+  if ((await legacyHashPin(pin, S.settings.pinSalt)) !== stored) return false;
+  S.settings.pinSalt = randomSalt();
+  S.settings.pinHash = await hashPin(pin, S.settings.pinSalt);
+  return true;
 }
 function viewSettings(el) {
   const plan = PLANS.find(p=>p.id===S.meta.plan);
@@ -1636,7 +1697,7 @@ function viewSettings(el) {
       <div class="kv"><span class="k">قفل التطبيق بـ PIN</span>
         <span class="v">${S.settings.pinHash
           ? '<span class="badge green">مفعّل</span>' : '<span class="badge grey">ما مفعّلش</span>'}</span></div>
-      <p class="muted small" style="line-height:1.8">إلا فعّلتي القفل، التطبيق غادي يطلب رمز من 4 أرقام كل مرة يتحل. الرمز كيتخزن مشفّر (hash) وما كيبان حتى لشي حد.</p>
+      <p class="muted small" style="line-height:1.8">إلا فعّلتي القفل، التطبيق غادي يطلب رمز من 4 أرقام كل مرة يتحل، وغادي يتقفل بوحدو بعد 5 دقائق بلا استعمال ولا ملي كتخرج منو. المحاولات الغلط المتكررة كتوقف الدخول مؤقتاً. الرمز كيتخزن مشفّر وما كيبان حتى لشي حد.</p>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <button class="btn btn-ghost" id="setPin">${icon('lock')} ${S.settings.pinHash?'بدّل الرمز':'فعّل القفل'}</button>
         <button class="btn btn-danger" id="removePin" ${S.settings.pinHash?'':'disabled'}>${icon('x')} حيّد القفل</button>
@@ -1647,7 +1708,13 @@ function viewSettings(el) {
 
     <div class="section-title">${icon('download')} النسخ الاحتياطي</div>
     <div class="card">
-      <p class="muted small" style="line-height:1.8;margin-top:0">نزّل نسخة من كل معلوماتك في ملف واحد، وخليه عندك في بلاصة آمنة. إلا بدّلتي التلفون، رجّعها من نفس البلاصة.</p>
+      <p class="muted small" style="line-height:1.8;margin-top:0">نزّل نسخة <b>مشفّرة بكلمة سر</b> من كل معلوماتك في ملف واحد، وخليه عندك في بلاصة آمنة. إلا بدّلتي التلفون ولا ضاع، رجّعها بنفس كلمة السر. بلا كلمة السر حتى واحد ما يقدر يقرا الملف.</p>
+      <div class="kv"><span class="k">آخر نسخة احتياطية</span>
+        <span class="v">${S.settings.lastBackupAt
+          ? esc(relDay(S.settings.lastBackupAt)) + ' · ' + esc(fmtTime(S.settings.lastBackupAt))
+          : '<span class="badge amber">ما درتي حتى وحدة</span>'}</span></div>
+      ${(!S.settings.lastBackupAt || Date.now() - S.settings.lastBackupAt > 7 * DAY)
+        ? `<div class="warn-box" style="margin:12px 0">${icon('alert')}<span>دير نسخة احتياطية دابا وخليها برا التلفون (واتساب عندك، إيميل، ولا حاسوب) — إلا ضاع التلفون، هي اللي غادي ترجع ليك معلومات الزبناء والكريدي.</span></div>` : ''}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <button class="btn btn-primary" id="exportBtn">${icon('download')} نزّل نسخة</button>
         <label class="btn btn-ghost" for="importFile">${icon('upload')} رجّع نسخة</label>
@@ -1672,7 +1739,7 @@ function viewSettings(el) {
     <div class="card" style="margin-top:16px;text-align:center">
       <img src="icons/icon-192.png" alt="" style="width:64px;height:64px;border-radius:18px">
       <div style="font-weight:900;font-size:1.15rem;margin-top:8px">حانوتي</div>
-      <div class="tiny">حانوتك في جيبك · النسخة 1.0 · كيخدم بلا أنترنت
+      <div class="tiny">حانوتك في جيبك · النسخة 1.1 · كيخدم بلا أنترنت
         <br>رقم هاد الجهاز: <span class="num">${esc(S.meta.deviceId.slice(0,14))}…</span></div>
     </div>`;
   bindGo(el);
@@ -1686,7 +1753,7 @@ function viewSettings(el) {
     const ok = await confirmDialog({title:'تحييد القفل؟', danger:true, confirmText:'أييه، حيّدو',
       body:'أي واحد يقدر يفتح التطبيق ويشوف الفلوس والزبناء.'});
     if (!ok) return;
-    S.settings.pinHash = null; S.settings.pinSalt = null; save(); render(); toast('تحيّد القفل');
+    S.settings.pinHash = null; S.settings.pinSalt = null; S.settings.pinFails = 0; S.settings.pinLockedUntil = 0; save(); render(); toast('تحيّد القفل');
   };
   $('#exportBtn',el).onclick = exportBackup;
   $('#importFile',el).onchange = (e) => importBackup(e.target.files[0]);
@@ -1714,34 +1781,119 @@ function openPinSetup() {
       const p1 = $('#pin1',root).value, p2 = $('#pin2',root).value;
       if (!/^\d{4}$/.test(p1)) return toast('الرمز خاصو يكون 4 أرقام', 'error');
       if (p1 !== p2) return toast('الرمزين ما متطابقينش', 'error');
-      S.settings.pinSalt = uid();
+      S.settings.pinSalt = randomSalt();
       S.settings.pinHash = await hashPin(p1, S.settings.pinSalt);
       save(); closeSheet(); render(); toast('تفعّل قفل التطبيق');
     };
   });
 }
-function exportBackup() {
-  const payload = {app:'hanouti', exportedAt:new Date().toISOString(), state:S};
-  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+/* ---------- النسخ الاحتياطي المشفّر ---------- */
+const b64encode = (buf) => {
+  const bytes = new Uint8Array(buf); let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+const b64decode = (str) => Uint8Array.from(atob(str), c => c.charCodeAt(0));
+async function backupKey(password, saltBytes, iterations) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    {name:'PBKDF2', hash:'SHA-256', salt:saltBytes, iterations},
+    key, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+function downloadFile(name, text) {
+  const blob = new Blob([text], {type:'application/json'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `hanouti-backup-${toDateInput(Date.now())}.json`;
+  a.download = name;
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
-  toast('تنزلات النسخة الاحتياطية');
+}
+function exportBackup() {
+  if (!crypto?.subtle) {
+    toast('التشفير خاصو رابط آمن (https) — افتح التطبيق من الرابط الرسمي', 'error');
+    return;
+  }
+  openSheet('نسخة احتياطية مشفّرة', `
+    <p class="muted small" style="line-height:1.8;margin-top:0">الملف غادي يتشفّر بكلمة سر من عندك. إلا ضاع التلفون ولا وقع ليه شي حاجة، هاد الملف + كلمة السر كيرجعو ليك كلشي: المنتوجات، الزبناء، الكريدي والفلوس.</p>
+    <div class="field"><label>كلمة سر النسخة (8 حروف على الأقل) *</label>
+      <input class="input" id="bkPass1" type="password" autocomplete="new-password" placeholder="••••••••"></div>
+    <div class="field"><label>عاود كلمة السر *</label>
+      <input class="input" id="bkPass2" type="password" autocomplete="new-password" placeholder="••••••••"></div>
+    <div class="warn-box">${icon('alert')}<span>إلا نسيتي كلمة السر، النسخة ما غاديش تتحل أبداً — ما كاين حتى طريقة نرجعوها. كتبها في بلاصة آمنة.</span></div>
+    <button class="btn btn-primary btn-block" id="bkGo">${icon('download')} شفّر ونزّل النسخة</button>
+  `, (root) => {
+    $('#bkGo',root).onclick = async () => {
+      const p1 = $('#bkPass1',root).value, p2 = $('#bkPass2',root).value;
+      if (p1.length < 8) return toast('كلمة السر خاصها 8 حروف على الأقل', 'error');
+      if (p1 !== p2) return toast('كلمتي السر ما متطابقينش', 'error');
+      try {
+        /* ما كنصدّروش رمز القفل ولا عدّادات المحاولات مع النسخة */
+        const stateCopy = JSON.parse(JSON.stringify(S));
+        delete stateCopy.settings.pinHash; delete stateCopy.settings.pinSalt;
+        delete stateCopy.settings.pinFails; delete stateCopy.settings.pinLockedUntil;
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const iterations = 310000;
+        const key = await backupKey(p1, salt, iterations);
+        const plain = new TextEncoder().encode(JSON.stringify(
+          {app:'hanouti', exportedAt:new Date().toISOString(), state:stateCopy}));
+        const cipher = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, plain);
+        downloadFile(`hanouti-backup-${toDateInput(Date.now())}.json`, JSON.stringify({
+          app:'hanouti', format:'encrypted-backup', version:2,
+          exportedAt:new Date().toISOString(),
+          kdf:{name:'PBKDF2', hash:'SHA-256', iterations, salt:b64encode(salt)},
+          cipher:{name:'AES-GCM', iv:b64encode(iv)},
+          data:b64encode(cipher)
+        }, null, 2));
+        S.settings.lastBackupAt = Date.now();
+        save(); closeSheet(); render();
+        toast('تنزلات النسخة المشفّرة — خليها برا التلفون');
+      } catch { toast('وقع مشكل في التشفير، عاود المحاولة', 'error'); }
+    };
+  });
+}
+function askBackupPassword() {
+  return new Promise((resolve) => {
+    openSheet('كلمة سر النسخة', `
+      <p class="muted small" style="line-height:1.8;margin-top:0">هاد النسخة مشفّرة. دخّل كلمة السر اللي درتي ملي نزّلتيها.</p>
+      <div class="field"><label>كلمة السر *</label>
+        <input class="input" id="bkPass" type="password" autocomplete="current-password" placeholder="••••••••"></div>
+      <button class="btn btn-primary btn-block" id="bkOpen">${icon('lock')} افتح النسخة</button>
+    `, (root) => {
+      $('#bkOpen',root).onclick = () => { const v = $('#bkPass',root).value; closeSheet(); resolve(v); };
+    });
+  });
 }
 async function importBackup(file) {
   if (!file) return;
   try {
     const data = JSON.parse(await file.text());
-    const state = data.state || data;
-    if (!state || !Array.isArray(state.products) || !state.meta) throw new Error('bad');
+    let state, legacy = false;
+    if (data.format === 'encrypted-backup') {
+      if (!crypto?.subtle) throw new Error('no-crypto');
+      const password = await askBackupPassword();
+      if (!password) return;
+      const key = await backupKey(password, b64decode(data.kdf.salt), data.kdf.iterations || 310000);
+      const plain = await crypto.subtle.decrypt(
+        {name:'AES-GCM', iv:b64decode(data.cipher.iv)}, key, b64decode(data.data));
+      state = JSON.parse(new TextDecoder().decode(plain)).state;
+    } else {
+      state = data.state || data; legacy = true;
+    }
+    const clean = normalizeState(state);
+    if (!clean || !Array.isArray(clean.products)) throw new Error('bad');
     const ok = await confirmDialog({title:'استرجاع النسخة؟', confirmText:'أييه، رجّعها',
-      body:'المعلومات اللي في هاد الجهاز دابا غادي تتعوض باللي في الملف.'});
+      body:`النسخة فيها <b>${clean.products.length}</b> منتوج، <b>${clean.customers.length}</b> زبون و<b>${clean.sales.length}</b> بيعة. المعلومات اللي في هاد الجهاز دابا غادي تتعوض بيها.${legacy ? '<br><br>هادي نسخة قديمة بلا تشفير — من بعد الاسترجاع دير نسخة جديدة مشفّرة.' : ''}`});
     if (!ok) return;
-    S = Object.assign(blankState(), state);
+    /* كنحتافظو بقفل هاد الجهاز: رمز نسخة أخرى ما يفرضش عليك */
+    clean.settings.pinHash = S.settings.pinHash;
+    clean.settings.pinSalt = S.settings.pinSalt;
+    clean.settings.pinFails = 0; clean.settings.pinLockedUntil = 0;
+    clean.settings.lastBackupAt = S.settings.lastBackupAt;
+    S = clean;
     UI.cart = []; save(); go('home'); toast('ترجعات النسخة الاحتياطية بنجاح');
-  } catch { toast('هاد الملف ما صالحش — خاصو يكون نسخة من حانوتي', 'error'); }
+  } catch { toast('ما قدرناش نفتحو هاد الملف — تأكد من كلمة السر ولا من الملف', 'error'); }
 }
 
 /* ---------- شاشة القفل ---------- */
@@ -1754,23 +1906,45 @@ function showLock() {
     <div style="font-size:1.6rem;font-weight:900">حانوتي</div>
     <div style="color:#bfe3da">دخّل الرمز باش تفتح ${esc(S.settings.shopName)}</div>
     <div class="pin-dots" id="pinDots">${[0,1,2,3].map(()=>'<span class="pin-dot"></span>').join('')}</div>
+    <div id="lockMsg" style="color:#ffd9a8;min-height:1.4em;font-size:.9rem"></div>
     <div class="pin-pad">
       ${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="pin-key num" data-key="${n}">${n}</button>`).join('')}
       <span></span><button class="pin-key num" data-key="0">0</button>
       <button class="pin-key" data-key="del" aria-label="مسح">${icon('back')}</button>
     </div>`;
   const draw = () => $$('#pinDots .pin-dot', el).forEach((d,i)=>d.classList.toggle('full', i<entered.length));
+  const msg = $('#lockMsg', el);
+  let lockTimer = null;
+  const refreshLock = () => {
+    const remain = Math.ceil(((S.settings.pinLockedUntil || 0) - Date.now()) / 1000);
+    if (remain > 0) {
+      msg.textContent = `محاولات كثيرة غلط — تسنّى ${remain} ثانية وعاود`;
+      lockTimer = setTimeout(refreshLock, 1000);
+    } else msg.textContent = '';
+    return remain > 0;
+  };
+  refreshLock();
   $$('.pin-key', el).forEach(b => b.onclick = async () => {
+    if (refreshLock()) return;
     const k = b.dataset.key;
     if (k === 'del') entered = entered.slice(0,-1);
     else if (entered.length < 4) entered += k;
     draw();
     if (entered.length === 4) {
-      const h = await hashPin(entered, S.settings.pinSalt);
-      if (h === S.settings.pinHash) { el.hidden = true; el.innerHTML=''; render(); }
-      else {
+      if (await verifyPin(entered)) {
+        S.settings.pinFails = 0; S.settings.pinLockedUntil = 0;
+        clearTimeout(lockTimer);
+        DB.set('state', S);
+        el.hidden = true; el.innerHTML=''; lastActivity = Date.now(); render();
+      } else {
+        S.settings.pinFails = (S.settings.pinFails || 0) + 1;
+        if (S.settings.pinFails >= 5) {
+          const waitSec = Math.min(30 * Math.pow(2, S.settings.pinFails - 5), 900);
+          S.settings.pinLockedUntil = Date.now() + waitSec * 1000;
+        }
+        DB.set('state', S);
         el.classList.add('shake');
-        setTimeout(()=>{ el.classList.remove('shake'); entered=''; draw(); }, 420);
+        setTimeout(()=>{ el.classList.remove('shake'); entered=''; draw(); refreshLock(); }, 420);
         toast('الرمز غلط، عاود المحاولة', 'error');
       }
     }
@@ -1784,11 +1958,33 @@ function updateNetBadge() {
   b.textContent = online ? 'متصل' : 'بلا أنترنت — خدام عادي';
   b.classList.toggle('off', !online);
 }
+let lastActivity = Date.now(), hiddenAt = 0;
+function setupAutoLock() {
+  const bump = () => { lastActivity = Date.now(); };
+  document.addEventListener('pointerdown', bump, {passive:true});
+  document.addEventListener('keydown', bump);
+  setInterval(() => {
+    if (S?.settings.pinHash && $('#lockScreen').hidden &&
+        Date.now() - lastActivity > 5 * 60 * 1000) { closeSheet(); showLock(); }
+  }, 30000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (S?.settings.pinHash && $('#lockScreen').hidden &&
+             hiddenAt && Date.now() - hiddenAt > 2 * 60 * 1000) { closeSheet(); showLock(); }
+  });
+}
 async function init() {
   await DB.open();
-  const saved = await DB.get('state');
-  if (saved && saved.meta) S = Object.assign(blankState(), saved);
-  else { S = blankState(); seedDemo(); save(); }
+  /* كنطلبو من المتصفح ما يمسحش البيانات إلا ضاقت المساحة */
+  try { navigator.storage?.persist?.(); } catch {}
+  S = normalizeState(await DB.get('state'));
+  if (!S) {
+    /* البيانات الرئيسية ما صالحاش: كنرجعو للنسخة الداخلية قبل ما نبداو من الصفر */
+    S = normalizeState(await DB.get('state-snapshot'));
+    if (S) { DB.set('state', S); setTimeout(()=>toast('رجعنا معلوماتك من النسخة الداخلية'), 800); }
+  }
+  if (!S) { S = blankState(); seedDemo(); save(); }
+  setupAutoLock();
   $('#lockBtn').onclick = () => { if (S.settings.pinHash) showLock(); };
   updateNetBadge();
   window.addEventListener('online', updateNetBadge);

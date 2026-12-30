@@ -2843,14 +2843,17 @@ const DB = {
   },
   set(key, val) {
     if (this._useLS || !this._db) {
-      try { localStorage.setItem('hanouti:' + key, JSON.stringify(val)); } catch(e) { console.warn(e); }
-      return Promise.resolve();
+      try { localStorage.setItem('hanouti:' + key, JSON.stringify(val)); return Promise.resolve(true); }
+      catch(e) { console.warn(e); return Promise.resolve(false); }
     }
     return new Promise((resolve) => {
       const tx = this._db.transaction('kv', 'readwrite');
       tx.objectStore('kv').put(val, key);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => { try { localStorage.setItem('hanouti:' + key, JSON.stringify(val)); } catch{} resolve(); };
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => {
+        try { localStorage.setItem('hanouti:' + key, JSON.stringify(val)); resolve(true); }
+        catch { resolve(false); }
+      };
     });
   }
 };
@@ -2860,19 +2863,46 @@ let S = null; // state
 const deviceId = () => S.meta.deviceId;
 const stamp = (o) => { const now = Date.now(); o.updatedAt = now; o.deviceId = deviceId(); return o; };
 const newRec = (o) => stamp(Object.assign({id: uid(), createdAt: Date.now()}, o));
-let saveTimer = null;
+let saveTimer = null, lastSnapshotAt = 0, saveWarned = false;
 function save() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => DB.set('state', S), 60);
+  saveTimer = setTimeout(async () => {
+    S.meta.updatedAt = Date.now();
+    const ok = await DB.set('state', S);
+    if (ok === false && !saveWarned) {
+      saveWarned = true;
+      toast('تنبيه: ما قدرناش نحفظو في الجهاز — نزّل نسخة احتياطية دابا', 'error');
+    }
+    /* نسخة احتياطية داخلية كتدور كل 5 دقائق: إلا تضررات البيانات الرئيسية كنرجعو ليها */
+    if (Date.now() - lastSnapshotAt > 5 * 60 * 1000) {
+      lastSnapshotAt = Date.now();
+      DB.set('state-snapshot', S);
+    }
+  }, 60);
 }
 function blankState() {
   return {
     version: 1,
     meta: { deviceId: 'dev-' + uid(), seeded: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'pro', planSince: Date.now() },
-    settings: { shopName: 'حانوتي', ownerName: '', currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: false },
+    settings: { shopName: 'حانوتي', ownerName: '', currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: false, lastBackupAt: null, pinFails: 0, pinLockedUntil: 0 },
     products: [], customers: [], sales: [], purchases: [], adjustments: [],
     payments: [], expenses: [], returns: []
   };
+}
+/* تنقية أي حالة جاية من التخزين ولا من ملف نسخة: كنكمّلو الناقص وكنحيّدو الخطر */
+function normalizeState(state) {
+  if (!state || typeof state !== 'object' || !state.meta || typeof state.meta !== 'object') return null;
+  const base = blankState();
+  const out = Object.assign(base, state);
+  out.meta = Object.assign(base.meta, state.meta);
+  out.settings = Object.assign(base.settings, state.settings || {});
+  for (const k of ['products','customers','sales','purchases','adjustments','payments','expenses','returns'])
+    if (!Array.isArray(out[k])) out[k] = [];
+  if (!Array.isArray(out.meta.usedCodes)) out.meta.usedCodes = [];
+  /* الصور غير من الجهاز (data:image) — حتى رابط خارجي ما يدخلش من ملف مستورد */
+  for (const p of out.products)
+    if (p && p.photo && !String(p.photo).startsWith('data:image/')) p.photo = null;
+  return out;
 }
 /* كود فريد لكل منتوج — ما كيتعاودش أبداً حتى بعد الحذف */
 function nextProductCode() {
@@ -4331,15 +4361,46 @@ function viewPlans(el) {
 }
 
 /* ---------- الإعدادات والأمان ---------- */
-async function hashPin(pin, salt) {
+const PIN_ITERATIONS = 210000;
+function randomSalt() {
+  if (crypto?.getRandomValues) {
+    const b = new Uint8Array(16); crypto.getRandomValues(b);
+    return [...b].map(x=>x.toString(16).padStart(2,'0')).join('');
+  }
+  return uid() + uid();
+}
+async function hashPin(pin, salt, iterations = PIN_ITERATIONS) {
+  if (crypto?.subtle) {
+    /* PBKDF2 بطيء بالعمد: كيخلي تجريب كل الرموز الممكنة مكلف بزاف */
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits(
+      {name:'PBKDF2', hash:'SHA-256', salt:new TextEncoder().encode(salt), iterations}, key, 256);
+    return 'pbkdf2$' + iterations + '$' +
+      [...new Uint8Array(bits)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  }
+  let h = 5381; const s = salt + ':' + pin;
+  for (let i=0;i<s.length;i++) h = ((h<<5)+h+s.charCodeAt(i)) >>> 0;
+  return 'fb' + h.toString(16);
+}
+async function legacyHashPin(pin, salt) {
   const data = new TextEncoder().encode(salt + ':' + pin);
   if (crypto?.subtle) {
     const buf = await crypto.subtle.digest('SHA-256', data);
     return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
   }
-  let h = 5381; const s = salt + ':' + pin;
-  for (let i=0;i<s.length;i++) h = ((h<<5)+h+s.charCodeAt(i)) >>> 0;
-  return 'fb' + h.toString(16);
+  return hashPin(pin, salt);
+}
+async function verifyPin(pin) {
+  const stored = S.settings.pinHash || '';
+  if (stored.startsWith('pbkdf2$')) {
+    const iterations = parseInt(stored.split('$')[1], 10) || PIN_ITERATIONS;
+    return (await hashPin(pin, S.settings.pinSalt, iterations)) === stored;
+  }
+  /* رمز قديم بصيغة SHA-256: كنقبلوه مرة وحدة وكنرقّيوه لـ PBKDF2 */
+  if ((await legacyHashPin(pin, S.settings.pinSalt)) !== stored) return false;
+  S.settings.pinSalt = randomSalt();
+  S.settings.pinHash = await hashPin(pin, S.settings.pinSalt);
+  return true;
 }
 function viewSettings(el) {
   const plan = PLANS.find(p=>p.id===S.meta.plan);
@@ -4360,7 +4421,7 @@ function viewSettings(el) {
       <div class="kv"><span class="k">قفل التطبيق بـ PIN</span>
         <span class="v">${S.settings.pinHash
           ? '<span class="badge green">مفعّل</span>' : '<span class="badge grey">ما مفعّلش</span>'}</span></div>
-      <p class="muted small" style="line-height:1.8">إلا فعّلتي القفل، التطبيق غادي يطلب رمز من 4 أرقام كل مرة يتحل. الرمز كيتخزن مشفّر (hash) وما كيبان حتى لشي حد.</p>
+      <p class="muted small" style="line-height:1.8">إلا فعّلتي القفل، التطبيق غادي يطلب رمز من 4 أرقام كل مرة يتحل، وغادي يتقفل بوحدو بعد 5 دقائق بلا استعمال ولا ملي كتخرج منو. المحاولات الغلط المتكررة كتوقف الدخول مؤقتاً. الرمز كيتخزن مشفّر وما كيبان حتى لشي حد.</p>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <button class="btn btn-ghost" id="setPin">${icon('lock')} ${S.settings.pinHash?'بدّل الرمز':'فعّل القفل'}</button>
         <button class="btn btn-danger" id="removePin" ${S.settings.pinHash?'':'disabled'}>${icon('x')} حيّد القفل</button>
@@ -4371,7 +4432,13 @@ function viewSettings(el) {
 
     <div class="section-title">${icon('download')} النسخ الاحتياطي</div>
     <div class="card">
-      <p class="muted small" style="line-height:1.8;margin-top:0">نزّل نسخة من كل معلوماتك في ملف واحد، وخليه عندك في بلاصة آمنة. إلا بدّلتي التلفون، رجّعها من نفس البلاصة.</p>
+      <p class="muted small" style="line-height:1.8;margin-top:0">نزّل نسخة <b>مشفّرة بكلمة سر</b> من كل معلوماتك في ملف واحد، وخليه عندك في بلاصة آمنة. إلا بدّلتي التلفون ولا ضاع، رجّعها بنفس كلمة السر. بلا كلمة السر حتى واحد ما يقدر يقرا الملف.</p>
+      <div class="kv"><span class="k">آخر نسخة احتياطية</span>
+        <span class="v">${S.settings.lastBackupAt
+          ? esc(relDay(S.settings.lastBackupAt)) + ' · ' + esc(fmtTime(S.settings.lastBackupAt))
+          : '<span class="badge amber">ما درتي حتى وحدة</span>'}</span></div>
+      ${(!S.settings.lastBackupAt || Date.now() - S.settings.lastBackupAt > 7 * DAY)
+        ? `<div class="warn-box" style="margin:12px 0">${icon('alert')}<span>دير نسخة احتياطية دابا وخليها برا التلفون (واتساب عندك، إيميل، ولا حاسوب) — إلا ضاع التلفون، هي اللي غادي ترجع ليك معلومات الزبناء والكريدي.</span></div>` : ''}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <button class="btn btn-primary" id="exportBtn">${icon('download')} نزّل نسخة</button>
         <label class="btn btn-ghost" for="importFile">${icon('upload')} رجّع نسخة</label>
@@ -4396,7 +4463,7 @@ function viewSettings(el) {
     <div class="card" style="margin-top:16px;text-align:center">
       <img src="data:image/png;base64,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" alt="" style="width:64px;height:64px;border-radius:18px">
       <div style="font-weight:900;font-size:1.15rem;margin-top:8px">حانوتي</div>
-      <div class="tiny">حانوتك في جيبك · النسخة 1.0 · كيخدم بلا أنترنت
+      <div class="tiny">حانوتك في جيبك · النسخة 1.1 · كيخدم بلا أنترنت
         <br>رقم هاد الجهاز: <span class="num">${esc(S.meta.deviceId.slice(0,14))}…</span></div>
     </div>`;
   bindGo(el);
@@ -4410,7 +4477,7 @@ function viewSettings(el) {
     const ok = await confirmDialog({title:'تحييد القفل؟', danger:true, confirmText:'أييه، حيّدو',
       body:'أي واحد يقدر يفتح التطبيق ويشوف الفلوس والزبناء.'});
     if (!ok) return;
-    S.settings.pinHash = null; S.settings.pinSalt = null; save(); render(); toast('تحيّد القفل');
+    S.settings.pinHash = null; S.settings.pinSalt = null; S.settings.pinFails = 0; S.settings.pinLockedUntil = 0; save(); render(); toast('تحيّد القفل');
   };
   $('#exportBtn',el).onclick = exportBackup;
   $('#importFile',el).onchange = (e) => importBackup(e.target.files[0]);
@@ -4438,34 +4505,119 @@ function openPinSetup() {
       const p1 = $('#pin1',root).value, p2 = $('#pin2',root).value;
       if (!/^\d{4}$/.test(p1)) return toast('الرمز خاصو يكون 4 أرقام', 'error');
       if (p1 !== p2) return toast('الرمزين ما متطابقينش', 'error');
-      S.settings.pinSalt = uid();
+      S.settings.pinSalt = randomSalt();
       S.settings.pinHash = await hashPin(p1, S.settings.pinSalt);
       save(); closeSheet(); render(); toast('تفعّل قفل التطبيق');
     };
   });
 }
-function exportBackup() {
-  const payload = {app:'hanouti', exportedAt:new Date().toISOString(), state:S};
-  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+/* ---------- النسخ الاحتياطي المشفّر ---------- */
+const b64encode = (buf) => {
+  const bytes = new Uint8Array(buf); let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+const b64decode = (str) => Uint8Array.from(atob(str), c => c.charCodeAt(0));
+async function backupKey(password, saltBytes, iterations) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    {name:'PBKDF2', hash:'SHA-256', salt:saltBytes, iterations},
+    key, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+function downloadFile(name, text) {
+  const blob = new Blob([text], {type:'application/json'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `hanouti-backup-${toDateInput(Date.now())}.json`;
+  a.download = name;
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
-  toast('تنزلات النسخة الاحتياطية');
+}
+function exportBackup() {
+  if (!crypto?.subtle) {
+    toast('التشفير خاصو رابط آمن (https) — افتح التطبيق من الرابط الرسمي', 'error');
+    return;
+  }
+  openSheet('نسخة احتياطية مشفّرة', `
+    <p class="muted small" style="line-height:1.8;margin-top:0">الملف غادي يتشفّر بكلمة سر من عندك. إلا ضاع التلفون ولا وقع ليه شي حاجة، هاد الملف + كلمة السر كيرجعو ليك كلشي: المنتوجات، الزبناء، الكريدي والفلوس.</p>
+    <div class="field"><label>كلمة سر النسخة (8 حروف على الأقل) *</label>
+      <input class="input" id="bkPass1" type="password" autocomplete="new-password" placeholder="••••••••"></div>
+    <div class="field"><label>عاود كلمة السر *</label>
+      <input class="input" id="bkPass2" type="password" autocomplete="new-password" placeholder="••••••••"></div>
+    <div class="warn-box">${icon('alert')}<span>إلا نسيتي كلمة السر، النسخة ما غاديش تتحل أبداً — ما كاين حتى طريقة نرجعوها. كتبها في بلاصة آمنة.</span></div>
+    <button class="btn btn-primary btn-block" id="bkGo">${icon('download')} شفّر ونزّل النسخة</button>
+  `, (root) => {
+    $('#bkGo',root).onclick = async () => {
+      const p1 = $('#bkPass1',root).value, p2 = $('#bkPass2',root).value;
+      if (p1.length < 8) return toast('كلمة السر خاصها 8 حروف على الأقل', 'error');
+      if (p1 !== p2) return toast('كلمتي السر ما متطابقينش', 'error');
+      try {
+        /* ما كنصدّروش رمز القفل ولا عدّادات المحاولات مع النسخة */
+        const stateCopy = JSON.parse(JSON.stringify(S));
+        delete stateCopy.settings.pinHash; delete stateCopy.settings.pinSalt;
+        delete stateCopy.settings.pinFails; delete stateCopy.settings.pinLockedUntil;
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const iterations = 310000;
+        const key = await backupKey(p1, salt, iterations);
+        const plain = new TextEncoder().encode(JSON.stringify(
+          {app:'hanouti', exportedAt:new Date().toISOString(), state:stateCopy}));
+        const cipher = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, plain);
+        downloadFile(`hanouti-backup-${toDateInput(Date.now())}.json`, JSON.stringify({
+          app:'hanouti', format:'encrypted-backup', version:2,
+          exportedAt:new Date().toISOString(),
+          kdf:{name:'PBKDF2', hash:'SHA-256', iterations, salt:b64encode(salt)},
+          cipher:{name:'AES-GCM', iv:b64encode(iv)},
+          data:b64encode(cipher)
+        }, null, 2));
+        S.settings.lastBackupAt = Date.now();
+        save(); closeSheet(); render();
+        toast('تنزلات النسخة المشفّرة — خليها برا التلفون');
+      } catch { toast('وقع مشكل في التشفير، عاود المحاولة', 'error'); }
+    };
+  });
+}
+function askBackupPassword() {
+  return new Promise((resolve) => {
+    openSheet('كلمة سر النسخة', `
+      <p class="muted small" style="line-height:1.8;margin-top:0">هاد النسخة مشفّرة. دخّل كلمة السر اللي درتي ملي نزّلتيها.</p>
+      <div class="field"><label>كلمة السر *</label>
+        <input class="input" id="bkPass" type="password" autocomplete="current-password" placeholder="••••••••"></div>
+      <button class="btn btn-primary btn-block" id="bkOpen">${icon('lock')} افتح النسخة</button>
+    `, (root) => {
+      $('#bkOpen',root).onclick = () => { const v = $('#bkPass',root).value; closeSheet(); resolve(v); };
+    });
+  });
 }
 async function importBackup(file) {
   if (!file) return;
   try {
     const data = JSON.parse(await file.text());
-    const state = data.state || data;
-    if (!state || !Array.isArray(state.products) || !state.meta) throw new Error('bad');
+    let state, legacy = false;
+    if (data.format === 'encrypted-backup') {
+      if (!crypto?.subtle) throw new Error('no-crypto');
+      const password = await askBackupPassword();
+      if (!password) return;
+      const key = await backupKey(password, b64decode(data.kdf.salt), data.kdf.iterations || 310000);
+      const plain = await crypto.subtle.decrypt(
+        {name:'AES-GCM', iv:b64decode(data.cipher.iv)}, key, b64decode(data.data));
+      state = JSON.parse(new TextDecoder().decode(plain)).state;
+    } else {
+      state = data.state || data; legacy = true;
+    }
+    const clean = normalizeState(state);
+    if (!clean || !Array.isArray(clean.products)) throw new Error('bad');
     const ok = await confirmDialog({title:'استرجاع النسخة؟', confirmText:'أييه، رجّعها',
-      body:'المعلومات اللي في هاد الجهاز دابا غادي تتعوض باللي في الملف.'});
+      body:`النسخة فيها <b>${clean.products.length}</b> منتوج، <b>${clean.customers.length}</b> زبون و<b>${clean.sales.length}</b> بيعة. المعلومات اللي في هاد الجهاز دابا غادي تتعوض بيها.${legacy ? '<br><br>هادي نسخة قديمة بلا تشفير — من بعد الاسترجاع دير نسخة جديدة مشفّرة.' : ''}`});
     if (!ok) return;
-    S = Object.assign(blankState(), state);
+    /* كنحتافظو بقفل هاد الجهاز: رمز نسخة أخرى ما يفرضش عليك */
+    clean.settings.pinHash = S.settings.pinHash;
+    clean.settings.pinSalt = S.settings.pinSalt;
+    clean.settings.pinFails = 0; clean.settings.pinLockedUntil = 0;
+    clean.settings.lastBackupAt = S.settings.lastBackupAt;
+    S = clean;
     UI.cart = []; save(); go('home'); toast('ترجعات النسخة الاحتياطية بنجاح');
-  } catch { toast('هاد الملف ما صالحش — خاصو يكون نسخة من حانوتي', 'error'); }
+  } catch { toast('ما قدرناش نفتحو هاد الملف — تأكد من كلمة السر ولا من الملف', 'error'); }
 }
 
 /* ---------- شاشة القفل ---------- */
@@ -4478,23 +4630,45 @@ function showLock() {
     <div style="font-size:1.6rem;font-weight:900">حانوتي</div>
     <div style="color:#bfe3da">دخّل الرمز باش تفتح ${esc(S.settings.shopName)}</div>
     <div class="pin-dots" id="pinDots">${[0,1,2,3].map(()=>'<span class="pin-dot"></span>').join('')}</div>
+    <div id="lockMsg" style="color:#ffd9a8;min-height:1.4em;font-size:.9rem"></div>
     <div class="pin-pad">
       ${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="pin-key num" data-key="${n}">${n}</button>`).join('')}
       <span></span><button class="pin-key num" data-key="0">0</button>
       <button class="pin-key" data-key="del" aria-label="مسح">${icon('back')}</button>
     </div>`;
   const draw = () => $$('#pinDots .pin-dot', el).forEach((d,i)=>d.classList.toggle('full', i<entered.length));
+  const msg = $('#lockMsg', el);
+  let lockTimer = null;
+  const refreshLock = () => {
+    const remain = Math.ceil(((S.settings.pinLockedUntil || 0) - Date.now()) / 1000);
+    if (remain > 0) {
+      msg.textContent = `محاولات كثيرة غلط — تسنّى ${remain} ثانية وعاود`;
+      lockTimer = setTimeout(refreshLock, 1000);
+    } else msg.textContent = '';
+    return remain > 0;
+  };
+  refreshLock();
   $$('.pin-key', el).forEach(b => b.onclick = async () => {
+    if (refreshLock()) return;
     const k = b.dataset.key;
     if (k === 'del') entered = entered.slice(0,-1);
     else if (entered.length < 4) entered += k;
     draw();
     if (entered.length === 4) {
-      const h = await hashPin(entered, S.settings.pinSalt);
-      if (h === S.settings.pinHash) { el.hidden = true; el.innerHTML=''; render(); }
-      else {
+      if (await verifyPin(entered)) {
+        S.settings.pinFails = 0; S.settings.pinLockedUntil = 0;
+        clearTimeout(lockTimer);
+        DB.set('state', S);
+        el.hidden = true; el.innerHTML=''; lastActivity = Date.now(); render();
+      } else {
+        S.settings.pinFails = (S.settings.pinFails || 0) + 1;
+        if (S.settings.pinFails >= 5) {
+          const waitSec = Math.min(30 * Math.pow(2, S.settings.pinFails - 5), 900);
+          S.settings.pinLockedUntil = Date.now() + waitSec * 1000;
+        }
+        DB.set('state', S);
         el.classList.add('shake');
-        setTimeout(()=>{ el.classList.remove('shake'); entered=''; draw(); }, 420);
+        setTimeout(()=>{ el.classList.remove('shake'); entered=''; draw(); refreshLock(); }, 420);
         toast('الرمز غلط، عاود المحاولة', 'error');
       }
     }
@@ -4508,11 +4682,33 @@ function updateNetBadge() {
   b.textContent = online ? 'متصل' : 'بلا أنترنت — خدام عادي';
   b.classList.toggle('off', !online);
 }
+let lastActivity = Date.now(), hiddenAt = 0;
+function setupAutoLock() {
+  const bump = () => { lastActivity = Date.now(); };
+  document.addEventListener('pointerdown', bump, {passive:true});
+  document.addEventListener('keydown', bump);
+  setInterval(() => {
+    if (S?.settings.pinHash && $('#lockScreen').hidden &&
+        Date.now() - lastActivity > 5 * 60 * 1000) { closeSheet(); showLock(); }
+  }, 30000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (S?.settings.pinHash && $('#lockScreen').hidden &&
+             hiddenAt && Date.now() - hiddenAt > 2 * 60 * 1000) { closeSheet(); showLock(); }
+  });
+}
 async function init() {
   await DB.open();
-  const saved = await DB.get('state');
-  if (saved && saved.meta) S = Object.assign(blankState(), saved);
-  else { S = blankState(); seedDemo(); save(); }
+  /* كنطلبو من المتصفح ما يمسحش البيانات إلا ضاقت المساحة */
+  try { navigator.storage?.persist?.(); } catch {}
+  S = normalizeState(await DB.get('state'));
+  if (!S) {
+    /* البيانات الرئيسية ما صالحاش: كنرجعو للنسخة الداخلية قبل ما نبداو من الصفر */
+    S = normalizeState(await DB.get('state-snapshot'));
+    if (S) { DB.set('state', S); setTimeout(()=>toast('رجعنا معلوماتك من النسخة الداخلية'), 800); }
+  }
+  if (!S) { S = blankState(); seedDemo(); save(); }
+  setupAutoLock();
   $('#lockBtn').onclick = () => { if (S.settings.pinHash) showLock(); };
   updateNetBadge();
   window.addEventListener('online', updateNetBadge);
