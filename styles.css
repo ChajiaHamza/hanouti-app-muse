@@ -397,8 +397,7 @@ button.row-item:active{transform:scale(.985)}
 .auth-sub{color:var(--ink-2);font-weight:600;margin:4px 0 22px}
 .auth-btn{margin-bottom:11px;justify-content:center;min-height:52px;font-size:1rem}
 .auth-ic{display:inline-grid;place-items:center;width:26px;height:26px}
-.auth-ic.google{color:#4285f4}.auth-ic.facebook{color:#1877f2}
-.auth-ic svg{width:24px;height:24px;fill:currentColor;stroke:none}
+.auth-ic svg{width:24px;height:24px;fill:none;stroke:none}
 .auth-or{display:flex;align-items:center;gap:12px;color:var(--ink-3);font-weight:700;margin:16px 0}
 .auth-or::before,.auth-or::after{content:'';flex:1;height:1.5px;background:var(--line)}
 .auth-note{display:flex;gap:9px;align-items:flex-start;text-align:start;margin-top:20px;
