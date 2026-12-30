@@ -60,7 +60,9 @@ const ICONS = {
   minus:'<path d="M5 12h14"/>',
   share:'<circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="m8.3 10.8 6.8-3.9M8.3 13.2l6.8 3.9"/>',
   refresh:'<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20.5 3.5v4h-4"/>',
-  logout:'<path d="M14 4h-7a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 7 20h7"/><path d="M10.5 12H21M17.5 8.5 21 12l-3.5 3.5"/>'
+  logout:'<path d="M14 4h-7a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 7 20h7"/><path d="M10.5 12H21M17.5 8.5 21 12l-3.5 3.5"/>',
+  google:'<path d="M21.4 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h5.3a4.5 4.5 0 0 1-2 3v2.5h3.2c1.9-1.8 2.9-4.4 2.9-7.5Z"/><path d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22Z"/><path d="M6.4 14a6 6 0 0 1 0-4V7.4H3.1a10 10 0 0 0 0 9.2L6.4 14Z"/><path d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10c.8-2.3 3-4.1 5.6-4.1Z"/>',
+  facebook:'<path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2.1-.1-2.1 0-3.6 1.3-3.6 3.7V11H8.2v3h2.5v7h2.8Z"/>'
 };
 const icon = (n, cls='') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]||''}</svg>`;
 
@@ -161,10 +163,10 @@ function save() {
 function blankState() {
   return {
     version: 1,
-    meta: { deviceId: 'dev-' + uid(), seeded: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'pro', planSince: Date.now() },
-    settings: { shopName: 'حانوتي', ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: false, lastBackupAt: null, pinFails: 0, pinLockedUntil: 0 },
+    meta: { deviceId: 'dev-' + uid(), seeded: false, onboarded: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'pro', planSince: Date.now() },
+    settings: { shopName: 'حانوتي', ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: false, lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null },
     products: [], customers: [], sales: [], purchases: [], adjustments: [],
-    payments: [], expenses: [], returns: []
+    payments: [], expenses: [], returns: [], supplierPayments: []
   };
 }
 /* تنقية أي حالة جاية من التخزين ولا من ملف نسخة: كنكمّلو الناقص وكنحيّدو الخطر */
@@ -174,12 +176,21 @@ function normalizeState(state) {
   const out = Object.assign(base, state);
   out.meta = Object.assign(base.meta, state.meta);
   out.settings = Object.assign(base.settings, state.settings || {});
-  for (const k of ['products','customers','sales','purchases','adjustments','payments','expenses','returns'])
+  for (const k of ['products','customers','sales','purchases','adjustments','payments','expenses','returns','supplierPayments'])
     if (!Array.isArray(out[k])) out[k] = [];
   if (!Array.isArray(out.meta.usedCodes)) out.meta.usedCodes = [];
   /* الصور غير من الجهاز (data:image) — حتى رابط خارجي ما يدخلش من ملف مستورد */
-  for (const p of out.products)
+  for (const p of out.products) {
     if (p && p.photo && !String(p.photo).startsWith('data:image/')) p.photo = null;
+    if (p && p.barcode === undefined) p.barcode = '';
+    if (p && p.expiry === undefined) p.expiry = null;
+  }
+  /* ترحيل آمن: المشتريات القديمة كانت مخلّصة كاملة، والمبيعات القديمة بلا تخفيض */
+  for (const pu of out.purchases) if (pu && pu.paid === undefined) pu.paid = pu.total || 0;
+  for (const sale of out.sales) if (sale) {
+    if (sale.discount === undefined) sale.discount = 0;
+    if (sale.subtotal === undefined) sale.subtotal = sale.total || 0;
+  }
   return out;
 }
 /* كود فريد لكل منتوج — ما كيتعاودش أبداً حتى بعد الحذف */
@@ -200,23 +211,25 @@ function nextProductCode() {
 /* ---------- بيانات تجريبية مغربية ---------- */
 function seedDemo() {
   const now = Date.now();
-  const P = (name, category, buy, sell, qty, threshold, unit='قطعة') =>
-    newRec({code: nextProductCode(), name, category, buy, sell, qty, threshold, unit, photo: null, deleted: false});
+  const P = (name, category, buy, sell, qty, threshold, unit='قطعة', extra={}) =>
+    newRec({code: nextProductCode(), name, category, buy, sell, qty, threshold, unit, photo: null,
+      barcode: extra.barcode || '', expiry: extra.expiryDays ? startOfDay(now) + extra.expiryDays * DAY : null,
+      deleted: false});
   S.products = [
-    P('زيت عافية 5 لتر','مواد غذائية',62,75,14,5),
+    P('زيت عافية 5 لتر','مواد غذائية',62,75,14,5,'قطعة',{barcode:'6111242100017'}),
     P('سكر سنيدة 2 كيلو','مواد غذائية',11.5,14,40,10),
     P('أتاي سلطان 500غ','مواد غذائية',28,36,9,6),
     P('سميد رقيق 5 كيلو','مواد غذائية',34,42,18,6),
     P('دقيق أبيض 10 كيلو','مواد غذائية',48,58,7,5),
     P('قهوة مطحونة 250غ','مواد غذائية',19,26,22,8),
-    P('حليب UHT 1 لتر','ألبان',8.2,10.5,3,12),
+    P('حليب UHT 1 لتر','ألبان',8.2,10.5,3,12,'قطعة',{barcode:'6111035001234', expiryDays:3}),
     P('تمر المجهول 1 كيلو','مواد غذائية',55,72,11,4),
     P('عسل حر 500غ','مواد غذائية',95,130,5,3),
     P('معجون طماطم 800غ','مواد غذائية',12,16,26,8),
     P('صابون الطاووس','نظافة',3.4,5,60,15),
     P('شامبو 400مل','نظافة',16,24,13,6),
     P('كسكسو 1 كيلو','مواد غذائية',13,17.5,30,10),
-    P('بيض بلدي (بلاطو 30)','ألبان',38,46,6,4,'بلاطو')
+    P('بيض بلدي (بلاطو 30)','ألبان',38,46,6,4,'بلاطو',{expiryDays:6})
   ];
   const C = (name, phone, note='') => newRec({name, phone, note, deleted:false});
   S.customers = [
@@ -260,8 +273,9 @@ function seedDemo() {
   ];
   const purItems = [['زيت',20],['سكر',50],['حليب',24]].map(([n,q])=>{const p=byName(n);
     return {productId:p.id, code:p.code, name:p.name, qty:q, buy:p.buy};});
+  const purTotal = round2(purItems.reduce((a,l)=>a+l.qty*l.buy,0));
   S.purchases = [ newRec({supplier:'موزع الأطلس — الدار البيضاء', date:startOfDay(now)-3*DAY+8*3600000,
-    items:purItems, total: round2(purItems.reduce((a,l)=>a+l.qty*l.buy,0)), note:'فاتورة رقم 118'}) ];
+    items:purItems, total: purTotal, paid: round2(purTotal - 300), note:'فاتورة رقم 118'}) ];
   S.adjustments = [ newRec({productId:byName('حليب').id, code:byName('حليب').code, name:byName('حليب').name,
     delta:-2, reason:'تالف', note:'جوج علب تنفخو', date:startOfDay(now)-1*DAY+20*3600000}) ];
   S.expenses = [
@@ -277,9 +291,59 @@ const activeProducts = () => S.products.filter(p => !p.deleted);
 const activeCustomers = () => S.customers.filter(c => !c.deleted);
 const productById = (id) => S.products.find(p => p.id === id);
 const customerById = (id) => S.customers.find(c => c.id === id);
-const saleNet = (s) => round2(s.total - (s.returnedTotal || 0));
+const saleNet = (s) => Math.max(0, round2(s.total - (s.returnedTotal || 0)));
 const saleOutstanding = (s) => Math.max(0, round2(saleNet(s) - s.paid));
-const saleProfit = (s) => round2(s.items.reduce((a,l)=>a + (l.sell - l.buy) * (l.qty - (l.returnedQty||0)), 0));
+const saleSubtotal = (s) => s.subtotal !== undefined ? s.subtotal : round2(s.total + (s.discount || 0));
+const saleProfit = (s) => {
+  const gross = s.items.reduce((a,l)=>a + (l.sell - l.buy) * (l.qty - (l.returnedQty||0)), 0);
+  const sub = saleSubtotal(s);
+  const remainGross = s.items.reduce((a,l)=>a + l.sell * (l.qty - (l.returnedQty||0)), 0);
+  const discShare = sub > 0 ? (s.discount || 0) * (remainGross / sub) : 0;
+  return round2(gross - discShare);
+};
+/* تاريخ الصلاحية: شحال بقى من نهار */
+const expiryDaysLeft = (p) => p.expiry ? Math.round((startOfDay(p.expiry) - startOfDay(Date.now())) / DAY) : null;
+const expiryBadge = (p) => {
+  const d = expiryDaysLeft(p);
+  if (d === null) return '';
+  if (d < 0) return '<span class="badge red">فاتت الصلاحية</span>';
+  if (d === 0) return '<span class="badge red">الصلاحية اليوم</span>';
+  if (d <= 7) return `<span class="badge amber">الصلاحية في ${d} ${d===1?'نهار':'أيام'}</span>`;
+  if (d <= 30) return `<span class="badge grey">الصلاحية في ${d} نهار</span>`;
+  return '';
+};
+const expiringSoon = () => activeProducts()
+  .filter(p => { const d = expiryDaysLeft(p); return d !== null && d <= 30 && p.qty > 0; })
+  .sort((a,b) => expiryDaysLeft(a) - expiryDaysLeft(b));
+/* ديون الموردين: الشراء يقدر يتخلص جزئياً والباقي يبقى دين */
+const purchaseOutstanding = (pu) => Math.max(0, round2(pu.total - (pu.paid ?? pu.total)));
+function supplierBalances() {
+  const map = {};
+  for (const pu of S.purchases) {
+    const name = (pu.supplier || '').trim(); if (!name) continue;
+    map[name] = map[name] || {supplier:name, total:0, paid:0, lastDate:0};
+    map[name].total = round2(map[name].total + pu.total);
+    map[name].paid = round2(map[name].paid + (pu.paid ?? pu.total));
+    map[name].lastDate = Math.max(map[name].lastDate, pu.date);
+  }
+  for (const sp of (S.supplierPayments || [])) {
+    const name = (sp.supplier || '').trim(); if (!name) continue;
+    map[name] = map[name] || {supplier:name, total:0, paid:0, lastDate:0};
+    map[name].paid = round2(map[name].paid + sp.amount);
+    map[name].lastDate = Math.max(map[name].lastDate, sp.date);
+  }
+  return Object.values(map).map(x => ({...x, balance: Math.max(0, round2(x.total - x.paid))}))
+    .sort((a,b) => b.balance - a.balance);
+}
+const totalSupplierDebt = () => round2(supplierBalances().reduce((a,x)=>a+x.balance,0));
+/* البحث بأي كود: QR ديالنا ولا باركود المصنع */
+const findByAnyCode = (raw) => {
+  const code = String(raw || '').trim().toUpperCase();
+  if (!code) return null;
+  return activeProducts().find(x => x.code === code || (x.barcode && x.barcode === code)) || null;
+};
+const productMatches = (p, q) => !q || norm(p.name).includes(norm(q)) ||
+  norm(p.code).includes(norm(q)) || (p.barcode && p.barcode.includes(String(q).trim()));
 function customerBalance(cid) {
   const owed = S.sales.filter(s=>s.customerId===cid).reduce((a,s)=>a+saleOutstanding(s),0);
   const paid = S.payments.filter(p=>p.customerId===cid).reduce((a,p)=>a+p.amount,0);
@@ -306,7 +370,8 @@ function periodStats(from, to) {
   sales.forEach(s => s.items.forEach(l => {
     const q = l.qty - (l.returnedQty||0); if (q <= 0) return;
     topMap[l.name] = topMap[l.name] || {name:l.name, qty:0, revenue:0, profit:0};
-    topMap[l.name].qty += q; topMap[l.name].revenue += q*l.sell; topMap[l.name].profit += q*(l.sell-l.buy);
+    const dFactor = saleSubtotal(s) > 0 ? s.total / saleSubtotal(s) : 1;
+    topMap[l.name].qty += q; topMap[l.name].revenue += q*l.sell*dFactor; topMap[l.name].profit += q*(l.sell*dFactor-l.buy);
   }));
   const top = Object.values(topMap).sort((a,b)=>b.revenue-a.revenue).slice(0,6);
   return {sales, count:sales.length, revenue, profit, collected,
@@ -374,7 +439,8 @@ const emptyState = (ic, title, sub, btnHtml='') => `
 
 /* ---------- التنقل ---------- */
 const UI = { route:'home', params:{}, productQ:'', productCat:'الكل', productSort:'name',
-  customerQ:'', archiveQ:'', archiveType:'all', reportPeriod:'month', cart:[], labelSel:{} };
+  customerQ:'', archiveQ:'', archiveType:'all', reportPeriod:'month', cart:[], labelSel:{},
+  discountMode:'amount', discountValue:'' };
 const NAV = [
   {route:'home', label:'الرئيسية', ic:'home'},
   {route:'products', label:'المنتوجات', ic:'box'},
@@ -386,7 +452,7 @@ const NAV_PARENT = {purchase:'more', adjust:'more', reports:'more', archive:'mor
   labels:'more', plans:'more', settings:'more', product:'products', customer:'customers'};
 function renderNav() {
   const active = NAV_PARENT[UI.route] || UI.route;
-  const low = lowStock().length;
+  const low = new Set([...lowStock(), ...expiringSoon()].map(p=>p.id)).size;
   $('#bottomNav').innerHTML = NAV.map(n => n.center
     ? `<button class="nav-center" data-route="${n.route}" aria-label="${n.label}">
          <span class="scan-fab">${icon(n.ic)}</span><span>${n.label}</span></button>`
@@ -421,6 +487,8 @@ function viewHome(el) {
   const today = startOfDay(Date.now());
   const st = periodStats(today, today + DAY);
   const low = lowStock();
+  const expiring = expiringSoon();
+  const supplierDebt = totalSupplierDebt();
   const owed = totalOutstanding();
   const days = [...Array(7)].map((_,i) => today - (6-i)*DAY);
   const revs = days.map(dayRevenue);
@@ -470,7 +538,15 @@ function viewHome(el) {
       <div class="stat-card"><div class="stat-ic green">${icon('trend')}</div>
         <div class="stat-k">ربح آخر 7 أيام</div>
         <div class="stat-v">${hide ? '••••••' : money(periodStats(today-6*DAY, today+DAY).profit)}</div></div>
+      <button class="stat-card" data-go="purchase" style="text-align:start;font:inherit;cursor:pointer">
+        <div class="stat-ic ${supplierDebt>0?'amber':'green'}">${icon('truck')}</div>
+        <div class="stat-k">ديون الموردين (عليك)</div><div class="stat-v">${money(supplierDebt)}</div></button>
+      <button class="stat-card" data-go="products" style="text-align:start;font:inherit;cursor:pointer">
+        <div class="stat-ic ${expiring.length?'red':'green'}">${icon('calendar')}</div>
+        <div class="stat-k">قربات تسالي صلاحيتها</div>
+        <div class="stat-v"><span class="num">${expiring.length}</span></div></button>
     </div>
+    <button class="btn btn-ghost btn-block" id="dayCloseBtn" style="margin-top:14px">${icon('receipt')} إقفال اليوم — ملخص الصندوق</button>
 
     <div class="section-title">${icon('chart')} مبيعات آخر 7 أيام</div>
     <div class="card"><div class="chart">
@@ -480,8 +556,19 @@ function viewHome(el) {
         <div class="chart-day">${i===6 ? 'اليوم' : dayName(d).slice(0,7)}</div></div>`).join('')}
     </div></div>
 
+    ${expiring.length ? `<div class="section-title">${icon('calendar')} قربات تسالي صلاحيتها</div>
+      <div class="list">${expiring.slice(0,4).map(p=>`
+        <button class="row-item" data-product="${p.id}">${thumbHtml(p)}
+          <span class="row-main"><span class="row-title">${esc(p.name)}</span>
+          <span class="row-sub">عندك <b class="num">${fmt(p.qty)}</b> ${esc(p.unit)} · الصلاحية: ${fmtDateShort(p.expiry)}</span></span>
+          ${expiryBadge(p)}
+        </button>`).join('')}</div>` : ''}
+
     ${low.length ? `<div class="section-title">${icon('alert')} خاصك تجيب هاد السلعة
-      <span class="spacer"></span><button class="link-btn" data-go="purchase">دخّل سلعة</button></div>
+      <span class="spacer"></span>
+      <a class="link-btn" target="_blank" rel="noopener"
+        href="https://wa.me/?text=${encodeURIComponent(lowStockListText())}">${icon('whatsapp')} لائحة الشراء</a>
+      <button class="link-btn" data-go="purchase">دخّل سلعة</button></div>
       <div class="list">${low.slice(0,4).map(p=>`
         <button class="row-item" data-product="${p.id}">${thumbHtml(p)}
           <span class="row-main"><span class="row-title">${esc(p.name)}</span>
@@ -501,8 +588,14 @@ function viewHome(el) {
     const choice = await installPromptEvent.userChoice.catch(()=>null);
     if (choice?.outcome === 'accepted') { installPromptEvent = null; render(); } };
   bindGo(el);
+  $('#dayCloseBtn', el).onclick = () => openDayClose();
   $$('[data-product]', el).forEach(b => b.onclick = () => openProductDetail(b.dataset.product));
   $$('[data-sale]', el).forEach(b => b.onclick = () => openSaleDetail(b.dataset.sale));
+}
+function lowStockListText() {
+  const lines = lowStock().map(p =>
+    `• ${p.name} — بقات ${fmt(p.qty)} ${p.unit}، خاصنا نجيبو ${fmt(Math.max(p.threshold * 2 - p.qty, p.threshold))} ${p.unit}`);
+  return [`لائحة الشراء — ${S.settings.shopName} (${fmtDateShort(Date.now())})`, ...lines].join('\n');
 }
 function bindGo(root) { $$('[data-go]', root).forEach(b => b.onclick = () => go(b.dataset.go)); }
 function thumbHtml(p) {
@@ -527,16 +620,16 @@ function saleRow(s) {
 function viewProducts(el) {
   const cats = ['الكل', ...new Set(activeProducts().map(p=>p.category).filter(Boolean))];
   let list = activeProducts().filter(p =>
-    (UI.productCat==='الكل' || p.category===UI.productCat) &&
-    (!UI.productQ || norm(p.name).includes(norm(UI.productQ)) || norm(p.code).includes(norm(UI.productQ))));
+    (UI.productCat==='الكل' || p.category===UI.productCat) && productMatches(p, UI.productQ));
   const sorters = {name:(a,b)=>a.name.localeCompare(b.name,'ar'), qty:(a,b)=>a.qty-b.qty,
-    price:(a,b)=>b.sell-a.sell, profit:(a,b)=>(b.sell-b.buy)-(a.sell-a.buy)};
+    price:(a,b)=>b.sell-a.sell, profit:(a,b)=>(b.sell-b.buy)-(a.sell-a.buy),
+    expiry:(a,b)=>(a.expiry||Infinity)-(b.expiry||Infinity)};
   list.sort(sorters[UI.productSort] || sorters.name);
   el.innerHTML = `
     <div class="page-head"><div><div class="page-title">المنتوجات</div>
       <div class="page-sub"><span class="num">${activeProducts().length}</span> منتوج في الحانوت · كل واحد عندو QR خاص بيه ما كيتعاودش</div></div></div>
     <div class="search-bar">${icon('search')}
-      <input id="pq" type="search" placeholder="قلّب بالاسم ولا بالكود HNT-…" value="${esc(UI.productQ)}"></div>
+      <input id="pq" type="search" placeholder="قلّب بالاسم، الكود HNT-… ولا باركود المصنع" value="${esc(UI.productQ)}"></div>
     <div class="chips">${cats.map(c=>`<button class="chip ${UI.productCat===c?'active':''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
     <div class="toolbar">
       <select class="input" id="psort" aria-label="الترتيب">
@@ -544,6 +637,7 @@ function viewProducts(el) {
         <option value="qty" ${UI.productSort==='qty'?'selected':''}>الترتيب: الكمية (القليل أولاً)</option>
         <option value="price" ${UI.productSort==='price'?'selected':''}>الترتيب: ثمن البيع</option>
         <option value="profit" ${UI.productSort==='profit'?'selected':''}>الترتيب: الربح في القطعة</option>
+        <option value="expiry" ${UI.productSort==='expiry'?'selected':''}>الترتيب: الصلاحية (القريبة أولاً)</option>
       </select>
       <button class="btn btn-ghost btn-sm" id="labelsBtn">${icon('printer')} الملصقات</button>
     </div>
@@ -552,7 +646,7 @@ function viewProducts(el) {
       <button class="row-item" data-product="${p.id}">${thumbHtml(p)}
         <span class="row-main">
           <span class="row-title">${esc(p.name)}</span>
-          <span class="row-sub"><span class="code-chip">${p.code}</span> · شراء <span class="num">${fmt(p.buy)}</span> · ربح <span class="num pos">${fmt(p.sell-p.buy)}</span> د.م.</span>
+          <span class="row-sub"><span class="code-chip">${p.code}</span> · شراء <span class="num">${fmt(p.buy)}</span> · ربح <span class="num pos">${fmt(p.sell-p.buy)}</span> د.م. ${expiryBadge(p)}</span>
         </span>
         <span class="row-end"><span class="row-amount">${money(p.sell)}</span>
           <div>${p.qty<=0 ? '<span class="badge red">سالات</span>'
@@ -590,7 +684,7 @@ function compressPhoto(file) {
   });
 }
 function openProductForm(existing=null) {
-  const p = existing || {name:'', category:'مواد غذائية', buy:'', sell:'', qty:'', threshold:5, unit:'قطعة', photo:null};
+  const p = existing || {name:'', category:'مواد غذائية', buy:'', sell:'', qty:'', threshold:5, unit:'قطعة', photo:null, barcode:'', expiry:null};
   const cats = [...new Set(['مواد غذائية','ألبان','نظافة','مشروبات','حلويات','أخرى',
     ...activeProducts().map(x=>x.category)])];
   let photo = p.photo;
@@ -630,6 +724,15 @@ function openProductForm(existing=null) {
         <input class="input num" id="fThr" type="number" inputmode="decimal" min="0" step="any" value="${p.threshold}">
         <div class="hint">إلا وصلات الكمية لهاد الحد، غادي يطلع ليك تنبيه.</div></div>
     </div>
+    <div class="field-row">
+      <div class="field"><label>باركود المصنع (EAN)</label>
+        <input class="input num" id="fBarcode" inputmode="numeric" dir="ltr" style="text-align:left"
+          value="${esc(p.barcode||'')}" placeholder="6111xxxxxxxxx">
+        <div class="hint">إلا كان على المنتوج باركود مطبوع، دخّلو هنا والسكان غادي يعرفو مباشرة بلا ملصق.</div></div>
+      <div class="field"><label>تاريخ الصلاحية</label>
+        <input class="input" id="fExpiry" type="date" value="${p.expiry ? toDateInput(p.expiry) : ''}">
+        <div class="hint">اختياري — غادي ننبّهوك ملي تقرب تسالي.</div></div>
+    </div>
     ${existing ? `<div class="info-box">${icon('qr')}<span>الكود ديال هاد المنتوج هو <span class="code-chip">${p.code}</span> — ثابت وما كيتبدلش، والملصقات اللي طبعتي كيبقاو خدامين.</span></div>` : ''}
     <button class="btn btn-primary btn-block" id="saveProduct">${icon('check')} ${existing?'حفظ التعديلات':'زيد المنتوج'}</button>
   `, (root) => {
@@ -651,8 +754,15 @@ function openProductForm(existing=null) {
       const buy = parseFloat($('#fBuy',root).value), sell = parseFloat($('#fSell',root).value);
       if (!name) return toast('دخّل اسم المنتوج', 'error');
       if (!(buy >= 0) || !(sell > 0)) return toast('دخّل ثمن الشراء والبيع', 'error');
+      const barcode = $('#fBarcode',root).value.replace(/\D/g,'');
+      if (barcode && (barcode.length < 8 || barcode.length > 14))
+        return toast('باركود المصنع خاصو يكون بين 8 و14 رقم', 'error');
+      if (barcode && activeProducts().some(x => x.barcode === barcode && x.id !== existing?.id))
+        return toast('هاد الباركود مسجل عند منتوج آخر', 'error');
+      const expiryVal = $('#fExpiry',root).value;
       const data = {name, category: $('#fCat',root).value.trim() || 'أخرى', unit: $('#fUnit',root).value,
-        buy: round2(buy), sell: round2(sell), threshold: Math.max(0, parseFloat($('#fThr',root).value)||0), photo};
+        buy: round2(buy), sell: round2(sell), threshold: Math.max(0, parseFloat($('#fThr',root).value)||0), photo,
+        barcode, expiry: expiryVal ? fromDateInput(expiryVal) : null};
       if (existing) {
         Object.assign(existing, data); stamp(existing);
         toast('تبدّل المنتوج');
@@ -696,6 +806,8 @@ function openProductDetail(id) {
       <div class="kv"><span class="k">الربح في الوحدة</span><span class="v ${p.sell>=p.buy?'pos':'neg'}">${money(p.sell-p.buy)}</span></div>
       <div class="kv"><span class="k">قيمة المخزون بالشراء</span><span class="v">${money(p.qty*p.buy)}</span></div>
       <div class="kv"><span class="k">تباع منو حتى دابا</span><span class="v num">${fmt(sold)} ${esc(p.unit)}</span></div>
+      ${p.barcode ? `<div class="kv"><span class="k">باركود المصنع</span><span class="v num">${esc(p.barcode)}</span></div>` : ''}
+      ${p.expiry ? `<div class="kv"><span class="k">تاريخ الصلاحية</span><span class="v">${fmtDateShort(p.expiry)} ${expiryBadge(p)}</span></div>` : ''}
     </div>
     <div class="card" style="box-shadow:none;margin-top:12px;text-align:center">
       <div style="width:150px;margin:0 auto">${qrSvg(p.code,150)}</div>
@@ -735,12 +847,18 @@ function addToCart(productId, qty=1) {
   else UI.cart.push({productId, qty: Math.min(qty, Math.max(p.qty, qty))});
   if (navigator.vibrate) navigator.vibrate(35);
 }
-const cartTotal = () => round2(UI.cart.reduce((a,l)=>a + l.qty * productById(l.productId).sell, 0));
+const cartSubtotal = () => round2(UI.cart.reduce((a,l)=>a + l.qty * productById(l.productId).sell, 0));
+const cartDiscount = () => {
+  const sub = cartSubtotal(), v = parseFloat(UI.discountValue) || 0;
+  if (v <= 0) return 0;
+  return round2(Math.min(sub, UI.discountMode === 'pct' ? sub * Math.min(v,100) / 100 : v));
+};
+const cartTotal = () => round2(cartSubtotal() - cartDiscount());
 
 function viewSell(el) {
   el.innerHTML = `
     <div class="page-head"><div><div class="page-title">بيع / سكان</div>
-      <div class="page-sub">سكانّي QR ديال المنتوج ولا قلب عليه بالاسم ولا الكود</div></div></div>
+      <div class="page-sub">سكانّي QR ولا باركود المصنع، ولا قلب بالاسم ولا الكود</div></div></div>
     <div class="scan-box" id="scanBox">
       <div class="scan-frame"><div class="scan-line"></div></div>
       <div style="position:relative;z-index:2;font-weight:700">وجّه الكاميرا لملصق QR</div>
@@ -757,17 +875,14 @@ function viewSell(el) {
   q.oninput = () => renderSellResults(el, q.value);
   q.onkeydown = (e) => {
     if (e.key !== 'Enter') return;
-    const code = q.value.trim().toUpperCase();
-    const p = activeProducts().find(x => x.code === code);
+    const p = findByAnyCode(q.value);
     if (p) { addToCart(p.id); q.value=''; renderSellResults(el,''); renderCart(el); toast(`تزاد «${p.name}»`); }
   };
   $('#scanBtn', el).onclick = () => startScanner(el);
 }
 function renderSellResults(el, query) {
   const box = $('#sellResults', el); if (!box) return;
-  const list = activeProducts()
-    .filter(p => !query || norm(p.name).includes(norm(query)) || norm(p.code).includes(norm(query)))
-    .slice(0, 12);
+  const list = activeProducts().filter(p => productMatches(p, query)).slice(0, 12);
   box.innerHTML = list.length ? `<div class="pick-grid">${list.map(p=>`
     <button class="pick-item ${p.qty<=0?'out':''}" data-add="${p.id}">
       <div class="pn">${esc(p.name)}</div>
@@ -788,8 +903,8 @@ function renderCart(el) {
       <div class="card">${emptyState('cart','السلة خاوية','سكانّي منتوج ولا اختارو من الفوق باش تبدا البيع.')}</div>`;
     return;
   }
-  const total = cartTotal();
-  const profit = round2(UI.cart.reduce((a,l)=>{const p=productById(l.productId);return a+(p.sell-p.buy)*l.qty;},0));
+  const subtotal = cartSubtotal(), discount = cartDiscount(), total = cartTotal();
+  const profit = round2(UI.cart.reduce((a,l)=>{const p=productById(l.productId);return a+(p.sell-p.buy)*l.qty;},0) - discount);
   box.innerHTML = `
     <div class="section-title">${icon('cart')} السلة
       <span class="badge teal">${UI.cart.reduce((a,l)=>a+l.qty,0)} منتوج</span>
@@ -806,7 +921,18 @@ function renderCart(el) {
         </div>
         <div class="row-amount" style="min-width:76px;text-align:end">${money(p.sell*l.qty)}</div>
       </div>`; }).join('')}
-      <div class="total-line"><span>الربح في هاد البيعة</span><span class="pos">${money(profit)}</span></div>
+      <div class="field-row" style="margin-top:14px;align-items:end">
+        <div class="field" style="margin:0"><label>تخفيض للزبون (اختياري)</label>
+          <input class="input num" id="discountVal" type="number" inputmode="decimal" min="0" step="any"
+            placeholder="0" value="${esc(UI.discountValue)}"></div>
+        <div class="field" style="margin:0"><div class="seg" id="discountMode">
+          <button data-dmode="amount" class="${UI.discountMode==='amount'?'active':''}">درهم</button>
+          <button data-dmode="pct" class="${UI.discountMode==='pct'?'active':''}">%</button>
+        </div></div>
+      </div>
+      ${discount > 0 ? `<div class="total-line"><span>المجموع قبل التخفيض</span><span>${money(subtotal)}</span></div>
+      <div class="total-line"><span>التخفيض</span><span class="neg">− ${money(discount)}</span></div>` : ''}
+      <div class="total-line"><span>الربح في هاد البيعة</span><span class="${profit>=0?'pos':'neg'}">${money(profit)}</span></div>
       <div class="total-line grand"><span>المجموع</span><span>${money(total)}</span></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
         <button class="btn btn-primary" id="payCash">${icon('cash')} نقداً</button>
@@ -819,7 +945,11 @@ function renderCart(el) {
     l.qty -= 1; if (l.qty <= 0) UI.cart = UI.cart.filter(x=>x!==l);
     renderCart(el);
   });
-  $('#clearCart', box).onclick = () => { UI.cart = []; renderCart(el); };
+  $('#clearCart', box).onclick = () => { UI.cart = []; UI.discountValue=''; renderCart(el); };
+  const dv = $('#discountVal', box);
+  dv.onchange = () => { UI.discountValue = dv.value; renderCart(el); };
+  $$('#discountMode button', box).forEach(b => b.onclick = () => {
+    UI.discountMode = b.dataset.dmode; renderCart(el); });
   $('#payCash', box).onclick = () => checkout('cash');
   $('#payCredit', box).onclick = () => checkout('credit');
 }
@@ -851,9 +981,9 @@ async function startScanner(el) {
         const raw = String(c.rawValue||'').trim().toUpperCase();
         if (raw && (raw !== lastCode || Date.now() - lastAt > 1800)) {
           lastCode = raw; lastAt = Date.now();
-          const p = activeProducts().find(x => x.code === raw);
+          const p = findByAnyCode(raw);
           if (p) { addToCart(p.id); renderCart(el); toast(`تزاد «${p.name}»`); }
-          else toast(`هاد الكود (${raw}) ما معروفش عندنا`, 'error');
+          else toast(`هاد الكود (${raw}) ما معروفش — زيدو كباركود في صفحة المنتوج`, 'error');
         }
       }
     } catch {}
@@ -931,11 +1061,13 @@ function completeSale({type, paid, customerId}) {
     return {productId:p.id, code:p.code, name:p.name, qty:l.qty, buy:p.buy, sell:p.sell, returnedQty:0}; });
   items.forEach(l => { const p = productById(l.productId); p.qty = round2(p.qty - l.qty); stamp(p); });
   S.meta.saleSeq += 1;
-  const sale = newRec({no:S.meta.saleSeq, date:Date.now(), items,
-    total: round2(items.reduce((a,l)=>a+l.qty*l.sell,0)), paid: round2(paid),
+  const subtotal = round2(items.reduce((a,l)=>a+l.qty*l.sell,0));
+  const discount = cartDiscount();
+  const sale = newRec({no:S.meta.saleSeq, date:Date.now(), items, subtotal, discount,
+    total: round2(subtotal - discount), paid: round2(paid),
     customerId, type, seller: S.settings.ownerName || 'صاحب الحانوت', returnedTotal:0});
   S.sales.push(sale);
-  UI.cart = [];
+  UI.cart = []; UI.discountValue = '';
   save(); closeSheet();
   toast(`تسجلات البيعة #${sale.no}`);
   openReceipt(sale.id);
@@ -955,6 +1087,8 @@ function openReceipt(saleId) {
       ${s.items.map(l=>`<div class="kv"><span class="k">${esc(l.name)}
           <span class="tiny num">×${fmt(l.qty-(l.returnedQty||0))}</span></span>
         <span class="v">${money(l.sell*(l.qty-(l.returnedQty||0)))}</span></div>`).join('')}
+      ${s.discount > 0 ? `<div class="total-line"><span>قبل التخفيض</span><span>${money(saleSubtotal(s))}</span></div>
+      <div class="total-line"><span>التخفيض</span><span class="neg">− ${money(s.discount)}</span></div>` : ''}
       <div class="total-line grand"><span>المجموع</span><span>${money(saleNet(s))}</span></div>
       <div class="total-line"><span>تخلّص</span><span>${money(Math.min(s.paid, saleNet(s)))}</span></div>
       ${saleOutstanding(s)>0 ? `<div class="total-line"><span>باقي (كريدي)</span><span class="amber">${money(saleOutstanding(s))}</span></div>` : ''}
@@ -980,6 +1114,7 @@ const waNumber = (phone) => {
 function receiptText(s) {
   const lines = s.items.map(l=>`• ${l.name} ×${fmt(l.qty-(l.returnedQty||0))} = ${fmt(l.sell*(l.qty-(l.returnedQty||0)))} درهم`);
   return [`وصل بيع #${s.no} — ${S.settings.shopName}`, ...lines,
+    ...(s.discount > 0 ? [`التخفيض: −${fmt(s.discount)} درهم`] : []),
     `المجموع: ${fmt(saleNet(s))} درهم`,
     saleOutstanding(s)>0 ? `باقي: ${fmt(saleOutstanding(s))} درهم` : 'تخلّص كامل. شكراً!'].join('\n');
 }
@@ -1128,6 +1263,7 @@ function openSaleDetail(id) {
           <span class="tiny num">×${fmt(l.qty)}${l.returnedQty?` (رجع ${fmt(l.returnedQty)})`:''}</span>
           <div class="tiny">شراء ${fmt(l.buy)} · بيع ${fmt(l.sell)} د.م. (أثمنة نهار البيعة)</div></span>
         <span class="v">${money(l.sell*(l.qty-(l.returnedQty||0)))}</span></div>`).join('')}
+      ${s.discount > 0 ? `<div class="total-line"><span>التخفيض</span><span class="neg">− ${money(s.discount)}</span></div>` : ''}
       <div class="total-line grand"><span>المجموع الصافي</span><span>${money(saleNet(s))}</span></div>
       <div class="total-line"><span>تخلّص عند البيعة</span><span>${money(Math.min(s.paid, saleNet(s)))}</span></div>
       ${saleOutstanding(s)>0?`<div class="total-line"><span>باقي</span><span class="amber">${money(saleOutstanding(s))}</span></div>`:''}
@@ -1161,7 +1297,9 @@ function openReturnForm(s) {
   `, (root) => {
     const qtys = {};
     const upd = () => {
-      const amount = round2(rows.reduce((a,{l,i})=>a+(qtys[i]||0)*l.sell,0));
+      const gross = rows.reduce((a,{l,i})=>a+(qtys[i]||0)*l.sell,0);
+      const factor = saleSubtotal(s) > 0 ? s.total / saleSubtotal(s) : 1;
+      const amount = round2(gross * factor);
       $('#retTotal',root).innerHTML = money(amount);
       const debtPart = Math.min(amount, saleOutstanding(s));
       $('#retExplain',root).textContent = amount > 0
@@ -1247,8 +1385,7 @@ function openProductPicker(currentId, onPick) {
     <div style="height:12px"></div>
     <div class="list picker-list" id="pickList"></div>`, (root) => {
     const draw = (q='') => {
-      const list = activeProducts()
-        .filter(x => !q || norm(x.name).includes(norm(q)) || norm(x.code).includes(norm(q)))
+      const list = activeProducts().filter(x => productMatches(x, q))
         .sort((a,b)=>a.name.localeCompare(b.name,'ar'));
       $('#pickList', root).innerHTML = list.length ? list.map(rowHtml).join('')
         : `<div class="card">${emptyState('box','ما لقينا حتى منتوج','جرّب اسم آخر ولا كود آخر.')}</div>`;
@@ -1260,6 +1397,31 @@ function openProductPicker(currentId, onPick) {
 }
 
 /* ---------- دخول السلعة ---------- */
+function purchaseRemainHint(total) {
+  const v = parseFloat(UI.purchasePaid);
+  if (isNaN(v) || v >= total) return 'إلا خليتيه خاوي، غادي يتحسب مخلّص كامل.';
+  return `غادي يبقى عليك <b class="num">${fmt(Math.max(0, total - Math.max(0,v)))}</b> درهم دين لهاد المورد.`;
+}
+function openSupplierPayment(supplier) {
+  const bal = supplierBalances().find(x => x.supplier === supplier);
+  if (!bal || bal.balance <= 0) return;
+  openSheet('تخليص المورد', `
+    <div class="info-box">${icon('truck')}<span>عليك لـ <b>${esc(supplier)}</b> مجموع <b class="num">${fmt(bal.balance)}</b> درهم.</span></div>
+    <div class="field"><label>شحال غادي تخلّص دابا؟ (د.م.) *</label>
+      <input class="input num" id="spAmount" type="number" inputmode="decimal" min="0" max="${bal.balance}" step="any" value="${bal.balance}"></div>
+    <div class="field"><label>ملاحظة</label><input class="input" id="spNote" placeholder="اختياري — نقداً، تحويل…"></div>
+    <button class="btn btn-primary btn-block" id="spSave">${icon('check')} سجّل التخليص</button>
+  `, (root) => {
+    $('#spSave',root).onclick = () => {
+      const amount = Math.min(bal.balance, Math.max(0, parseFloat($('#spAmount',root).value) || 0));
+      if (!(amount > 0)) return toast('دخّل المبلغ', 'error');
+      S.supplierPayments.push(newRec({supplier, amount: round2(amount),
+        note: $('#spNote',root).value.trim(), date: Date.now()}));
+      save(); closeSheet(); render();
+      toast(amount >= bal.balance ? `تخلّص ${supplier} كامل` : `تسجّل تخليص ${fmt(amount)} درهم`);
+    };
+  });
+}
 function viewPurchase(el) {
   const rows = UI.purchaseRows || (UI.purchaseRows = [{productId:'', qty:'', buy:''}]);
   const total = round2(rows.reduce((a,r)=>a+(parseFloat(r.qty)||0)*(parseFloat(r.buy)||0),0));
@@ -1288,18 +1450,34 @@ function viewPurchase(el) {
       </div>
       <button class="btn btn-ghost btn-block" id="puAdd">${icon('plus')} زيد منتوج آخر</button>
       <div class="total-line grand"><span>مجموع الشراء</span><span>${money(total)}</span></div>
+      <div class="field" style="margin-top:10px"><label>شحال خلّصتي المورد دابا؟</label>
+        <input class="input num" id="puPaid" type="number" inputmode="decimal" min="0" step="any"
+          placeholder="${fmt(total)} (كامل)" value="${esc(UI.purchasePaid||'')}">
+        <div class="hint" id="puRemainHint">${purchaseRemainHint(total)}</div></div>
       <div class="field" style="margin-top:10px"><label>ملاحظة</label>
         <input class="input" id="puNote" placeholder="رقم الفاتورة مثلاً" value="${esc(UI.purchaseNote||'')}"></div>
       <button class="btn btn-primary btn-block" id="puSave">${icon('check')} سجّل دخول السلعة</button>
     </div>
+    ${supplierBalances().length ? `<div class="section-title">${icon('truck')} الموردين وديونهم</div>
+      <div class="list">${supplierBalances().map(x=>`
+        <div class="row-item"><span class="thumb-ph">${icon('truck')}</span>
+          <span class="row-main"><span class="row-title">${esc(x.supplier)}</span>
+          <span class="row-sub">شريتي من عندو بـ ${money(x.total)} · خلّصتي ${money(x.paid)}</span></span>
+          <span class="row-end">${x.balance > 0
+            ? `<span class="badge amber">عليك ${fmt(x.balance)} د.م.</span>
+               <div><button class="link-btn" data-pay-supplier="${esc(x.supplier)}">خلّص المورد</button></div>`
+            : '<span class="badge green">مخلّص كامل</span>'}</span>
+        </div>`).join('')}</div>` : ''}
     ${S.purchases.length ? `<div class="section-title">آخر المشتريات</div>
       <div class="list">${[...S.purchases].sort((a,b)=>b.date-a.date).slice(0,5).map(pu=>`
         <div class="row-item"><span class="thumb-ph">${icon('truck')}</span>
           <span class="row-main"><span class="row-title">${esc(pu.supplier)}</span>
           <span class="row-sub">${relDay(pu.date)} · ${pu.items.map(l=>esc(l.name)+' ×'+fmt(l.qty)).join('، ')}</span></span>
-          <span class="row-amount">${money(pu.total)}</span></div>`).join('')}</div>` : ''}`;
+          <span class="row-end"><span class="row-amount">${money(pu.total)}</span>
+          ${purchaseOutstanding(pu) > 0 ? `<div><span class="badge amber">باقي ${fmt(purchaseOutstanding(pu))} د.م.</span></div>` : ''}</span></div>`).join('')}</div>` : ''}`;
   const sync = () => {
     UI.purchaseSupplier = $('#puSupplier',el).value;
+    UI.purchasePaid = $('#puPaid',el).value;
     UI.purchaseDate = $('#puDate',el).value;
     UI.purchaseNote = $('#puNote',el).value;
     rows.forEach((r,i) => {
@@ -1317,6 +1495,11 @@ function viewPurchase(el) {
     });
   });
   $$('[data-pu-qty],[data-pu-buy]',el).forEach(inp => inp.onchange = () => { sync(); viewPurchase(el); });
+  $('#puPaid',el).oninput = () => {
+    UI.purchasePaid = $('#puPaid',el).value;
+    $('#puRemainHint',el).innerHTML = purchaseRemainHint(total);
+  };
+  $$('[data-pay-supplier]',el).forEach(b => b.onclick = () => openSupplierPayment(b.dataset.paySupplier));
   $$('[data-pu-del]',el).forEach(b => b.onclick = () => { sync(); rows.splice(+b.dataset.puDel,1); viewPurchase(el); });
   $('#puAdd',el).onclick = () => { sync(); rows.push({productId:'',qty:'',buy:''}); viewPurchase(el); };
   $('#puSave',el).onclick = () => {
@@ -1331,10 +1514,15 @@ function viewPurchase(el) {
     if (!items.length) return toast('زيد على الأقل منتوج واحد بالكمية', 'error');
     items.forEach(l => { const p = productById(l.productId);
       p.qty = round2(p.qty + l.qty); p.buy = l.buy; stamp(p); });
+    const purTotal = round2(items.reduce((a,l)=>a+l.qty*l.buy,0));
+    const paidRaw = parseFloat(UI.purchasePaid);
+    const paid = isNaN(paidRaw) ? purTotal : Math.min(purTotal, Math.max(0, round2(paidRaw)));
     S.purchases.push(newRec({supplier, date: fromDateInput(UI.purchaseDate || toDateInput(Date.now())),
-      items, total: round2(items.reduce((a,l)=>a+l.qty*l.buy,0)), note: UI.purchaseNote.trim()}));
-    UI.purchaseRows = [{productId:'',qty:'',buy:''}]; UI.purchaseSupplier=''; UI.purchaseNote='';
-    save(); toast('تسجّل دخول السلعة وتزاد المخزون'); render();
+      items, total: purTotal, paid, note: UI.purchaseNote.trim()}));
+    UI.purchaseRows = [{productId:'',qty:'',buy:''}]; UI.purchaseSupplier=''; UI.purchaseNote=''; UI.purchasePaid='';
+    save(); toast(paid < purTotal
+      ? `تسجّل دخول السلعة — باقي عليك ${fmt(purTotal-paid)} درهم للمورد`
+      : 'تسجّل دخول السلعة وتزاد المخزون'); render();
   };
 }
 
@@ -1456,8 +1644,11 @@ function viewReports(el) {
     <div class="card" style="margin-top:14px">
       <div class="kv"><span class="k">الصافي (المتخلّص − المصاريف)</span>
         <span class="v ${st.net>=0?'pos':'neg'}" style="font-size:1.15rem">${money(st.net)}</span></div>
+      <div class="kv"><span class="k">عليك للموردين (ديون الشراء)</span>
+        <span class="v ${totalSupplierDebt()>0?'amber':''}">${money(totalSupplierDebt())}</span></div>
       <div class="tiny">الربح كيتحسب بأثمنة الشراء والبيع نهار كل بيعة، حتى إلا تبدلو الأثمنة من بعد.</div>
     </div>
+    <button class="btn btn-ghost btn-block" id="repDayClose" style="margin-top:14px">${icon('receipt')} إقفال اليوم — ملخص الصندوق</button>
     <div class="section-title">${icon('sparkle')} أحسن المنتوجات (${label})</div>
     ${st.top.length ? `<div class="card">${st.top.map(t=>`
       <div style="padding:8px 0">
@@ -1482,6 +1673,7 @@ function viewReports(el) {
   if (rf) rf.onchange = () => { UI.reportFrom = rf.value; viewReports(el); };
   if (rt) rt.onchange = () => { UI.reportTo = rt.value; viewReports(el); };
   $('#addExpense',el).onclick = () => openExpenseForm();
+  $('#repDayClose',el).onclick = () => openDayClose();
   $$('[data-del-exp]',el).forEach(b=>b.onclick=async()=>{
     const ok = await confirmDialog({title:'حذف المصروف؟', danger:true, confirmText:'حذف',
       body:'غادي يتحذف هاد المصروف من التقارير.'});
@@ -1525,6 +1717,94 @@ function openExpenseForm() {
   });
 }
 
+/* ---------- إقفال اليوم (ملخص الصندوق) ---------- */
+function dayCloseData() {
+  const today = startOfDay(Date.now());
+  const st = periodStats(today, today + DAY);
+  const creditNew = round2(S.sales.filter(x => startOfDay(x.date) === today)
+    .reduce((a,x) => a + saleOutstanding(x), 0));
+  const supplierPaidToday = round2((S.supplierPayments||[])
+    .filter(x => startOfDay(x.date) === today).reduce((a,x)=>a+x.amount,0));
+  const purchasesToday = round2(S.purchases.filter(x => startOfDay(x.date) === today)
+    .reduce((a,x)=>a+(x.paid ?? x.total),0));
+  return {st, creditNew, supplierPaidToday, purchasesToday,
+    cashIn: st.collected, cashOut: round2(st.expenses + supplierPaidToday + purchasesToday)};
+}
+function dayCloseText() {
+  const d = dayCloseData(), st = d.st;
+  return [`إقفال اليوم — ${S.settings.shopName} (${fmtDateShort(Date.now())})`,
+    `المبيعات: ${st.count} عملية · ${fmt(st.revenue)} درهم`,
+    `تخلّص في الصندوق: ${fmt(d.cashIn)} درهم`,
+    `كريدي جديد اليوم: ${fmt(d.creditNew)} درهم`,
+    `المصاريف: ${fmt(st.expenses)} درهم`,
+    `تخليص موردين/شراء: ${fmt(d.supplierPaidToday + d.purchasesToday)} درهم`,
+    `الصافي النقدي اليوم: ${fmt(d.cashIn - d.cashOut)} درهم`,
+    `الربح ديال اليوم: ${fmt(st.profit)} درهم`,
+    `باقي عند الزبناء: ${fmt(totalOutstanding())} درهم · عليك للموردين: ${fmt(totalSupplierDebt())} درهم`].join('\n');
+}
+function openDayClose() {
+  const d = dayCloseData(), st = d.st;
+  const kv = (k,v,cls='') => `<div class="kv"><span class="k">${k}</span><span class="v ${cls}">${money(v)}</span></div>`;
+  openSheet('إقفال اليوم — ملخص الصندوق', `
+    <div class="muted small" style="margin-bottom:14px">${dayName(Date.now())} ${fmtDate(Date.now())} · ${esc(S.settings.shopName)}</div>
+    <div class="card" style="box-shadow:none">
+      <div class="kv"><span class="k">عمليات البيع اليوم</span><span class="v num">${st.count}</span></div>
+      ${kv('مجموع المبيعات', st.revenue)}
+      ${kv('تخلّص في الصندوق (نقداً + دفعات كريدي)', d.cashIn, 'pos')}
+      ${kv('كريدي جديد اليوم (باقي عند الزبناء)', d.creditNew)}
+      ${kv('المصاريف اليوم', st.expenses, 'neg')}
+      ${kv('تخليص الموردين + شراء مخلّص اليوم', d.supplierPaidToday + d.purchasesToday, 'neg')}
+      <div class="total-line grand"><span>الصافي النقدي اليوم</span>
+        <span class="${d.cashIn-d.cashOut>=0?'pos':'neg'}">${money(d.cashIn - d.cashOut)}</span></div>
+      ${kv('الربح ديال اليوم', st.profit, st.profit>=0?'pos':'neg')}
+    </div>
+    <div class="card" style="box-shadow:none;margin-top:12px">
+      ${kv('مجموع باقي عند الزبناء (كريدي)', totalOutstanding())}
+      ${kv('مجموع عليك للموردين', totalSupplierDebt())}
+      <div class="kv"><span class="k">منتوجات قربات تسالي / صلاحيتها</span>
+        <span class="v num">${lowStock().length} / ${expiringSoon().length}</span></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px">
+      <button class="btn btn-ghost" id="dcPrint">${icon('printer')} طبع</button>
+      <a class="btn btn-primary" target="_blank" rel="noopener"
+        href="https://wa.me/?text=${encodeURIComponent(dayCloseText())}">${icon('whatsapp')} صيفط واتساب</a>
+    </div>`, (root) => {
+    $('#dcPrint',root).onclick = () => printHtml(
+      `<div style="max-width:420px;margin:0 auto;font-family:Cairo,sans-serif" dir="rtl">
+       <h2>إقفال اليوم — ${esc(S.settings.shopName)}</h2>
+       <pre style="white-space:pre-wrap;font-family:inherit">${esc(dayCloseText())}</pre></div>`);
+  });
+}
+
+/* ---------- تصدير CSV (يتحل في Excel) ---------- */
+const csvCell = (v) => '"' + String(v ?? '').replace(/"/g,'""') + '"';
+function downloadCsv(name, rows) {
+  const text = '\uFEFF' + rows.map(r => r.map(csvCell).join(';')).join('\r\n');
+  const blob = new Blob([text], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+  toast('تنزّل الملف — كيتحل في Excel');
+}
+function exportCsv(kind) {
+  const stamp = toDateInput(Date.now());
+  if (kind === 'products') downloadCsv(`hanouti-products-${stamp}.csv`, [
+    ['الكود','باركود المصنع','الاسم','الصنف','الوحدة','ثمن الشراء','ثمن البيع','الكمية','حد التنبيه','تاريخ الصلاحية'],
+    ...activeProducts().map(p=>[p.code,p.barcode||'',p.name,p.category,p.unit,p.buy,p.sell,p.qty,p.threshold,
+      p.expiry?toDateInput(p.expiry):''])]);
+  else if (kind === 'customers') downloadCsv(`hanouti-customers-${stamp}.csv`, [
+    ['الاسم','الهاتف','ملاحظة','باقي عليه (درهم)'],
+    ...activeCustomers().map(c=>[c.name,c.phone,c.note||'',Math.max(0,customerBalance(c.id))])]);
+  else if (kind === 'sales') downloadCsv(`hanouti-sales-${stamp}.csv`, [
+    ['رقم البيعة','التاريخ','الزبون','النوع','قبل التخفيض','التخفيض','المجموع','تخلّص','باقي','الربح'],
+    ...[...S.sales].sort((a,b)=>a.date-b.date).map(x=>[x.no,fmtDateShort(x.date),
+      x.customerId?(customerById(x.customerId)?.name||''):'',x.type==='credit'?'كريدي':'نقداً',
+      saleSubtotal(x),x.discount||0,saleNet(x),Math.min(x.paid,saleNet(x)),saleOutstanding(x),saleProfit(x)])]);
+  else if (kind === 'suppliers') downloadCsv(`hanouti-suppliers-${stamp}.csv`, [
+    ['المورد','مجموع الشراء','المخلّص','باقي عليه (درهم)'],
+    ...supplierBalances().map(x=>[x.supplier,x.total,x.paid,x.balance])]);
+}
+
 /* ---------- الأرشيف ---------- */
 function archiveEvents() {
   return [
@@ -1536,11 +1816,13 @@ function archiveEvents() {
     ...S.payments.map(p=>({date:p.date, type:'payment', p,
       search:`دفعة ${customerById(p.customerId)?.name||''}`})),
     ...S.returns.map(r=>({date:r.date, type:'return', r, search:`إرجاع ${r.items.map(l=>l.name).join(' ')}`})),
-    ...S.expenses.map(e=>({date:e.date, type:'expense', e, search:`مصروف ${e.label} ${e.category}`}))
+    ...S.expenses.map(e=>({date:e.date, type:'expense', e, search:`مصروف ${e.label} ${e.category}`})),
+    ...(S.supplierPayments||[]).map(sp=>({date:sp.date, type:'supplierPayment', sp,
+      search:`تخليص مورد ${sp.supplier}`}))
   ].sort((a,b)=>b.date-a.date);
 }
 function viewArchive(el) {
-  const types = [['all','الكل'],['sale','المبيعات'],['purchase','المشتريات'],['payment','الدفعات'],
+  const types = [['all','الكل'],['sale','المبيعات'],['purchase','المشتريات'],['payment','الدفعات'],['supplierPayment','تخليص الموردين'],
     ['return','الإرجاع'],['adjust','الجرد'],['expense','المصاريف']];
   const events = archiveEvents().filter(e =>
     (UI.archiveType==='all' || e.type===UI.archiveType) &&
@@ -1551,7 +1833,8 @@ function viewArchive(el) {
     if (e.type==='purchase') return `<div class="row-item"><span class="thumb-ph">${icon('truck')}</span>
       <span class="row-main"><span class="row-title">شراء من ${esc(e.pu.supplier)}</span>
       <span class="row-sub">${when} · ${e.pu.items.map(l=>esc(l.name)+' ×'+fmt(l.qty)).join('، ')}</span></span>
-      <span class="row-amount">${money(e.pu.total)}</span></div>`;
+      <span class="row-end"><span class="row-amount">${money(e.pu.total)}</span>
+      ${purchaseOutstanding(e.pu) > 0 ? `<div><span class="badge amber">باقي ${fmt(purchaseOutstanding(e.pu))} د.م.</span></div>` : ''}</span></div>`;
     if (e.type==='adjust') return `<div class="row-item"><span class="thumb-ph">${icon('scale')}</span>
       <span class="row-main"><span class="row-title">${esc(e.a.reason)} — ${esc(e.a.name)}</span>
       <span class="row-sub">${when}${e.a.note?' · '+esc(e.a.note):''}</span></span>
@@ -1560,6 +1843,10 @@ function viewArchive(el) {
       <span class="row-main"><span class="row-title">دفعة من ${esc(customerById(e.p.customerId)?.name||'زبون')}</span>
       <span class="row-sub">${when}${e.p.note?' · '+esc(e.p.note):''}</span></span>
       <span class="row-amount pos">+ ${money(e.p.amount)}</span></div>`;
+    if (e.type==='supplierPayment') return `<div class="row-item"><span class="thumb-ph">${icon('truck')}</span>
+      <span class="row-main"><span class="row-title">تخليص المورد: ${esc(e.sp.supplier)}</span>
+      <span class="row-sub">${when}${e.sp.note?' · '+esc(e.sp.note):''}</span></span>
+      <span class="row-amount neg">− ${money(e.sp.amount)}</span></div>`;
     if (e.type==='return') return `<div class="row-item"><span class="thumb-ph">${icon('undo')}</span>
       <span class="row-main"><span class="row-title">إرجاع من بيعة #<span class="num">${e.r.saleNo}</span></span>
       <span class="row-sub">${when} · ${e.r.items.map(l=>esc(l.name)+' ×'+fmt(l.qty)).join('، ')}</span></span>
@@ -1800,6 +2087,27 @@ function viewSettings(el) {
         <span class="chev">${icon('chev')}</span></button>
     </div>
 
+    <div class="section-title">${icon('download')} تصدير Excel (CSV)</div>
+    <div class="card">
+      <p class="muted small" style="line-height:1.8;margin-top:0">نزّل جداول كتتحل في Excel ولا Google Sheets: المنتوجات، الزبناء والكريدي، المبيعات، وديون الموردين.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <button class="btn btn-ghost" data-csv="products">${icon('box')} المنتوجات</button>
+        <button class="btn btn-ghost" data-csv="customers">${icon('users')} الزبناء</button>
+        <button class="btn btn-ghost" data-csv="sales">${icon('receipt')} المبيعات</button>
+        <button class="btn btn-ghost" data-csv="suppliers">${icon('truck')} الموردين</button>
+      </div>
+    </div>
+
+    <div class="section-title">${icon('logout')} الدخول للحساب</div>
+    <div class="card">
+      <div class="kv"><span class="k">الحالة دابا</span><span class="v">${authSessionLabel()}</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
+        <button class="btn btn-ghost" id="reopenSetup">${icon('store')} إعداد الحانوت</button>
+        <button class="btn btn-danger" id="signOut">${icon('logout')} تسجيل الخروج</button>
+      </div>
+      <p class="muted small" style="line-height:1.8;margin-bottom:0">تسجيل الخروج ما كيمسح حتى معلومة — غير كيرجعك لشاشة الدخول. معلوماتك كتبقى في هاد الجهاز.</p>
+    </div>
+
     <div class="section-title">${icon('trash')} البيانات التجريبية</div>
     <div class="card">
       <p class="muted small" style="line-height:1.8;margin-top:0">التطبيق جا بمنتوجات وزبناء تجريبيين باش تجرب. ملي تكون واجد تبدا بالصح، مسحهم وبدا من الصفر.</p>
@@ -1809,7 +2117,7 @@ function viewSettings(el) {
     <div class="card" style="margin-top:16px;text-align:center">
       <img src="icons/icon-192.png" alt="" style="width:64px;height:64px;border-radius:18px">
       <div style="font-weight:900;font-size:1.15rem;margin-top:8px">حانوتي</div>
-      <div class="tiny">حانوتك في جيبك · النسخة 1.1 · كيخدم بلا أنترنت
+      <div class="tiny">حانوتك في جيبك · النسخة 1.2 · كيخدم بلا أنترنت
         <br>رقم هاد الجهاز: <span class="num">${esc(S.meta.deviceId.slice(0,14))}…</span></div>
     </div>`;
   bindGo(el);
@@ -1835,6 +2143,14 @@ function viewSettings(el) {
     if (!ok) return;
     S.settings.pinHash = null; S.settings.pinSalt = null; S.settings.pinFails = 0; S.settings.pinLockedUntil = 0; save(); render(); toast('تحيّد القفل');
   };
+  $$('[data-csv]',el).forEach(b => b.onclick = () => exportCsv(b.dataset.csv));
+  $('#reopenSetup',el).onclick = () => openOnboarding();
+  $('#signOut',el).onclick = async () => {
+    const ok = await confirmDialog({title:'تسجيل الخروج؟', confirmText:'أييه، خرج',
+      body:'غادي ترجع لشاشة الدخول. المنتوجات والزبناء والفلوس غادي يبقاو محفوظين في هاد الجهاز.'});
+    if (!ok) return;
+    Auth.signOut(); showAuth();
+  };
   $('#exportBtn',el).onclick = exportBackup;
   $('#importFile',el).onchange = (e) => importBackup(e.target.files[0]);
   $('#clearDemo',el).onclick = async () => {
@@ -1842,9 +2158,9 @@ function viewSettings(el) {
       body:'غادي يتمسحو المنتوجات، الزبناء، المبيعات وكل السجلات من هاد الجهاز. إلا ما عندكش نسخة احتياطية، ما غاديش تقدر ترجعهم.'});
     if (!ok) return;
     const keep = {shopName:S.settings.shopName, ownerName:S.settings.ownerName, accountEmail:S.settings.accountEmail, accountPhone:S.settings.accountPhone, accountPassHash:S.settings.accountPassHash, accountPassSalt:S.settings.accountPassSalt,
-      pinHash:S.settings.pinHash, pinSalt:S.settings.pinSalt, plan:S.meta.plan};
+      pinHash:S.settings.pinHash, pinSalt:S.settings.pinSalt, authSession:S.settings.authSession, plan:S.meta.plan};
     S = blankState();
-    Object.assign(S.settings, keep); S.meta.plan = keep.plan; S.meta.seeded = true;
+    Object.assign(S.settings, keep); S.meta.plan = keep.plan; S.meta.seeded = true; S.meta.onboarded = true;
     UI.cart = []; save(); go('home'); toast('تمسح كلشي — مرحبا بيك في حانوتك الجديد');
   };
 }
@@ -2005,6 +2321,207 @@ async function importBackup(file) {
 }
 
 /* ---------- شاشة القفل ---------- */
+/* ---------- الدخول للحساب ----------
+   الإيميل+كلمة السر خدامين دابا محلياً (hash في الجهاز).
+   Google/Facebook/رمز الهاتف كيتفعّلو ملي يتوصل حساب Supabase المجاني:
+   هنا غادي تتبدل غير دوال Auth لتحت بـ supabase.auth بلا ما تتبدل الشاشات. */
+const Auth = {
+  current: () => S.settings.authSession || null,
+  _start(method, identifier) {
+    S.settings.authSession = {method, identifier: identifier || '', at: Date.now()};
+    save();
+  },
+  async email(email, password) {
+    email = String(email||'').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return {error:'الإيميل ما صحيحش'};
+    if (S.settings.accountPassHash) {
+      if (S.settings.accountEmail && S.settings.accountEmail.toLowerCase() !== email)
+        return {error:'هاد الجهاز مربوط بحساب آخر — دخّل بنفس الإيميل اللي تسجلتي بيه أول مرة'};
+      if ((await hashPin(password, S.settings.accountPassSalt)) !== S.settings.accountPassHash)
+        return {error:'كلمة السر غلط'};
+      S.settings.accountEmail = email;
+      this._start('email', email);
+      return {ok:true, created:false};
+    }
+    if (password.length < 8) return {error:'كلمة السر خاصها 8 حروف على الأقل'};
+    S.settings.accountEmail = email;
+    S.settings.accountPassSalt = randomSalt();
+    S.settings.accountPassHash = await hashPin(password, S.settings.accountPassSalt);
+    this._start('email', email);
+    return {ok:true, created:true};
+  },
+  phoneRequest(phone) {
+    /* التحقق بالرمز كيحتاج خدمة SMS / Supabase Phone — ما كنصيفطو حتى رمز دابا */
+    const d = String(phone||'').replace(/[\s-]/g,'');
+    if (!/^(\+212|0)[5-7]\d{8}$/.test(d)) return {error:'دخّل رقم مغربي صحيح، مثال: 0612345678'};
+    S.settings.accountPhone = d; save();
+    return {ok:true, pendingVerification:true, phone:d};
+  },
+  phoneContinue(phone) { this._start('phone', phone); return {ok:true}; },
+  provider(name) {
+    /* Supabase Auth من بعد: supabase.auth.signInWithOAuth({provider:name}) */
+    return {pending:true, provider:name};
+  },
+  guest() { this._start('guest', ''); return {ok:true}; },
+  signOut() { S.settings.authSession = null; save(); }
+};
+function authSessionLabel() {
+  const a = Auth.current();
+  if (!a) return '<span class="badge grey">ما مسجلش</span>';
+  if (a.method === 'email') return `<span class="badge green">بالإيميل</span> <span class="num">${esc(a.identifier)}</span>`;
+  if (a.method === 'phone') return `<span class="badge amber">بالهاتف (التحقق من بعد)</span> <span class="num">${esc(a.identifier)}</span>`;
+  return '<span class="badge grey">بلا حساب — غير في هاد الجهاز</span>';
+}
+function afterAuth() {
+  $('#authScreen').hidden = true;
+  $('#authScreen').innerHTML = '';
+  if (S.settings.pinHash) { showLock(); return; }
+  render();
+  if (!S.meta.onboarded) setTimeout(openOnboarding, 350);
+}
+function showAuth() {
+  const el = $('#authScreen');
+  el.hidden = false;
+  const hasAccount = !!S.settings.accountPassHash;
+  el.innerHTML = `
+    <div class="auth-card">
+      <img src="icons/icon-512.png" alt="" class="auth-logo">
+      <div class="auth-title">حانوتي</div>
+      <div class="auth-sub">حانوتك في جيبك — سجّل الدخول باش تبدا</div>
+      <div id="authBody"></div>
+      <div class="auth-note">${icon('shield')}<span>معلوماتك ومعلومات زبنائك كيبقاو في تلفونك، والتطبيق كيخدم بلا أنترنت.</span></div>
+    </div>`;
+  const body = $('#authBody', el);
+  const providerNote = (name) => {
+    Auth.provider(name);
+    body.innerHTML = `
+      <div class="warn-box">${icon('info')}<span>الدخول بـ ${name === 'google' ? 'Google' : 'Facebook'}
+        غادي يتفعّل ملي يتوصل السيرفر المجاني (Supabase) بحساب صاحب التطبيق.
+        دابا تقدر تدخل بالإيميل وكلمة السر ولا تابع بلا حساب — معلوماتك محفوظة في جهازك في جميع الحالات.</span></div>
+      <button class="btn btn-primary btn-block" id="authBack">رجوع لطرق الدخول</button>`;
+    $('#authBack', body).onclick = showAuth;
+  };
+  const emailForm = () => {
+    body.innerHTML = `
+      <div class="field"><label>الإيميل *</label>
+        <input class="input" id="authEmail" type="email" dir="ltr" style="text-align:left"
+          placeholder="name@example.com" value="${esc(S.settings.accountEmail||'')}" autocomplete="email"></div>
+      <div class="field"><label>كلمة السر *${hasAccount ? '' : ' (8 حروف على الأقل)'}</label>
+        <input class="input" id="authPass" type="password" autocomplete="${hasAccount?'current-password':'new-password'}"
+          placeholder="••••••••"></div>
+      <div class="tiny" id="authErr" style="color:var(--red);min-height:1.4em;margin-bottom:8px"></div>
+      <button class="btn btn-primary btn-block" id="authEmailGo">${icon('mail')}
+        ${hasAccount ? 'دخول' : 'إنشاء الحساب والدخول'}</button>
+      <button class="link-btn" id="authBack2" style="margin-top:12px">رجوع لطرق الدخول</button>`;
+    $('#authBack2', body).onclick = showAuth;
+    $('#authEmailGo', body).onclick = async () => {
+      const r = await Auth.email($('#authEmail',body).value, $('#authPass',body).value);
+      if (r.error) { $('#authErr',body).textContent = r.error; return; }
+      toast(r.created ? 'تخلق حسابك — مرحبا بيك في حانوتي' : 'مرحبا بيك من جديد');
+      afterAuth();
+    };
+  };
+  const phoneForm = () => {
+    body.innerHTML = `
+      <div class="field"><label>رقم الهاتف *</label>
+        <input class="input num" id="authPhone" type="tel" dir="ltr" style="text-align:left"
+          placeholder="0612345678" value="${esc(S.settings.accountPhone||'')}" autocomplete="tel"></div>
+      <div class="tiny" id="authErr" style="color:var(--red);min-height:1.4em;margin-bottom:8px"></div>
+      <button class="btn btn-primary btn-block" id="authPhoneGo">${icon('phone')} صيفط رمز التحقق</button>
+      <button class="link-btn" id="authBack3" style="margin-top:12px">رجوع لطرق الدخول</button>`;
+    $('#authBack3', body).onclick = showAuth;
+    $('#authPhoneGo', body).onclick = () => {
+      const r = Auth.phoneRequest($('#authPhone',body).value);
+      if (r.error) { $('#authErr',body).textContent = r.error; return; }
+      body.innerHTML = `
+        <div class="field"><label>رمز التحقق (SMS)</label>
+          <input class="input num" id="authOtp" inputmode="numeric" maxlength="6" placeholder="------" disabled></div>
+        <div class="warn-box">${icon('info')}<span>صيفط الرمز بالـ SMS غادي يتفعّل ملي يتوصل السيرفر
+          (Supabase Phone) — دابا ما تصيفط حتى رمز. رقمك <b class="num">${esc(r.phone)}</b> تحفظ في حسابك،
+          وتقدر تتابع دابا ومعلوماتك تبقى في جهازك.</span></div>
+        <button class="btn btn-primary btn-block" id="authPhoneContinue">${icon('check')} تابع بهاد الرقم</button>
+        <button class="link-btn" id="authBack4" style="margin-top:12px">رجوع لطرق الدخول</button>`;
+      $('#authBack4', body).onclick = showAuth;
+      $('#authPhoneContinue', body).onclick = () => { Auth.phoneContinue(r.phone); afterAuth(); };
+    };
+  };
+  body.innerHTML = `
+    <button class="btn btn-ghost btn-block auth-btn" id="authGoogle">
+      <span class="auth-ic google">${icon('google')}</span> المتابعة عبر Google</button>
+    <button class="btn btn-ghost btn-block auth-btn" id="authFacebook">
+      <span class="auth-ic facebook">${icon('facebook')}</span> المتابعة عبر Facebook</button>
+    <div class="auth-or"><span>ولا</span></div>
+    <button class="btn btn-primary btn-block auth-btn" id="authEmailBtn">${icon('mail')} الإيميل وكلمة السر</button>
+    <button class="btn btn-ghost btn-block auth-btn" id="authPhoneBtn">${icon('phone')} رقم الهاتف</button>
+    <button class="link-btn" id="authGuest" style="margin-top:16px">تابع بلا حساب — المعلومات تبقى غير في هاد الجهاز</button>`;
+  $('#authGoogle', body).onclick = () => providerNote('google');
+  $('#authFacebook', body).onclick = () => providerNote('facebook');
+  $('#authEmailBtn', body).onclick = emailForm;
+  $('#authPhoneBtn', body).onclick = phoneForm;
+  $('#authGuest', body).onclick = () => { Auth.guest(); afterAuth(); };
+}
+
+/* ---------- إعداد الحانوت أول مرة ---------- */
+function openOnboarding() {
+  let startMode = S.meta.seeded && S.sales.length ? 'demo' : 'empty';
+  openSheet('مرحبا بيك في حانوتي', `
+    <p class="muted small" style="line-height:1.8;margin-top:0">دقيقة وحدة ونوجدو حانوتك:
+      الاسم، شكون نتا، وقفل اختياري. تقدر تبدّل كلشي من بعد من الإعدادات.</p>
+    <div class="field"><label>اسم الحانوت *</label>
+      <input class="input" id="obShop" value="${esc(S.settings.shopName === 'حانوتي' ? '' : S.settings.shopName)}"
+        placeholder="مثال: حانوت النور"></div>
+    <div class="field"><label>اسمك (كيبان كبائع وفي رسائل واتساب)</label>
+      <input class="input" id="obOwner" value="${esc(S.settings.ownerName)}" placeholder="مثال: حمزة"></div>
+    <div class="field"><label>قفل PIN من 4 أرقام (اختياري)</label>
+      <input class="input num" id="obPin" type="password" inputmode="numeric" maxlength="4"
+        placeholder="خليه خاوي إلا ما بغيتيش القفل دابا" ${S.settings.pinHash ? 'disabled' : ''}>
+      ${S.settings.pinHash ? '<div class="hint">القفل مفعّل أصلاً.</div>' : ''}</div>
+    <div class="field"><label>باش تبدا؟</label>
+      <div class="seg" id="obMode">
+        <button data-ob="demo" class="${startMode==='demo'?'active':''}">بيانات تجريبية للتجربة</button>
+        <button data-ob="empty" class="${startMode==='empty'?'active':''}">حانوت خاوي ديالي</button>
+      </div>
+      <div class="hint" id="obModeHint"></div></div>
+    <div class="info-box">${icon('shield')}<span>من بعد الإعداد، دير نسخة احتياطية مشفّرة من
+      «المزيد ← الإعدادات والأمان» وخليها برا التلفون — هي اللي كتحمي معلومات الزبناء والكريدي إلا ضاع التلفون.</span></div>
+    <button class="btn btn-primary btn-block" id="obSave">${icon('check')} وجدّ حانوتي وبدا</button>
+    <button class="link-btn" id="obSkip" style="margin-top:12px;display:block;margin-inline:auto">تخطّي دابا</button>
+  `, (root) => {
+    const hint = () => $('#obModeHint',root).textContent = startMode === 'demo'
+      ? 'منتوجات وزبناء تجريبيين باش تجرب كلشي، وتقدر تمسحهم من الإعدادات ملي تكون واجد.'
+      : 'غادي يتمسحو البيانات التجريبية وتبدا بمنتوجاتك وزبنائك نتا.';
+    hint();
+    $$('#obMode button',root).forEach(b => b.onclick = () => {
+      startMode = b.dataset.ob;
+      $$('#obMode button',root).forEach(x=>x.classList.toggle('active', x===b));
+      hint();
+    });
+    $('#obSkip',root).onclick = () => { S.meta.onboarded = true; save(); closeSheet(); render(); };
+    $('#obSave',root).onclick = async () => {
+      const shop = $('#obShop',root).value.trim();
+      const owner = $('#obOwner',root).value.trim();
+      const pin = $('#obPin',root).value;
+      if (pin && !/^\d{4}$/.test(pin)) return toast('رمز PIN خاصو يكون 4 أرقام ولا خليه خاوي', 'error');
+      if (startMode === 'empty' && S.meta.seeded) {
+        const keep = {accountEmail:S.settings.accountEmail, accountPhone:S.settings.accountPhone,
+          accountPassHash:S.settings.accountPassHash, accountPassSalt:S.settings.accountPassSalt,
+          authSession:S.settings.authSession, plan:S.meta.plan};
+        S = blankState();
+        Object.assign(S.settings, keep); S.meta.plan = keep.plan; S.meta.seeded = true;
+      }
+      S.settings.shopName = shop || 'حانوتي';
+      S.settings.ownerName = owner;
+      if (pin) {
+        S.settings.pinSalt = randomSalt();
+        S.settings.pinHash = await hashPin(pin, S.settings.pinSalt);
+      }
+      S.meta.onboarded = true;
+      save(); closeSheet(); render();
+      toast(`مرحبا بيك في ${S.settings.shopName}`);
+    };
+  });
+}
+
 function showLock() {
   const el = $('#lockScreen');
   el.hidden = false;
@@ -2044,6 +2561,7 @@ function showLock() {
         clearTimeout(lockTimer);
         DB.set('state', S);
         el.hidden = true; el.innerHTML=''; lastActivity = Date.now(); render();
+        if (!S.meta.onboarded) setTimeout(openOnboarding, 350);
       } else {
         S.settings.pinFails = (S.settings.pinFails || 0) + 1;
         if (S.settings.pinFails >= 5) {
@@ -2101,7 +2619,9 @@ async function init() {
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(()=>{});
   }
-  if (S.settings.pinHash) showLock(); else render();
+  if (!Auth.current()) showAuth();
+  else if (S.settings.pinHash) showLock();
+  else { render(); if (!S.meta.onboarded) setTimeout(openOnboarding, 900); }
   setTimeout(() => $('#splash')?.classList.add('hide'), 650);
 }
 document.addEventListener('DOMContentLoaded', init);

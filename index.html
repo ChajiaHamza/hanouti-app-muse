@@ -400,6 +400,26 @@ button.row-item:active{transform:scale(.985)}
 .pick-check svg.ic{width:15px;height:15px;stroke-width:3}
 .code-chip{white-space:nowrap}
 
+/* شاشة الدخول */
+.auth-screen{position:fixed;inset:0;z-index:110;background:linear-gradient(170deg,var(--teal-950),var(--teal-800));
+  display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto}
+.auth-card{background:var(--sand-50);border-radius:26px;padding:28px 22px;width:100%;max-width:420px;
+  box-shadow:0 24px 60px rgba(0,0,0,.35);text-align:center;margin:auto}
+.auth-logo{width:84px;height:84px;border-radius:24px;box-shadow:0 14px 34px rgba(5,51,47,.35)}
+.auth-title{font-size:1.9rem;font-weight:900;color:var(--teal-950);margin-top:12px}
+.auth-sub{color:var(--ink-2);font-weight:600;margin:4px 0 22px}
+.auth-btn{margin-bottom:11px;justify-content:center;min-height:52px;font-size:1rem}
+.auth-ic{display:inline-grid;place-items:center;width:26px;height:26px}
+.auth-ic.google{color:#4285f4}.auth-ic.facebook{color:#1877f2}
+.auth-ic svg{width:24px;height:24px;fill:currentColor;stroke:none}
+.auth-or{display:flex;align-items:center;gap:12px;color:var(--ink-3);font-weight:700;margin:16px 0}
+.auth-or::before,.auth-or::after{content:'';flex:1;height:1.5px;background:var(--line)}
+.auth-note{display:flex;gap:9px;align-items:flex-start;text-align:start;margin-top:20px;
+  background:var(--teal-50);border-radius:14px;padding:12px;font-size:.85rem;color:var(--ink-2);line-height:1.7}
+.auth-note svg{flex:none;width:20px;height:20px;color:var(--teal-800);margin-top:2px}
+.auth-card .field{text-align:start}
+.auth-card .warn-box,.auth-card .info-box{text-align:start}
+
 </style>
 </head>
 <body>
@@ -410,6 +430,7 @@ button.row-item:active{transform:scale(.985)}
   <div class="splash-bar"><span></span></div>
 </div>
 <div id="lockScreen" class="lock-screen" hidden></div>
+<div id="authScreen" class="auth-screen" hidden></div>
 
 <header class="topbar" id="topbar">
   <div class="brand">
@@ -2796,7 +2817,9 @@ const ICONS = {
   minus:'<path d="M5 12h14"/>',
   share:'<circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="m8.3 10.8 6.8-3.9M8.3 13.2l6.8 3.9"/>',
   refresh:'<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20.5 3.5v4h-4"/>',
-  logout:'<path d="M14 4h-7a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 7 20h7"/><path d="M10.5 12H21M17.5 8.5 21 12l-3.5 3.5"/>'
+  logout:'<path d="M14 4h-7a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 7 20h7"/><path d="M10.5 12H21M17.5 8.5 21 12l-3.5 3.5"/>',
+  google:'<path d="M21.4 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h5.3a4.5 4.5 0 0 1-2 3v2.5h3.2c1.9-1.8 2.9-4.4 2.9-7.5Z"/><path d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22Z"/><path d="M6.4 14a6 6 0 0 1 0-4V7.4H3.1a10 10 0 0 0 0 9.2L6.4 14Z"/><path d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10c.8-2.3 3-4.1 5.6-4.1Z"/>',
+  facebook:'<path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2.1-.1-2.1 0-3.6 1.3-3.6 3.7V11H8.2v3h2.5v7h2.8Z"/>'
 };
 const icon = (n, cls='') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]||''}</svg>`;
 
@@ -2897,10 +2920,10 @@ function save() {
 function blankState() {
   return {
     version: 1,
-    meta: { deviceId: 'dev-' + uid(), seeded: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'pro', planSince: Date.now() },
-    settings: { shopName: 'حانوتي', ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: false, lastBackupAt: null, pinFails: 0, pinLockedUntil: 0 },
+    meta: { deviceId: 'dev-' + uid(), seeded: false, onboarded: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'pro', planSince: Date.now() },
+    settings: { shopName: 'حانوتي', ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: false, lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null },
     products: [], customers: [], sales: [], purchases: [], adjustments: [],
-    payments: [], expenses: [], returns: []
+    payments: [], expenses: [], returns: [], supplierPayments: []
   };
 }
 /* تنقية أي حالة جاية من التخزين ولا من ملف نسخة: كنكمّلو الناقص وكنحيّدو الخطر */
@@ -2910,12 +2933,21 @@ function normalizeState(state) {
   const out = Object.assign(base, state);
   out.meta = Object.assign(base.meta, state.meta);
   out.settings = Object.assign(base.settings, state.settings || {});
-  for (const k of ['products','customers','sales','purchases','adjustments','payments','expenses','returns'])
+  for (const k of ['products','customers','sales','purchases','adjustments','payments','expenses','returns','supplierPayments'])
     if (!Array.isArray(out[k])) out[k] = [];
   if (!Array.isArray(out.meta.usedCodes)) out.meta.usedCodes = [];
   /* الصور غير من الجهاز (data:image) — حتى رابط خارجي ما يدخلش من ملف مستورد */
-  for (const p of out.products)
+  for (const p of out.products) {
     if (p && p.photo && !String(p.photo).startsWith('data:image/')) p.photo = null;
+    if (p && p.barcode === undefined) p.barcode = '';
+    if (p && p.expiry === undefined) p.expiry = null;
+  }
+  /* ترحيل آمن: المشتريات القديمة كانت مخلّصة كاملة، والمبيعات القديمة بلا تخفيض */
+  for (const pu of out.purchases) if (pu && pu.paid === undefined) pu.paid = pu.total || 0;
+  for (const sale of out.sales) if (sale) {
+    if (sale.discount === undefined) sale.discount = 0;
+    if (sale.subtotal === undefined) sale.subtotal = sale.total || 0;
+  }
   return out;
 }
 /* كود فريد لكل منتوج — ما كيتعاودش أبداً حتى بعد الحذف */
@@ -2936,23 +2968,25 @@ function nextProductCode() {
 /* ---------- بيانات تجريبية مغربية ---------- */
 function seedDemo() {
   const now = Date.now();
-  const P = (name, category, buy, sell, qty, threshold, unit='قطعة') =>
-    newRec({code: nextProductCode(), name, category, buy, sell, qty, threshold, unit, photo: null, deleted: false});
+  const P = (name, category, buy, sell, qty, threshold, unit='قطعة', extra={}) =>
+    newRec({code: nextProductCode(), name, category, buy, sell, qty, threshold, unit, photo: null,
+      barcode: extra.barcode || '', expiry: extra.expiryDays ? startOfDay(now) + extra.expiryDays * DAY : null,
+      deleted: false});
   S.products = [
-    P('زيت عافية 5 لتر','مواد غذائية',62,75,14,5),
+    P('زيت عافية 5 لتر','مواد غذائية',62,75,14,5,'قطعة',{barcode:'6111242100017'}),
     P('سكر سنيدة 2 كيلو','مواد غذائية',11.5,14,40,10),
     P('أتاي سلطان 500غ','مواد غذائية',28,36,9,6),
     P('سميد رقيق 5 كيلو','مواد غذائية',34,42,18,6),
     P('دقيق أبيض 10 كيلو','مواد غذائية',48,58,7,5),
     P('قهوة مطحونة 250غ','مواد غذائية',19,26,22,8),
-    P('حليب UHT 1 لتر','ألبان',8.2,10.5,3,12),
+    P('حليب UHT 1 لتر','ألبان',8.2,10.5,3,12,'قطعة',{barcode:'6111035001234', expiryDays:3}),
     P('تمر المجهول 1 كيلو','مواد غذائية',55,72,11,4),
     P('عسل حر 500غ','مواد غذائية',95,130,5,3),
     P('معجون طماطم 800غ','مواد غذائية',12,16,26,8),
     P('صابون الطاووس','نظافة',3.4,5,60,15),
     P('شامبو 400مل','نظافة',16,24,13,6),
     P('كسكسو 1 كيلو','مواد غذائية',13,17.5,30,10),
-    P('بيض بلدي (بلاطو 30)','ألبان',38,46,6,4,'بلاطو')
+    P('بيض بلدي (بلاطو 30)','ألبان',38,46,6,4,'بلاطو',{expiryDays:6})
   ];
   const C = (name, phone, note='') => newRec({name, phone, note, deleted:false});
   S.customers = [
@@ -2996,8 +3030,9 @@ function seedDemo() {
   ];
   const purItems = [['زيت',20],['سكر',50],['حليب',24]].map(([n,q])=>{const p=byName(n);
     return {productId:p.id, code:p.code, name:p.name, qty:q, buy:p.buy};});
+  const purTotal = round2(purItems.reduce((a,l)=>a+l.qty*l.buy,0));
   S.purchases = [ newRec({supplier:'موزع الأطلس — الدار البيضاء', date:startOfDay(now)-3*DAY+8*3600000,
-    items:purItems, total: round2(purItems.reduce((a,l)=>a+l.qty*l.buy,0)), note:'فاتورة رقم 118'}) ];
+    items:purItems, total: purTotal, paid: round2(purTotal - 300), note:'فاتورة رقم 118'}) ];
   S.adjustments = [ newRec({productId:byName('حليب').id, code:byName('حليب').code, name:byName('حليب').name,
     delta:-2, reason:'تالف', note:'جوج علب تنفخو', date:startOfDay(now)-1*DAY+20*3600000}) ];
   S.expenses = [
@@ -3013,9 +3048,59 @@ const activeProducts = () => S.products.filter(p => !p.deleted);
 const activeCustomers = () => S.customers.filter(c => !c.deleted);
 const productById = (id) => S.products.find(p => p.id === id);
 const customerById = (id) => S.customers.find(c => c.id === id);
-const saleNet = (s) => round2(s.total - (s.returnedTotal || 0));
+const saleNet = (s) => Math.max(0, round2(s.total - (s.returnedTotal || 0)));
 const saleOutstanding = (s) => Math.max(0, round2(saleNet(s) - s.paid));
-const saleProfit = (s) => round2(s.items.reduce((a,l)=>a + (l.sell - l.buy) * (l.qty - (l.returnedQty||0)), 0));
+const saleSubtotal = (s) => s.subtotal !== undefined ? s.subtotal : round2(s.total + (s.discount || 0));
+const saleProfit = (s) => {
+  const gross = s.items.reduce((a,l)=>a + (l.sell - l.buy) * (l.qty - (l.returnedQty||0)), 0);
+  const sub = saleSubtotal(s);
+  const remainGross = s.items.reduce((a,l)=>a + l.sell * (l.qty - (l.returnedQty||0)), 0);
+  const discShare = sub > 0 ? (s.discount || 0) * (remainGross / sub) : 0;
+  return round2(gross - discShare);
+};
+/* تاريخ الصلاحية: شحال بقى من نهار */
+const expiryDaysLeft = (p) => p.expiry ? Math.round((startOfDay(p.expiry) - startOfDay(Date.now())) / DAY) : null;
+const expiryBadge = (p) => {
+  const d = expiryDaysLeft(p);
+  if (d === null) return '';
+  if (d < 0) return '<span class="badge red">فاتت الصلاحية</span>';
+  if (d === 0) return '<span class="badge red">الصلاحية اليوم</span>';
+  if (d <= 7) return `<span class="badge amber">الصلاحية في ${d} ${d===1?'نهار':'أيام'}</span>`;
+  if (d <= 30) return `<span class="badge grey">الصلاحية في ${d} نهار</span>`;
+  return '';
+};
+const expiringSoon = () => activeProducts()
+  .filter(p => { const d = expiryDaysLeft(p); return d !== null && d <= 30 && p.qty > 0; })
+  .sort((a,b) => expiryDaysLeft(a) - expiryDaysLeft(b));
+/* ديون الموردين: الشراء يقدر يتخلص جزئياً والباقي يبقى دين */
+const purchaseOutstanding = (pu) => Math.max(0, round2(pu.total - (pu.paid ?? pu.total)));
+function supplierBalances() {
+  const map = {};
+  for (const pu of S.purchases) {
+    const name = (pu.supplier || '').trim(); if (!name) continue;
+    map[name] = map[name] || {supplier:name, total:0, paid:0, lastDate:0};
+    map[name].total = round2(map[name].total + pu.total);
+    map[name].paid = round2(map[name].paid + (pu.paid ?? pu.total));
+    map[name].lastDate = Math.max(map[name].lastDate, pu.date);
+  }
+  for (const sp of (S.supplierPayments || [])) {
+    const name = (sp.supplier || '').trim(); if (!name) continue;
+    map[name] = map[name] || {supplier:name, total:0, paid:0, lastDate:0};
+    map[name].paid = round2(map[name].paid + sp.amount);
+    map[name].lastDate = Math.max(map[name].lastDate, sp.date);
+  }
+  return Object.values(map).map(x => ({...x, balance: Math.max(0, round2(x.total - x.paid))}))
+    .sort((a,b) => b.balance - a.balance);
+}
+const totalSupplierDebt = () => round2(supplierBalances().reduce((a,x)=>a+x.balance,0));
+/* البحث بأي كود: QR ديالنا ولا باركود المصنع */
+const findByAnyCode = (raw) => {
+  const code = String(raw || '').trim().toUpperCase();
+  if (!code) return null;
+  return activeProducts().find(x => x.code === code || (x.barcode && x.barcode === code)) || null;
+};
+const productMatches = (p, q) => !q || norm(p.name).includes(norm(q)) ||
+  norm(p.code).includes(norm(q)) || (p.barcode && p.barcode.includes(String(q).trim()));
 function customerBalance(cid) {
   const owed = S.sales.filter(s=>s.customerId===cid).reduce((a,s)=>a+saleOutstanding(s),0);
   const paid = S.payments.filter(p=>p.customerId===cid).reduce((a,p)=>a+p.amount,0);
@@ -3042,7 +3127,8 @@ function periodStats(from, to) {
   sales.forEach(s => s.items.forEach(l => {
     const q = l.qty - (l.returnedQty||0); if (q <= 0) return;
     topMap[l.name] = topMap[l.name] || {name:l.name, qty:0, revenue:0, profit:0};
-    topMap[l.name].qty += q; topMap[l.name].revenue += q*l.sell; topMap[l.name].profit += q*(l.sell-l.buy);
+    const dFactor = saleSubtotal(s) > 0 ? s.total / saleSubtotal(s) : 1;
+    topMap[l.name].qty += q; topMap[l.name].revenue += q*l.sell*dFactor; topMap[l.name].profit += q*(l.sell*dFactor-l.buy);
   }));
   const top = Object.values(topMap).sort((a,b)=>b.revenue-a.revenue).slice(0,6);
   return {sales, count:sales.length, revenue, profit, collected,
@@ -3110,7 +3196,8 @@ const emptyState = (ic, title, sub, btnHtml='') => `
 
 /* ---------- التنقل ---------- */
 const UI = { route:'home', params:{}, productQ:'', productCat:'الكل', productSort:'name',
-  customerQ:'', archiveQ:'', archiveType:'all', reportPeriod:'month', cart:[], labelSel:{} };
+  customerQ:'', archiveQ:'', archiveType:'all', reportPeriod:'month', cart:[], labelSel:{},
+  discountMode:'amount', discountValue:'' };
 const NAV = [
   {route:'home', label:'الرئيسية', ic:'home'},
   {route:'products', label:'المنتوجات', ic:'box'},
@@ -3122,7 +3209,7 @@ const NAV_PARENT = {purchase:'more', adjust:'more', reports:'more', archive:'mor
   labels:'more', plans:'more', settings:'more', product:'products', customer:'customers'};
 function renderNav() {
   const active = NAV_PARENT[UI.route] || UI.route;
-  const low = lowStock().length;
+  const low = new Set([...lowStock(), ...expiringSoon()].map(p=>p.id)).size;
   $('#bottomNav').innerHTML = NAV.map(n => n.center
     ? `<button class="nav-center" data-route="${n.route}" aria-label="${n.label}">
          <span class="scan-fab">${icon(n.ic)}</span><span>${n.label}</span></button>`
@@ -3157,6 +3244,8 @@ function viewHome(el) {
   const today = startOfDay(Date.now());
   const st = periodStats(today, today + DAY);
   const low = lowStock();
+  const expiring = expiringSoon();
+  const supplierDebt = totalSupplierDebt();
   const owed = totalOutstanding();
   const days = [...Array(7)].map((_,i) => today - (6-i)*DAY);
   const revs = days.map(dayRevenue);
@@ -3206,7 +3295,15 @@ function viewHome(el) {
       <div class="stat-card"><div class="stat-ic green">${icon('trend')}</div>
         <div class="stat-k">ربح آخر 7 أيام</div>
         <div class="stat-v">${hide ? '••••••' : money(periodStats(today-6*DAY, today+DAY).profit)}</div></div>
+      <button class="stat-card" data-go="purchase" style="text-align:start;font:inherit;cursor:pointer">
+        <div class="stat-ic ${supplierDebt>0?'amber':'green'}">${icon('truck')}</div>
+        <div class="stat-k">ديون الموردين (عليك)</div><div class="stat-v">${money(supplierDebt)}</div></button>
+      <button class="stat-card" data-go="products" style="text-align:start;font:inherit;cursor:pointer">
+        <div class="stat-ic ${expiring.length?'red':'green'}">${icon('calendar')}</div>
+        <div class="stat-k">قربات تسالي صلاحيتها</div>
+        <div class="stat-v"><span class="num">${expiring.length}</span></div></button>
     </div>
+    <button class="btn btn-ghost btn-block" id="dayCloseBtn" style="margin-top:14px">${icon('receipt')} إقفال اليوم — ملخص الصندوق</button>
 
     <div class="section-title">${icon('chart')} مبيعات آخر 7 أيام</div>
     <div class="card"><div class="chart">
@@ -3216,8 +3313,19 @@ function viewHome(el) {
         <div class="chart-day">${i===6 ? 'اليوم' : dayName(d).slice(0,7)}</div></div>`).join('')}
     </div></div>
 
+    ${expiring.length ? `<div class="section-title">${icon('calendar')} قربات تسالي صلاحيتها</div>
+      <div class="list">${expiring.slice(0,4).map(p=>`
+        <button class="row-item" data-product="${p.id}">${thumbHtml(p)}
+          <span class="row-main"><span class="row-title">${esc(p.name)}</span>
+          <span class="row-sub">عندك <b class="num">${fmt(p.qty)}</b> ${esc(p.unit)} · الصلاحية: ${fmtDateShort(p.expiry)}</span></span>
+          ${expiryBadge(p)}
+        </button>`).join('')}</div>` : ''}
+
     ${low.length ? `<div class="section-title">${icon('alert')} خاصك تجيب هاد السلعة
-      <span class="spacer"></span><button class="link-btn" data-go="purchase">دخّل سلعة</button></div>
+      <span class="spacer"></span>
+      <a class="link-btn" target="_blank" rel="noopener"
+        href="https://wa.me/?text=${encodeURIComponent(lowStockListText())}">${icon('whatsapp')} لائحة الشراء</a>
+      <button class="link-btn" data-go="purchase">دخّل سلعة</button></div>
       <div class="list">${low.slice(0,4).map(p=>`
         <button class="row-item" data-product="${p.id}">${thumbHtml(p)}
           <span class="row-main"><span class="row-title">${esc(p.name)}</span>
@@ -3237,8 +3345,14 @@ function viewHome(el) {
     const choice = await installPromptEvent.userChoice.catch(()=>null);
     if (choice?.outcome === 'accepted') { installPromptEvent = null; render(); } };
   bindGo(el);
+  $('#dayCloseBtn', el).onclick = () => openDayClose();
   $$('[data-product]', el).forEach(b => b.onclick = () => openProductDetail(b.dataset.product));
   $$('[data-sale]', el).forEach(b => b.onclick = () => openSaleDetail(b.dataset.sale));
+}
+function lowStockListText() {
+  const lines = lowStock().map(p =>
+    `• ${p.name} — بقات ${fmt(p.qty)} ${p.unit}، خاصنا نجيبو ${fmt(Math.max(p.threshold * 2 - p.qty, p.threshold))} ${p.unit}`);
+  return [`لائحة الشراء — ${S.settings.shopName} (${fmtDateShort(Date.now())})`, ...lines].join('\n');
 }
 function bindGo(root) { $$('[data-go]', root).forEach(b => b.onclick = () => go(b.dataset.go)); }
 function thumbHtml(p) {
@@ -3263,16 +3377,16 @@ function saleRow(s) {
 function viewProducts(el) {
   const cats = ['الكل', ...new Set(activeProducts().map(p=>p.category).filter(Boolean))];
   let list = activeProducts().filter(p =>
-    (UI.productCat==='الكل' || p.category===UI.productCat) &&
-    (!UI.productQ || norm(p.name).includes(norm(UI.productQ)) || norm(p.code).includes(norm(UI.productQ))));
+    (UI.productCat==='الكل' || p.category===UI.productCat) && productMatches(p, UI.productQ));
   const sorters = {name:(a,b)=>a.name.localeCompare(b.name,'ar'), qty:(a,b)=>a.qty-b.qty,
-    price:(a,b)=>b.sell-a.sell, profit:(a,b)=>(b.sell-b.buy)-(a.sell-a.buy)};
+    price:(a,b)=>b.sell-a.sell, profit:(a,b)=>(b.sell-b.buy)-(a.sell-a.buy),
+    expiry:(a,b)=>(a.expiry||Infinity)-(b.expiry||Infinity)};
   list.sort(sorters[UI.productSort] || sorters.name);
   el.innerHTML = `
     <div class="page-head"><div><div class="page-title">المنتوجات</div>
       <div class="page-sub"><span class="num">${activeProducts().length}</span> منتوج في الحانوت · كل واحد عندو QR خاص بيه ما كيتعاودش</div></div></div>
     <div class="search-bar">${icon('search')}
-      <input id="pq" type="search" placeholder="قلّب بالاسم ولا بالكود HNT-…" value="${esc(UI.productQ)}"></div>
+      <input id="pq" type="search" placeholder="قلّب بالاسم، الكود HNT-… ولا باركود المصنع" value="${esc(UI.productQ)}"></div>
     <div class="chips">${cats.map(c=>`<button class="chip ${UI.productCat===c?'active':''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
     <div class="toolbar">
       <select class="input" id="psort" aria-label="الترتيب">
@@ -3280,6 +3394,7 @@ function viewProducts(el) {
         <option value="qty" ${UI.productSort==='qty'?'selected':''}>الترتيب: الكمية (القليل أولاً)</option>
         <option value="price" ${UI.productSort==='price'?'selected':''}>الترتيب: ثمن البيع</option>
         <option value="profit" ${UI.productSort==='profit'?'selected':''}>الترتيب: الربح في القطعة</option>
+        <option value="expiry" ${UI.productSort==='expiry'?'selected':''}>الترتيب: الصلاحية (القريبة أولاً)</option>
       </select>
       <button class="btn btn-ghost btn-sm" id="labelsBtn">${icon('printer')} الملصقات</button>
     </div>
@@ -3288,7 +3403,7 @@ function viewProducts(el) {
       <button class="row-item" data-product="${p.id}">${thumbHtml(p)}
         <span class="row-main">
           <span class="row-title">${esc(p.name)}</span>
-          <span class="row-sub"><span class="code-chip">${p.code}</span> · شراء <span class="num">${fmt(p.buy)}</span> · ربح <span class="num pos">${fmt(p.sell-p.buy)}</span> د.م.</span>
+          <span class="row-sub"><span class="code-chip">${p.code}</span> · شراء <span class="num">${fmt(p.buy)}</span> · ربح <span class="num pos">${fmt(p.sell-p.buy)}</span> د.م. ${expiryBadge(p)}</span>
         </span>
         <span class="row-end"><span class="row-amount">${money(p.sell)}</span>
           <div>${p.qty<=0 ? '<span class="badge red">سالات</span>'
@@ -3326,7 +3441,7 @@ function compressPhoto(file) {
   });
 }
 function openProductForm(existing=null) {
-  const p = existing || {name:'', category:'مواد غذائية', buy:'', sell:'', qty:'', threshold:5, unit:'قطعة', photo:null};
+  const p = existing || {name:'', category:'مواد غذائية', buy:'', sell:'', qty:'', threshold:5, unit:'قطعة', photo:null, barcode:'', expiry:null};
   const cats = [...new Set(['مواد غذائية','ألبان','نظافة','مشروبات','حلويات','أخرى',
     ...activeProducts().map(x=>x.category)])];
   let photo = p.photo;
@@ -3366,6 +3481,15 @@ function openProductForm(existing=null) {
         <input class="input num" id="fThr" type="number" inputmode="decimal" min="0" step="any" value="${p.threshold}">
         <div class="hint">إلا وصلات الكمية لهاد الحد، غادي يطلع ليك تنبيه.</div></div>
     </div>
+    <div class="field-row">
+      <div class="field"><label>باركود المصنع (EAN)</label>
+        <input class="input num" id="fBarcode" inputmode="numeric" dir="ltr" style="text-align:left"
+          value="${esc(p.barcode||'')}" placeholder="6111xxxxxxxxx">
+        <div class="hint">إلا كان على المنتوج باركود مطبوع، دخّلو هنا والسكان غادي يعرفو مباشرة بلا ملصق.</div></div>
+      <div class="field"><label>تاريخ الصلاحية</label>
+        <input class="input" id="fExpiry" type="date" value="${p.expiry ? toDateInput(p.expiry) : ''}">
+        <div class="hint">اختياري — غادي ننبّهوك ملي تقرب تسالي.</div></div>
+    </div>
     ${existing ? `<div class="info-box">${icon('qr')}<span>الكود ديال هاد المنتوج هو <span class="code-chip">${p.code}</span> — ثابت وما كيتبدلش، والملصقات اللي طبعتي كيبقاو خدامين.</span></div>` : ''}
     <button class="btn btn-primary btn-block" id="saveProduct">${icon('check')} ${existing?'حفظ التعديلات':'زيد المنتوج'}</button>
   `, (root) => {
@@ -3387,8 +3511,15 @@ function openProductForm(existing=null) {
       const buy = parseFloat($('#fBuy',root).value), sell = parseFloat($('#fSell',root).value);
       if (!name) return toast('دخّل اسم المنتوج', 'error');
       if (!(buy >= 0) || !(sell > 0)) return toast('دخّل ثمن الشراء والبيع', 'error');
+      const barcode = $('#fBarcode',root).value.replace(/\D/g,'');
+      if (barcode && (barcode.length < 8 || barcode.length > 14))
+        return toast('باركود المصنع خاصو يكون بين 8 و14 رقم', 'error');
+      if (barcode && activeProducts().some(x => x.barcode === barcode && x.id !== existing?.id))
+        return toast('هاد الباركود مسجل عند منتوج آخر', 'error');
+      const expiryVal = $('#fExpiry',root).value;
       const data = {name, category: $('#fCat',root).value.trim() || 'أخرى', unit: $('#fUnit',root).value,
-        buy: round2(buy), sell: round2(sell), threshold: Math.max(0, parseFloat($('#fThr',root).value)||0), photo};
+        buy: round2(buy), sell: round2(sell), threshold: Math.max(0, parseFloat($('#fThr',root).value)||0), photo,
+        barcode, expiry: expiryVal ? fromDateInput(expiryVal) : null};
       if (existing) {
         Object.assign(existing, data); stamp(existing);
         toast('تبدّل المنتوج');
@@ -3432,6 +3563,8 @@ function openProductDetail(id) {
       <div class="kv"><span class="k">الربح في الوحدة</span><span class="v ${p.sell>=p.buy?'pos':'neg'}">${money(p.sell-p.buy)}</span></div>
       <div class="kv"><span class="k">قيمة المخزون بالشراء</span><span class="v">${money(p.qty*p.buy)}</span></div>
       <div class="kv"><span class="k">تباع منو حتى دابا</span><span class="v num">${fmt(sold)} ${esc(p.unit)}</span></div>
+      ${p.barcode ? `<div class="kv"><span class="k">باركود المصنع</span><span class="v num">${esc(p.barcode)}</span></div>` : ''}
+      ${p.expiry ? `<div class="kv"><span class="k">تاريخ الصلاحية</span><span class="v">${fmtDateShort(p.expiry)} ${expiryBadge(p)}</span></div>` : ''}
     </div>
     <div class="card" style="box-shadow:none;margin-top:12px;text-align:center">
       <div style="width:150px;margin:0 auto">${qrSvg(p.code,150)}</div>
@@ -3471,12 +3604,18 @@ function addToCart(productId, qty=1) {
   else UI.cart.push({productId, qty: Math.min(qty, Math.max(p.qty, qty))});
   if (navigator.vibrate) navigator.vibrate(35);
 }
-const cartTotal = () => round2(UI.cart.reduce((a,l)=>a + l.qty * productById(l.productId).sell, 0));
+const cartSubtotal = () => round2(UI.cart.reduce((a,l)=>a + l.qty * productById(l.productId).sell, 0));
+const cartDiscount = () => {
+  const sub = cartSubtotal(), v = parseFloat(UI.discountValue) || 0;
+  if (v <= 0) return 0;
+  return round2(Math.min(sub, UI.discountMode === 'pct' ? sub * Math.min(v,100) / 100 : v));
+};
+const cartTotal = () => round2(cartSubtotal() - cartDiscount());
 
 function viewSell(el) {
   el.innerHTML = `
     <div class="page-head"><div><div class="page-title">بيع / سكان</div>
-      <div class="page-sub">سكانّي QR ديال المنتوج ولا قلب عليه بالاسم ولا الكود</div></div></div>
+      <div class="page-sub">سكانّي QR ولا باركود المصنع، ولا قلب بالاسم ولا الكود</div></div></div>
     <div class="scan-box" id="scanBox">
       <div class="scan-frame"><div class="scan-line"></div></div>
       <div style="position:relative;z-index:2;font-weight:700">وجّه الكاميرا لملصق QR</div>
@@ -3493,17 +3632,14 @@ function viewSell(el) {
   q.oninput = () => renderSellResults(el, q.value);
   q.onkeydown = (e) => {
     if (e.key !== 'Enter') return;
-    const code = q.value.trim().toUpperCase();
-    const p = activeProducts().find(x => x.code === code);
+    const p = findByAnyCode(q.value);
     if (p) { addToCart(p.id); q.value=''; renderSellResults(el,''); renderCart(el); toast(`تزاد «${p.name}»`); }
   };
   $('#scanBtn', el).onclick = () => startScanner(el);
 }
 function renderSellResults(el, query) {
   const box = $('#sellResults', el); if (!box) return;
-  const list = activeProducts()
-    .filter(p => !query || norm(p.name).includes(norm(query)) || norm(p.code).includes(norm(query)))
-    .slice(0, 12);
+  const list = activeProducts().filter(p => productMatches(p, query)).slice(0, 12);
   box.innerHTML = list.length ? `<div class="pick-grid">${list.map(p=>`
     <button class="pick-item ${p.qty<=0?'out':''}" data-add="${p.id}">
       <div class="pn">${esc(p.name)}</div>
@@ -3524,8 +3660,8 @@ function renderCart(el) {
       <div class="card">${emptyState('cart','السلة خاوية','سكانّي منتوج ولا اختارو من الفوق باش تبدا البيع.')}</div>`;
     return;
   }
-  const total = cartTotal();
-  const profit = round2(UI.cart.reduce((a,l)=>{const p=productById(l.productId);return a+(p.sell-p.buy)*l.qty;},0));
+  const subtotal = cartSubtotal(), discount = cartDiscount(), total = cartTotal();
+  const profit = round2(UI.cart.reduce((a,l)=>{const p=productById(l.productId);return a+(p.sell-p.buy)*l.qty;},0) - discount);
   box.innerHTML = `
     <div class="section-title">${icon('cart')} السلة
       <span class="badge teal">${UI.cart.reduce((a,l)=>a+l.qty,0)} منتوج</span>
@@ -3542,7 +3678,18 @@ function renderCart(el) {
         </div>
         <div class="row-amount" style="min-width:76px;text-align:end">${money(p.sell*l.qty)}</div>
       </div>`; }).join('')}
-      <div class="total-line"><span>الربح في هاد البيعة</span><span class="pos">${money(profit)}</span></div>
+      <div class="field-row" style="margin-top:14px;align-items:end">
+        <div class="field" style="margin:0"><label>تخفيض للزبون (اختياري)</label>
+          <input class="input num" id="discountVal" type="number" inputmode="decimal" min="0" step="any"
+            placeholder="0" value="${esc(UI.discountValue)}"></div>
+        <div class="field" style="margin:0"><div class="seg" id="discountMode">
+          <button data-dmode="amount" class="${UI.discountMode==='amount'?'active':''}">درهم</button>
+          <button data-dmode="pct" class="${UI.discountMode==='pct'?'active':''}">%</button>
+        </div></div>
+      </div>
+      ${discount > 0 ? `<div class="total-line"><span>المجموع قبل التخفيض</span><span>${money(subtotal)}</span></div>
+      <div class="total-line"><span>التخفيض</span><span class="neg">− ${money(discount)}</span></div>` : ''}
+      <div class="total-line"><span>الربح في هاد البيعة</span><span class="${profit>=0?'pos':'neg'}">${money(profit)}</span></div>
       <div class="total-line grand"><span>المجموع</span><span>${money(total)}</span></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
         <button class="btn btn-primary" id="payCash">${icon('cash')} نقداً</button>
@@ -3555,7 +3702,11 @@ function renderCart(el) {
     l.qty -= 1; if (l.qty <= 0) UI.cart = UI.cart.filter(x=>x!==l);
     renderCart(el);
   });
-  $('#clearCart', box).onclick = () => { UI.cart = []; renderCart(el); };
+  $('#clearCart', box).onclick = () => { UI.cart = []; UI.discountValue=''; renderCart(el); };
+  const dv = $('#discountVal', box);
+  dv.onchange = () => { UI.discountValue = dv.value; renderCart(el); };
+  $$('#discountMode button', box).forEach(b => b.onclick = () => {
+    UI.discountMode = b.dataset.dmode; renderCart(el); });
   $('#payCash', box).onclick = () => checkout('cash');
   $('#payCredit', box).onclick = () => checkout('credit');
 }
@@ -3587,9 +3738,9 @@ async function startScanner(el) {
         const raw = String(c.rawValue||'').trim().toUpperCase();
         if (raw && (raw !== lastCode || Date.now() - lastAt > 1800)) {
           lastCode = raw; lastAt = Date.now();
-          const p = activeProducts().find(x => x.code === raw);
+          const p = findByAnyCode(raw);
           if (p) { addToCart(p.id); renderCart(el); toast(`تزاد «${p.name}»`); }
-          else toast(`هاد الكود (${raw}) ما معروفش عندنا`, 'error');
+          else toast(`هاد الكود (${raw}) ما معروفش — زيدو كباركود في صفحة المنتوج`, 'error');
         }
       }
     } catch {}
@@ -3667,11 +3818,13 @@ function completeSale({type, paid, customerId}) {
     return {productId:p.id, code:p.code, name:p.name, qty:l.qty, buy:p.buy, sell:p.sell, returnedQty:0}; });
   items.forEach(l => { const p = productById(l.productId); p.qty = round2(p.qty - l.qty); stamp(p); });
   S.meta.saleSeq += 1;
-  const sale = newRec({no:S.meta.saleSeq, date:Date.now(), items,
-    total: round2(items.reduce((a,l)=>a+l.qty*l.sell,0)), paid: round2(paid),
+  const subtotal = round2(items.reduce((a,l)=>a+l.qty*l.sell,0));
+  const discount = cartDiscount();
+  const sale = newRec({no:S.meta.saleSeq, date:Date.now(), items, subtotal, discount,
+    total: round2(subtotal - discount), paid: round2(paid),
     customerId, type, seller: S.settings.ownerName || 'صاحب الحانوت', returnedTotal:0});
   S.sales.push(sale);
-  UI.cart = [];
+  UI.cart = []; UI.discountValue = '';
   save(); closeSheet();
   toast(`تسجلات البيعة #${sale.no}`);
   openReceipt(sale.id);
@@ -3691,6 +3844,8 @@ function openReceipt(saleId) {
       ${s.items.map(l=>`<div class="kv"><span class="k">${esc(l.name)}
           <span class="tiny num">×${fmt(l.qty-(l.returnedQty||0))}</span></span>
         <span class="v">${money(l.sell*(l.qty-(l.returnedQty||0)))}</span></div>`).join('')}
+      ${s.discount > 0 ? `<div class="total-line"><span>قبل التخفيض</span><span>${money(saleSubtotal(s))}</span></div>
+      <div class="total-line"><span>التخفيض</span><span class="neg">− ${money(s.discount)}</span></div>` : ''}
       <div class="total-line grand"><span>المجموع</span><span>${money(saleNet(s))}</span></div>
       <div class="total-line"><span>تخلّص</span><span>${money(Math.min(s.paid, saleNet(s)))}</span></div>
       ${saleOutstanding(s)>0 ? `<div class="total-line"><span>باقي (كريدي)</span><span class="amber">${money(saleOutstanding(s))}</span></div>` : ''}
@@ -3716,6 +3871,7 @@ const waNumber = (phone) => {
 function receiptText(s) {
   const lines = s.items.map(l=>`• ${l.name} ×${fmt(l.qty-(l.returnedQty||0))} = ${fmt(l.sell*(l.qty-(l.returnedQty||0)))} درهم`);
   return [`وصل بيع #${s.no} — ${S.settings.shopName}`, ...lines,
+    ...(s.discount > 0 ? [`التخفيض: −${fmt(s.discount)} درهم`] : []),
     `المجموع: ${fmt(saleNet(s))} درهم`,
     saleOutstanding(s)>0 ? `باقي: ${fmt(saleOutstanding(s))} درهم` : 'تخلّص كامل. شكراً!'].join('\n');
 }
@@ -3864,6 +4020,7 @@ function openSaleDetail(id) {
           <span class="tiny num">×${fmt(l.qty)}${l.returnedQty?` (رجع ${fmt(l.returnedQty)})`:''}</span>
           <div class="tiny">شراء ${fmt(l.buy)} · بيع ${fmt(l.sell)} د.م. (أثمنة نهار البيعة)</div></span>
         <span class="v">${money(l.sell*(l.qty-(l.returnedQty||0)))}</span></div>`).join('')}
+      ${s.discount > 0 ? `<div class="total-line"><span>التخفيض</span><span class="neg">− ${money(s.discount)}</span></div>` : ''}
       <div class="total-line grand"><span>المجموع الصافي</span><span>${money(saleNet(s))}</span></div>
       <div class="total-line"><span>تخلّص عند البيعة</span><span>${money(Math.min(s.paid, saleNet(s)))}</span></div>
       ${saleOutstanding(s)>0?`<div class="total-line"><span>باقي</span><span class="amber">${money(saleOutstanding(s))}</span></div>`:''}
@@ -3897,7 +4054,9 @@ function openReturnForm(s) {
   `, (root) => {
     const qtys = {};
     const upd = () => {
-      const amount = round2(rows.reduce((a,{l,i})=>a+(qtys[i]||0)*l.sell,0));
+      const gross = rows.reduce((a,{l,i})=>a+(qtys[i]||0)*l.sell,0);
+      const factor = saleSubtotal(s) > 0 ? s.total / saleSubtotal(s) : 1;
+      const amount = round2(gross * factor);
       $('#retTotal',root).innerHTML = money(amount);
       const debtPart = Math.min(amount, saleOutstanding(s));
       $('#retExplain',root).textContent = amount > 0
@@ -3983,8 +4142,7 @@ function openProductPicker(currentId, onPick) {
     <div style="height:12px"></div>
     <div class="list picker-list" id="pickList"></div>`, (root) => {
     const draw = (q='') => {
-      const list = activeProducts()
-        .filter(x => !q || norm(x.name).includes(norm(q)) || norm(x.code).includes(norm(q)))
+      const list = activeProducts().filter(x => productMatches(x, q))
         .sort((a,b)=>a.name.localeCompare(b.name,'ar'));
       $('#pickList', root).innerHTML = list.length ? list.map(rowHtml).join('')
         : `<div class="card">${emptyState('box','ما لقينا حتى منتوج','جرّب اسم آخر ولا كود آخر.')}</div>`;
@@ -3996,6 +4154,31 @@ function openProductPicker(currentId, onPick) {
 }
 
 /* ---------- دخول السلعة ---------- */
+function purchaseRemainHint(total) {
+  const v = parseFloat(UI.purchasePaid);
+  if (isNaN(v) || v >= total) return 'إلا خليتيه خاوي، غادي يتحسب مخلّص كامل.';
+  return `غادي يبقى عليك <b class="num">${fmt(Math.max(0, total - Math.max(0,v)))}</b> درهم دين لهاد المورد.`;
+}
+function openSupplierPayment(supplier) {
+  const bal = supplierBalances().find(x => x.supplier === supplier);
+  if (!bal || bal.balance <= 0) return;
+  openSheet('تخليص المورد', `
+    <div class="info-box">${icon('truck')}<span>عليك لـ <b>${esc(supplier)}</b> مجموع <b class="num">${fmt(bal.balance)}</b> درهم.</span></div>
+    <div class="field"><label>شحال غادي تخلّص دابا؟ (د.م.) *</label>
+      <input class="input num" id="spAmount" type="number" inputmode="decimal" min="0" max="${bal.balance}" step="any" value="${bal.balance}"></div>
+    <div class="field"><label>ملاحظة</label><input class="input" id="spNote" placeholder="اختياري — نقداً، تحويل…"></div>
+    <button class="btn btn-primary btn-block" id="spSave">${icon('check')} سجّل التخليص</button>
+  `, (root) => {
+    $('#spSave',root).onclick = () => {
+      const amount = Math.min(bal.balance, Math.max(0, parseFloat($('#spAmount',root).value) || 0));
+      if (!(amount > 0)) return toast('دخّل المبلغ', 'error');
+      S.supplierPayments.push(newRec({supplier, amount: round2(amount),
+        note: $('#spNote',root).value.trim(), date: Date.now()}));
+      save(); closeSheet(); render();
+      toast(amount >= bal.balance ? `تخلّص ${supplier} كامل` : `تسجّل تخليص ${fmt(amount)} درهم`);
+    };
+  });
+}
 function viewPurchase(el) {
   const rows = UI.purchaseRows || (UI.purchaseRows = [{productId:'', qty:'', buy:''}]);
   const total = round2(rows.reduce((a,r)=>a+(parseFloat(r.qty)||0)*(parseFloat(r.buy)||0),0));
@@ -4024,18 +4207,34 @@ function viewPurchase(el) {
       </div>
       <button class="btn btn-ghost btn-block" id="puAdd">${icon('plus')} زيد منتوج آخر</button>
       <div class="total-line grand"><span>مجموع الشراء</span><span>${money(total)}</span></div>
+      <div class="field" style="margin-top:10px"><label>شحال خلّصتي المورد دابا؟</label>
+        <input class="input num" id="puPaid" type="number" inputmode="decimal" min="0" step="any"
+          placeholder="${fmt(total)} (كامل)" value="${esc(UI.purchasePaid||'')}">
+        <div class="hint" id="puRemainHint">${purchaseRemainHint(total)}</div></div>
       <div class="field" style="margin-top:10px"><label>ملاحظة</label>
         <input class="input" id="puNote" placeholder="رقم الفاتورة مثلاً" value="${esc(UI.purchaseNote||'')}"></div>
       <button class="btn btn-primary btn-block" id="puSave">${icon('check')} سجّل دخول السلعة</button>
     </div>
+    ${supplierBalances().length ? `<div class="section-title">${icon('truck')} الموردين وديونهم</div>
+      <div class="list">${supplierBalances().map(x=>`
+        <div class="row-item"><span class="thumb-ph">${icon('truck')}</span>
+          <span class="row-main"><span class="row-title">${esc(x.supplier)}</span>
+          <span class="row-sub">شريتي من عندو بـ ${money(x.total)} · خلّصتي ${money(x.paid)}</span></span>
+          <span class="row-end">${x.balance > 0
+            ? `<span class="badge amber">عليك ${fmt(x.balance)} د.م.</span>
+               <div><button class="link-btn" data-pay-supplier="${esc(x.supplier)}">خلّص المورد</button></div>`
+            : '<span class="badge green">مخلّص كامل</span>'}</span>
+        </div>`).join('')}</div>` : ''}
     ${S.purchases.length ? `<div class="section-title">آخر المشتريات</div>
       <div class="list">${[...S.purchases].sort((a,b)=>b.date-a.date).slice(0,5).map(pu=>`
         <div class="row-item"><span class="thumb-ph">${icon('truck')}</span>
           <span class="row-main"><span class="row-title">${esc(pu.supplier)}</span>
           <span class="row-sub">${relDay(pu.date)} · ${pu.items.map(l=>esc(l.name)+' ×'+fmt(l.qty)).join('، ')}</span></span>
-          <span class="row-amount">${money(pu.total)}</span></div>`).join('')}</div>` : ''}`;
+          <span class="row-end"><span class="row-amount">${money(pu.total)}</span>
+          ${purchaseOutstanding(pu) > 0 ? `<div><span class="badge amber">باقي ${fmt(purchaseOutstanding(pu))} د.م.</span></div>` : ''}</span></div>`).join('')}</div>` : ''}`;
   const sync = () => {
     UI.purchaseSupplier = $('#puSupplier',el).value;
+    UI.purchasePaid = $('#puPaid',el).value;
     UI.purchaseDate = $('#puDate',el).value;
     UI.purchaseNote = $('#puNote',el).value;
     rows.forEach((r,i) => {
@@ -4053,6 +4252,11 @@ function viewPurchase(el) {
     });
   });
   $$('[data-pu-qty],[data-pu-buy]',el).forEach(inp => inp.onchange = () => { sync(); viewPurchase(el); });
+  $('#puPaid',el).oninput = () => {
+    UI.purchasePaid = $('#puPaid',el).value;
+    $('#puRemainHint',el).innerHTML = purchaseRemainHint(total);
+  };
+  $$('[data-pay-supplier]',el).forEach(b => b.onclick = () => openSupplierPayment(b.dataset.paySupplier));
   $$('[data-pu-del]',el).forEach(b => b.onclick = () => { sync(); rows.splice(+b.dataset.puDel,1); viewPurchase(el); });
   $('#puAdd',el).onclick = () => { sync(); rows.push({productId:'',qty:'',buy:''}); viewPurchase(el); };
   $('#puSave',el).onclick = () => {
@@ -4067,10 +4271,15 @@ function viewPurchase(el) {
     if (!items.length) return toast('زيد على الأقل منتوج واحد بالكمية', 'error');
     items.forEach(l => { const p = productById(l.productId);
       p.qty = round2(p.qty + l.qty); p.buy = l.buy; stamp(p); });
+    const purTotal = round2(items.reduce((a,l)=>a+l.qty*l.buy,0));
+    const paidRaw = parseFloat(UI.purchasePaid);
+    const paid = isNaN(paidRaw) ? purTotal : Math.min(purTotal, Math.max(0, round2(paidRaw)));
     S.purchases.push(newRec({supplier, date: fromDateInput(UI.purchaseDate || toDateInput(Date.now())),
-      items, total: round2(items.reduce((a,l)=>a+l.qty*l.buy,0)), note: UI.purchaseNote.trim()}));
-    UI.purchaseRows = [{productId:'',qty:'',buy:''}]; UI.purchaseSupplier=''; UI.purchaseNote='';
-    save(); toast('تسجّل دخول السلعة وتزاد المخزون'); render();
+      items, total: purTotal, paid, note: UI.purchaseNote.trim()}));
+    UI.purchaseRows = [{productId:'',qty:'',buy:''}]; UI.purchaseSupplier=''; UI.purchaseNote=''; UI.purchasePaid='';
+    save(); toast(paid < purTotal
+      ? `تسجّل دخول السلعة — باقي عليك ${fmt(purTotal-paid)} درهم للمورد`
+      : 'تسجّل دخول السلعة وتزاد المخزون'); render();
   };
 }
 
@@ -4192,8 +4401,11 @@ function viewReports(el) {
     <div class="card" style="margin-top:14px">
       <div class="kv"><span class="k">الصافي (المتخلّص − المصاريف)</span>
         <span class="v ${st.net>=0?'pos':'neg'}" style="font-size:1.15rem">${money(st.net)}</span></div>
+      <div class="kv"><span class="k">عليك للموردين (ديون الشراء)</span>
+        <span class="v ${totalSupplierDebt()>0?'amber':''}">${money(totalSupplierDebt())}</span></div>
       <div class="tiny">الربح كيتحسب بأثمنة الشراء والبيع نهار كل بيعة، حتى إلا تبدلو الأثمنة من بعد.</div>
     </div>
+    <button class="btn btn-ghost btn-block" id="repDayClose" style="margin-top:14px">${icon('receipt')} إقفال اليوم — ملخص الصندوق</button>
     <div class="section-title">${icon('sparkle')} أحسن المنتوجات (${label})</div>
     ${st.top.length ? `<div class="card">${st.top.map(t=>`
       <div style="padding:8px 0">
@@ -4218,6 +4430,7 @@ function viewReports(el) {
   if (rf) rf.onchange = () => { UI.reportFrom = rf.value; viewReports(el); };
   if (rt) rt.onchange = () => { UI.reportTo = rt.value; viewReports(el); };
   $('#addExpense',el).onclick = () => openExpenseForm();
+  $('#repDayClose',el).onclick = () => openDayClose();
   $$('[data-del-exp]',el).forEach(b=>b.onclick=async()=>{
     const ok = await confirmDialog({title:'حذف المصروف؟', danger:true, confirmText:'حذف',
       body:'غادي يتحذف هاد المصروف من التقارير.'});
@@ -4261,6 +4474,94 @@ function openExpenseForm() {
   });
 }
 
+/* ---------- إقفال اليوم (ملخص الصندوق) ---------- */
+function dayCloseData() {
+  const today = startOfDay(Date.now());
+  const st = periodStats(today, today + DAY);
+  const creditNew = round2(S.sales.filter(x => startOfDay(x.date) === today)
+    .reduce((a,x) => a + saleOutstanding(x), 0));
+  const supplierPaidToday = round2((S.supplierPayments||[])
+    .filter(x => startOfDay(x.date) === today).reduce((a,x)=>a+x.amount,0));
+  const purchasesToday = round2(S.purchases.filter(x => startOfDay(x.date) === today)
+    .reduce((a,x)=>a+(x.paid ?? x.total),0));
+  return {st, creditNew, supplierPaidToday, purchasesToday,
+    cashIn: st.collected, cashOut: round2(st.expenses + supplierPaidToday + purchasesToday)};
+}
+function dayCloseText() {
+  const d = dayCloseData(), st = d.st;
+  return [`إقفال اليوم — ${S.settings.shopName} (${fmtDateShort(Date.now())})`,
+    `المبيعات: ${st.count} عملية · ${fmt(st.revenue)} درهم`,
+    `تخلّص في الصندوق: ${fmt(d.cashIn)} درهم`,
+    `كريدي جديد اليوم: ${fmt(d.creditNew)} درهم`,
+    `المصاريف: ${fmt(st.expenses)} درهم`,
+    `تخليص موردين/شراء: ${fmt(d.supplierPaidToday + d.purchasesToday)} درهم`,
+    `الصافي النقدي اليوم: ${fmt(d.cashIn - d.cashOut)} درهم`,
+    `الربح ديال اليوم: ${fmt(st.profit)} درهم`,
+    `باقي عند الزبناء: ${fmt(totalOutstanding())} درهم · عليك للموردين: ${fmt(totalSupplierDebt())} درهم`].join('\n');
+}
+function openDayClose() {
+  const d = dayCloseData(), st = d.st;
+  const kv = (k,v,cls='') => `<div class="kv"><span class="k">${k}</span><span class="v ${cls}">${money(v)}</span></div>`;
+  openSheet('إقفال اليوم — ملخص الصندوق', `
+    <div class="muted small" style="margin-bottom:14px">${dayName(Date.now())} ${fmtDate(Date.now())} · ${esc(S.settings.shopName)}</div>
+    <div class="card" style="box-shadow:none">
+      <div class="kv"><span class="k">عمليات البيع اليوم</span><span class="v num">${st.count}</span></div>
+      ${kv('مجموع المبيعات', st.revenue)}
+      ${kv('تخلّص في الصندوق (نقداً + دفعات كريدي)', d.cashIn, 'pos')}
+      ${kv('كريدي جديد اليوم (باقي عند الزبناء)', d.creditNew)}
+      ${kv('المصاريف اليوم', st.expenses, 'neg')}
+      ${kv('تخليص الموردين + شراء مخلّص اليوم', d.supplierPaidToday + d.purchasesToday, 'neg')}
+      <div class="total-line grand"><span>الصافي النقدي اليوم</span>
+        <span class="${d.cashIn-d.cashOut>=0?'pos':'neg'}">${money(d.cashIn - d.cashOut)}</span></div>
+      ${kv('الربح ديال اليوم', st.profit, st.profit>=0?'pos':'neg')}
+    </div>
+    <div class="card" style="box-shadow:none;margin-top:12px">
+      ${kv('مجموع باقي عند الزبناء (كريدي)', totalOutstanding())}
+      ${kv('مجموع عليك للموردين', totalSupplierDebt())}
+      <div class="kv"><span class="k">منتوجات قربات تسالي / صلاحيتها</span>
+        <span class="v num">${lowStock().length} / ${expiringSoon().length}</span></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px">
+      <button class="btn btn-ghost" id="dcPrint">${icon('printer')} طبع</button>
+      <a class="btn btn-primary" target="_blank" rel="noopener"
+        href="https://wa.me/?text=${encodeURIComponent(dayCloseText())}">${icon('whatsapp')} صيفط واتساب</a>
+    </div>`, (root) => {
+    $('#dcPrint',root).onclick = () => printHtml(
+      `<div style="max-width:420px;margin:0 auto;font-family:Cairo,sans-serif" dir="rtl">
+       <h2>إقفال اليوم — ${esc(S.settings.shopName)}</h2>
+       <pre style="white-space:pre-wrap;font-family:inherit">${esc(dayCloseText())}</pre></div>`);
+  });
+}
+
+/* ---------- تصدير CSV (يتحل في Excel) ---------- */
+const csvCell = (v) => '"' + String(v ?? '').replace(/"/g,'""') + '"';
+function downloadCsv(name, rows) {
+  const text = '\uFEFF' + rows.map(r => r.map(csvCell).join(';')).join('\r\n');
+  const blob = new Blob([text], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+  toast('تنزّل الملف — كيتحل في Excel');
+}
+function exportCsv(kind) {
+  const stamp = toDateInput(Date.now());
+  if (kind === 'products') downloadCsv(`hanouti-products-${stamp}.csv`, [
+    ['الكود','باركود المصنع','الاسم','الصنف','الوحدة','ثمن الشراء','ثمن البيع','الكمية','حد التنبيه','تاريخ الصلاحية'],
+    ...activeProducts().map(p=>[p.code,p.barcode||'',p.name,p.category,p.unit,p.buy,p.sell,p.qty,p.threshold,
+      p.expiry?toDateInput(p.expiry):''])]);
+  else if (kind === 'customers') downloadCsv(`hanouti-customers-${stamp}.csv`, [
+    ['الاسم','الهاتف','ملاحظة','باقي عليه (درهم)'],
+    ...activeCustomers().map(c=>[c.name,c.phone,c.note||'',Math.max(0,customerBalance(c.id))])]);
+  else if (kind === 'sales') downloadCsv(`hanouti-sales-${stamp}.csv`, [
+    ['رقم البيعة','التاريخ','الزبون','النوع','قبل التخفيض','التخفيض','المجموع','تخلّص','باقي','الربح'],
+    ...[...S.sales].sort((a,b)=>a.date-b.date).map(x=>[x.no,fmtDateShort(x.date),
+      x.customerId?(customerById(x.customerId)?.name||''):'',x.type==='credit'?'كريدي':'نقداً',
+      saleSubtotal(x),x.discount||0,saleNet(x),Math.min(x.paid,saleNet(x)),saleOutstanding(x),saleProfit(x)])]);
+  else if (kind === 'suppliers') downloadCsv(`hanouti-suppliers-${stamp}.csv`, [
+    ['المورد','مجموع الشراء','المخلّص','باقي عليه (درهم)'],
+    ...supplierBalances().map(x=>[x.supplier,x.total,x.paid,x.balance])]);
+}
+
 /* ---------- الأرشيف ---------- */
 function archiveEvents() {
   return [
@@ -4272,11 +4573,13 @@ function archiveEvents() {
     ...S.payments.map(p=>({date:p.date, type:'payment', p,
       search:`دفعة ${customerById(p.customerId)?.name||''}`})),
     ...S.returns.map(r=>({date:r.date, type:'return', r, search:`إرجاع ${r.items.map(l=>l.name).join(' ')}`})),
-    ...S.expenses.map(e=>({date:e.date, type:'expense', e, search:`مصروف ${e.label} ${e.category}`}))
+    ...S.expenses.map(e=>({date:e.date, type:'expense', e, search:`مصروف ${e.label} ${e.category}`})),
+    ...(S.supplierPayments||[]).map(sp=>({date:sp.date, type:'supplierPayment', sp,
+      search:`تخليص مورد ${sp.supplier}`}))
   ].sort((a,b)=>b.date-a.date);
 }
 function viewArchive(el) {
-  const types = [['all','الكل'],['sale','المبيعات'],['purchase','المشتريات'],['payment','الدفعات'],
+  const types = [['all','الكل'],['sale','المبيعات'],['purchase','المشتريات'],['payment','الدفعات'],['supplierPayment','تخليص الموردين'],
     ['return','الإرجاع'],['adjust','الجرد'],['expense','المصاريف']];
   const events = archiveEvents().filter(e =>
     (UI.archiveType==='all' || e.type===UI.archiveType) &&
@@ -4287,7 +4590,8 @@ function viewArchive(el) {
     if (e.type==='purchase') return `<div class="row-item"><span class="thumb-ph">${icon('truck')}</span>
       <span class="row-main"><span class="row-title">شراء من ${esc(e.pu.supplier)}</span>
       <span class="row-sub">${when} · ${e.pu.items.map(l=>esc(l.name)+' ×'+fmt(l.qty)).join('، ')}</span></span>
-      <span class="row-amount">${money(e.pu.total)}</span></div>`;
+      <span class="row-end"><span class="row-amount">${money(e.pu.total)}</span>
+      ${purchaseOutstanding(e.pu) > 0 ? `<div><span class="badge amber">باقي ${fmt(purchaseOutstanding(e.pu))} د.م.</span></div>` : ''}</span></div>`;
     if (e.type==='adjust') return `<div class="row-item"><span class="thumb-ph">${icon('scale')}</span>
       <span class="row-main"><span class="row-title">${esc(e.a.reason)} — ${esc(e.a.name)}</span>
       <span class="row-sub">${when}${e.a.note?' · '+esc(e.a.note):''}</span></span>
@@ -4296,6 +4600,10 @@ function viewArchive(el) {
       <span class="row-main"><span class="row-title">دفعة من ${esc(customerById(e.p.customerId)?.name||'زبون')}</span>
       <span class="row-sub">${when}${e.p.note?' · '+esc(e.p.note):''}</span></span>
       <span class="row-amount pos">+ ${money(e.p.amount)}</span></div>`;
+    if (e.type==='supplierPayment') return `<div class="row-item"><span class="thumb-ph">${icon('truck')}</span>
+      <span class="row-main"><span class="row-title">تخليص المورد: ${esc(e.sp.supplier)}</span>
+      <span class="row-sub">${when}${e.sp.note?' · '+esc(e.sp.note):''}</span></span>
+      <span class="row-amount neg">− ${money(e.sp.amount)}</span></div>`;
     if (e.type==='return') return `<div class="row-item"><span class="thumb-ph">${icon('undo')}</span>
       <span class="row-main"><span class="row-title">إرجاع من بيعة #<span class="num">${e.r.saleNo}</span></span>
       <span class="row-sub">${when} · ${e.r.items.map(l=>esc(l.name)+' ×'+fmt(l.qty)).join('، ')}</span></span>
@@ -4536,6 +4844,27 @@ function viewSettings(el) {
         <span class="chev">${icon('chev')}</span></button>
     </div>
 
+    <div class="section-title">${icon('download')} تصدير Excel (CSV)</div>
+    <div class="card">
+      <p class="muted small" style="line-height:1.8;margin-top:0">نزّل جداول كتتحل في Excel ولا Google Sheets: المنتوجات، الزبناء والكريدي، المبيعات، وديون الموردين.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <button class="btn btn-ghost" data-csv="products">${icon('box')} المنتوجات</button>
+        <button class="btn btn-ghost" data-csv="customers">${icon('users')} الزبناء</button>
+        <button class="btn btn-ghost" data-csv="sales">${icon('receipt')} المبيعات</button>
+        <button class="btn btn-ghost" data-csv="suppliers">${icon('truck')} الموردين</button>
+      </div>
+    </div>
+
+    <div class="section-title">${icon('logout')} الدخول للحساب</div>
+    <div class="card">
+      <div class="kv"><span class="k">الحالة دابا</span><span class="v">${authSessionLabel()}</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
+        <button class="btn btn-ghost" id="reopenSetup">${icon('store')} إعداد الحانوت</button>
+        <button class="btn btn-danger" id="signOut">${icon('logout')} تسجيل الخروج</button>
+      </div>
+      <p class="muted small" style="line-height:1.8;margin-bottom:0">تسجيل الخروج ما كيمسح حتى معلومة — غير كيرجعك لشاشة الدخول. معلوماتك كتبقى في هاد الجهاز.</p>
+    </div>
+
     <div class="section-title">${icon('trash')} البيانات التجريبية</div>
     <div class="card">
       <p class="muted small" style="line-height:1.8;margin-top:0">التطبيق جا بمنتوجات وزبناء تجريبيين باش تجرب. ملي تكون واجد تبدا بالصح، مسحهم وبدا من الصفر.</p>
@@ -4545,7 +4874,7 @@ function viewSettings(el) {
     <div class="card" style="margin-top:16px;text-align:center">
       <img src="data:image/png;base64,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" alt="" style="width:64px;height:64px;border-radius:18px">
       <div style="font-weight:900;font-size:1.15rem;margin-top:8px">حانوتي</div>
-      <div class="tiny">حانوتك في جيبك · النسخة 1.1 · كيخدم بلا أنترنت
+      <div class="tiny">حانوتك في جيبك · النسخة 1.2 · كيخدم بلا أنترنت
         <br>رقم هاد الجهاز: <span class="num">${esc(S.meta.deviceId.slice(0,14))}…</span></div>
     </div>`;
   bindGo(el);
@@ -4571,6 +4900,14 @@ function viewSettings(el) {
     if (!ok) return;
     S.settings.pinHash = null; S.settings.pinSalt = null; S.settings.pinFails = 0; S.settings.pinLockedUntil = 0; save(); render(); toast('تحيّد القفل');
   };
+  $$('[data-csv]',el).forEach(b => b.onclick = () => exportCsv(b.dataset.csv));
+  $('#reopenSetup',el).onclick = () => openOnboarding();
+  $('#signOut',el).onclick = async () => {
+    const ok = await confirmDialog({title:'تسجيل الخروج؟', confirmText:'أييه، خرج',
+      body:'غادي ترجع لشاشة الدخول. المنتوجات والزبناء والفلوس غادي يبقاو محفوظين في هاد الجهاز.'});
+    if (!ok) return;
+    Auth.signOut(); showAuth();
+  };
   $('#exportBtn',el).onclick = exportBackup;
   $('#importFile',el).onchange = (e) => importBackup(e.target.files[0]);
   $('#clearDemo',el).onclick = async () => {
@@ -4578,9 +4915,9 @@ function viewSettings(el) {
       body:'غادي يتمسحو المنتوجات، الزبناء، المبيعات وكل السجلات من هاد الجهاز. إلا ما عندكش نسخة احتياطية، ما غاديش تقدر ترجعهم.'});
     if (!ok) return;
     const keep = {shopName:S.settings.shopName, ownerName:S.settings.ownerName, accountEmail:S.settings.accountEmail, accountPhone:S.settings.accountPhone, accountPassHash:S.settings.accountPassHash, accountPassSalt:S.settings.accountPassSalt,
-      pinHash:S.settings.pinHash, pinSalt:S.settings.pinSalt, plan:S.meta.plan};
+      pinHash:S.settings.pinHash, pinSalt:S.settings.pinSalt, authSession:S.settings.authSession, plan:S.meta.plan};
     S = blankState();
-    Object.assign(S.settings, keep); S.meta.plan = keep.plan; S.meta.seeded = true;
+    Object.assign(S.settings, keep); S.meta.plan = keep.plan; S.meta.seeded = true; S.meta.onboarded = true;
     UI.cart = []; save(); go('home'); toast('تمسح كلشي — مرحبا بيك في حانوتك الجديد');
   };
 }
@@ -4741,6 +5078,207 @@ async function importBackup(file) {
 }
 
 /* ---------- شاشة القفل ---------- */
+/* ---------- الدخول للحساب ----------
+   الإيميل+كلمة السر خدامين دابا محلياً (hash في الجهاز).
+   Google/Facebook/رمز الهاتف كيتفعّلو ملي يتوصل حساب Supabase المجاني:
+   هنا غادي تتبدل غير دوال Auth لتحت بـ supabase.auth بلا ما تتبدل الشاشات. */
+const Auth = {
+  current: () => S.settings.authSession || null,
+  _start(method, identifier) {
+    S.settings.authSession = {method, identifier: identifier || '', at: Date.now()};
+    save();
+  },
+  async email(email, password) {
+    email = String(email||'').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return {error:'الإيميل ما صحيحش'};
+    if (S.settings.accountPassHash) {
+      if (S.settings.accountEmail && S.settings.accountEmail.toLowerCase() !== email)
+        return {error:'هاد الجهاز مربوط بحساب آخر — دخّل بنفس الإيميل اللي تسجلتي بيه أول مرة'};
+      if ((await hashPin(password, S.settings.accountPassSalt)) !== S.settings.accountPassHash)
+        return {error:'كلمة السر غلط'};
+      S.settings.accountEmail = email;
+      this._start('email', email);
+      return {ok:true, created:false};
+    }
+    if (password.length < 8) return {error:'كلمة السر خاصها 8 حروف على الأقل'};
+    S.settings.accountEmail = email;
+    S.settings.accountPassSalt = randomSalt();
+    S.settings.accountPassHash = await hashPin(password, S.settings.accountPassSalt);
+    this._start('email', email);
+    return {ok:true, created:true};
+  },
+  phoneRequest(phone) {
+    /* التحقق بالرمز كيحتاج خدمة SMS / Supabase Phone — ما كنصيفطو حتى رمز دابا */
+    const d = String(phone||'').replace(/[\s-]/g,'');
+    if (!/^(\+212|0)[5-7]\d{8}$/.test(d)) return {error:'دخّل رقم مغربي صحيح، مثال: 0612345678'};
+    S.settings.accountPhone = d; save();
+    return {ok:true, pendingVerification:true, phone:d};
+  },
+  phoneContinue(phone) { this._start('phone', phone); return {ok:true}; },
+  provider(name) {
+    /* Supabase Auth من بعد: supabase.auth.signInWithOAuth({provider:name}) */
+    return {pending:true, provider:name};
+  },
+  guest() { this._start('guest', ''); return {ok:true}; },
+  signOut() { S.settings.authSession = null; save(); }
+};
+function authSessionLabel() {
+  const a = Auth.current();
+  if (!a) return '<span class="badge grey">ما مسجلش</span>';
+  if (a.method === 'email') return `<span class="badge green">بالإيميل</span> <span class="num">${esc(a.identifier)}</span>`;
+  if (a.method === 'phone') return `<span class="badge amber">بالهاتف (التحقق من بعد)</span> <span class="num">${esc(a.identifier)}</span>`;
+  return '<span class="badge grey">بلا حساب — غير في هاد الجهاز</span>';
+}
+function afterAuth() {
+  $('#authScreen').hidden = true;
+  $('#authScreen').innerHTML = '';
+  if (S.settings.pinHash) { showLock(); return; }
+  render();
+  if (!S.meta.onboarded) setTimeout(openOnboarding, 350);
+}
+function showAuth() {
+  const el = $('#authScreen');
+  el.hidden = false;
+  const hasAccount = !!S.settings.accountPassHash;
+  el.innerHTML = `
+    <div class="auth-card">
+      <img src="data:image/png;base64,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ANjLIRQ3XH99DVb93bkAB8iGt9TTyw96y3/P7V8/XH8t9RYARCClyLhoGgBAQajLle45robA9dcX119fXH99xb7+HucAiFBK0ZwHIbpPixBBa91ZoDi9hoPi+uuL668vrr++GqF+0fM/Y8bdUz0AEIEQmHFrXtcA4frri+uvL66/vuJff48BIASaxluGRAlNo3tIK+a4/vri+uuL66+vRqg/LnUwxhgbZD0GgNYUhPuPVSFSEEJD3NvC9dcX119fXH99NUL9vVwBULkCWu95DYigNZUrNa9rgHD99cX11xfXX1/xr7+3O4Fjv4ypF1x/fXH99cX111fs6+/DVhDxvpGhd1x/fXH99cX111e86+/DncDR/fS717E2HK6/vrj++uL66yve9fMqIMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYSykOAMYYS6n/H5MUy9wG7wN4AAAAAElFTkSuQmCC" alt="" class="auth-logo">
+      <div class="auth-title">حانوتي</div>
+      <div class="auth-sub">حانوتك في جيبك — سجّل الدخول باش تبدا</div>
+      <div id="authBody"></div>
+      <div class="auth-note">${icon('shield')}<span>معلوماتك ومعلومات زبنائك كيبقاو في تلفونك، والتطبيق كيخدم بلا أنترنت.</span></div>
+    </div>`;
+  const body = $('#authBody', el);
+  const providerNote = (name) => {
+    Auth.provider(name);
+    body.innerHTML = `
+      <div class="warn-box">${icon('info')}<span>الدخول بـ ${name === 'google' ? 'Google' : 'Facebook'}
+        غادي يتفعّل ملي يتوصل السيرفر المجاني (Supabase) بحساب صاحب التطبيق.
+        دابا تقدر تدخل بالإيميل وكلمة السر ولا تابع بلا حساب — معلوماتك محفوظة في جهازك في جميع الحالات.</span></div>
+      <button class="btn btn-primary btn-block" id="authBack">رجوع لطرق الدخول</button>`;
+    $('#authBack', body).onclick = showAuth;
+  };
+  const emailForm = () => {
+    body.innerHTML = `
+      <div class="field"><label>الإيميل *</label>
+        <input class="input" id="authEmail" type="email" dir="ltr" style="text-align:left"
+          placeholder="name@example.com" value="${esc(S.settings.accountEmail||'')}" autocomplete="email"></div>
+      <div class="field"><label>كلمة السر *${hasAccount ? '' : ' (8 حروف على الأقل)'}</label>
+        <input class="input" id="authPass" type="password" autocomplete="${hasAccount?'current-password':'new-password'}"
+          placeholder="••••••••"></div>
+      <div class="tiny" id="authErr" style="color:var(--red);min-height:1.4em;margin-bottom:8px"></div>
+      <button class="btn btn-primary btn-block" id="authEmailGo">${icon('mail')}
+        ${hasAccount ? 'دخول' : 'إنشاء الحساب والدخول'}</button>
+      <button class="link-btn" id="authBack2" style="margin-top:12px">رجوع لطرق الدخول</button>`;
+    $('#authBack2', body).onclick = showAuth;
+    $('#authEmailGo', body).onclick = async () => {
+      const r = await Auth.email($('#authEmail',body).value, $('#authPass',body).value);
+      if (r.error) { $('#authErr',body).textContent = r.error; return; }
+      toast(r.created ? 'تخلق حسابك — مرحبا بيك في حانوتي' : 'مرحبا بيك من جديد');
+      afterAuth();
+    };
+  };
+  const phoneForm = () => {
+    body.innerHTML = `
+      <div class="field"><label>رقم الهاتف *</label>
+        <input class="input num" id="authPhone" type="tel" dir="ltr" style="text-align:left"
+          placeholder="0612345678" value="${esc(S.settings.accountPhone||'')}" autocomplete="tel"></div>
+      <div class="tiny" id="authErr" style="color:var(--red);min-height:1.4em;margin-bottom:8px"></div>
+      <button class="btn btn-primary btn-block" id="authPhoneGo">${icon('phone')} صيفط رمز التحقق</button>
+      <button class="link-btn" id="authBack3" style="margin-top:12px">رجوع لطرق الدخول</button>`;
+    $('#authBack3', body).onclick = showAuth;
+    $('#authPhoneGo', body).onclick = () => {
+      const r = Auth.phoneRequest($('#authPhone',body).value);
+      if (r.error) { $('#authErr',body).textContent = r.error; return; }
+      body.innerHTML = `
+        <div class="field"><label>رمز التحقق (SMS)</label>
+          <input class="input num" id="authOtp" inputmode="numeric" maxlength="6" placeholder="------" disabled></div>
+        <div class="warn-box">${icon('info')}<span>صيفط الرمز بالـ SMS غادي يتفعّل ملي يتوصل السيرفر
+          (Supabase Phone) — دابا ما تصيفط حتى رمز. رقمك <b class="num">${esc(r.phone)}</b> تحفظ في حسابك،
+          وتقدر تتابع دابا ومعلوماتك تبقى في جهازك.</span></div>
+        <button class="btn btn-primary btn-block" id="authPhoneContinue">${icon('check')} تابع بهاد الرقم</button>
+        <button class="link-btn" id="authBack4" style="margin-top:12px">رجوع لطرق الدخول</button>`;
+      $('#authBack4', body).onclick = showAuth;
+      $('#authPhoneContinue', body).onclick = () => { Auth.phoneContinue(r.phone); afterAuth(); };
+    };
+  };
+  body.innerHTML = `
+    <button class="btn btn-ghost btn-block auth-btn" id="authGoogle">
+      <span class="auth-ic google">${icon('google')}</span> المتابعة عبر Google</button>
+    <button class="btn btn-ghost btn-block auth-btn" id="authFacebook">
+      <span class="auth-ic facebook">${icon('facebook')}</span> المتابعة عبر Facebook</button>
+    <div class="auth-or"><span>ولا</span></div>
+    <button class="btn btn-primary btn-block auth-btn" id="authEmailBtn">${icon('mail')} الإيميل وكلمة السر</button>
+    <button class="btn btn-ghost btn-block auth-btn" id="authPhoneBtn">${icon('phone')} رقم الهاتف</button>
+    <button class="link-btn" id="authGuest" style="margin-top:16px">تابع بلا حساب — المعلومات تبقى غير في هاد الجهاز</button>`;
+  $('#authGoogle', body).onclick = () => providerNote('google');
+  $('#authFacebook', body).onclick = () => providerNote('facebook');
+  $('#authEmailBtn', body).onclick = emailForm;
+  $('#authPhoneBtn', body).onclick = phoneForm;
+  $('#authGuest', body).onclick = () => { Auth.guest(); afterAuth(); };
+}
+
+/* ---------- إعداد الحانوت أول مرة ---------- */
+function openOnboarding() {
+  let startMode = S.meta.seeded && S.sales.length ? 'demo' : 'empty';
+  openSheet('مرحبا بيك في حانوتي', `
+    <p class="muted small" style="line-height:1.8;margin-top:0">دقيقة وحدة ونوجدو حانوتك:
+      الاسم، شكون نتا، وقفل اختياري. تقدر تبدّل كلشي من بعد من الإعدادات.</p>
+    <div class="field"><label>اسم الحانوت *</label>
+      <input class="input" id="obShop" value="${esc(S.settings.shopName === 'حانوتي' ? '' : S.settings.shopName)}"
+        placeholder="مثال: حانوت النور"></div>
+    <div class="field"><label>اسمك (كيبان كبائع وفي رسائل واتساب)</label>
+      <input class="input" id="obOwner" value="${esc(S.settings.ownerName)}" placeholder="مثال: حمزة"></div>
+    <div class="field"><label>قفل PIN من 4 أرقام (اختياري)</label>
+      <input class="input num" id="obPin" type="password" inputmode="numeric" maxlength="4"
+        placeholder="خليه خاوي إلا ما بغيتيش القفل دابا" ${S.settings.pinHash ? 'disabled' : ''}>
+      ${S.settings.pinHash ? '<div class="hint">القفل مفعّل أصلاً.</div>' : ''}</div>
+    <div class="field"><label>باش تبدا؟</label>
+      <div class="seg" id="obMode">
+        <button data-ob="demo" class="${startMode==='demo'?'active':''}">بيانات تجريبية للتجربة</button>
+        <button data-ob="empty" class="${startMode==='empty'?'active':''}">حانوت خاوي ديالي</button>
+      </div>
+      <div class="hint" id="obModeHint"></div></div>
+    <div class="info-box">${icon('shield')}<span>من بعد الإعداد، دير نسخة احتياطية مشفّرة من
+      «المزيد ← الإعدادات والأمان» وخليها برا التلفون — هي اللي كتحمي معلومات الزبناء والكريدي إلا ضاع التلفون.</span></div>
+    <button class="btn btn-primary btn-block" id="obSave">${icon('check')} وجدّ حانوتي وبدا</button>
+    <button class="link-btn" id="obSkip" style="margin-top:12px;display:block;margin-inline:auto">تخطّي دابا</button>
+  `, (root) => {
+    const hint = () => $('#obModeHint',root).textContent = startMode === 'demo'
+      ? 'منتوجات وزبناء تجريبيين باش تجرب كلشي، وتقدر تمسحهم من الإعدادات ملي تكون واجد.'
+      : 'غادي يتمسحو البيانات التجريبية وتبدا بمنتوجاتك وزبنائك نتا.';
+    hint();
+    $$('#obMode button',root).forEach(b => b.onclick = () => {
+      startMode = b.dataset.ob;
+      $$('#obMode button',root).forEach(x=>x.classList.toggle('active', x===b));
+      hint();
+    });
+    $('#obSkip',root).onclick = () => { S.meta.onboarded = true; save(); closeSheet(); render(); };
+    $('#obSave',root).onclick = async () => {
+      const shop = $('#obShop',root).value.trim();
+      const owner = $('#obOwner',root).value.trim();
+      const pin = $('#obPin',root).value;
+      if (pin && !/^\d{4}$/.test(pin)) return toast('رمز PIN خاصو يكون 4 أرقام ولا خليه خاوي', 'error');
+      if (startMode === 'empty' && S.meta.seeded) {
+        const keep = {accountEmail:S.settings.accountEmail, accountPhone:S.settings.accountPhone,
+          accountPassHash:S.settings.accountPassHash, accountPassSalt:S.settings.accountPassSalt,
+          authSession:S.settings.authSession, plan:S.meta.plan};
+        S = blankState();
+        Object.assign(S.settings, keep); S.meta.plan = keep.plan; S.meta.seeded = true;
+      }
+      S.settings.shopName = shop || 'حانوتي';
+      S.settings.ownerName = owner;
+      if (pin) {
+        S.settings.pinSalt = randomSalt();
+        S.settings.pinHash = await hashPin(pin, S.settings.pinSalt);
+      }
+      S.meta.onboarded = true;
+      save(); closeSheet(); render();
+      toast(`مرحبا بيك في ${S.settings.shopName}`);
+    };
+  });
+}
+
 function showLock() {
   const el = $('#lockScreen');
   el.hidden = false;
@@ -4780,6 +5318,7 @@ function showLock() {
         clearTimeout(lockTimer);
         DB.set('state', S);
         el.hidden = true; el.innerHTML=''; lastActivity = Date.now(); render();
+        if (!S.meta.onboarded) setTimeout(openOnboarding, 350);
       } else {
         S.settings.pinFails = (S.settings.pinFails || 0) + 1;
         if (S.settings.pinFails >= 5) {
@@ -4837,7 +5376,9 @@ async function init() {
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(()=>{});
   }
-  if (S.settings.pinHash) showLock(); else render();
+  if (!Auth.current()) showAuth();
+  else if (S.settings.pinHash) showLock();
+  else { render(); if (!S.meta.onboarded) setTimeout(openOnboarding, 900); }
   setTimeout(() => $('#splash')?.classList.add('hide'), 650);
 }
 document.addEventListener('DOMContentLoaded', init);
