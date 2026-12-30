@@ -1217,6 +1217,44 @@ function viewMore(el) {
   bindGo(el);
 }
 
+
+/* ---------- اختيار منتوج (نفس ديزاين لائحة المنتوجات) ---------- */
+function productPickBtnHtml(prod) {
+  if (!prod) return `<span class="picker-empty">${icon('box')}<span>— اختار المنتوج —</span></span><span class="chev">${icon('chev')}</span>`;
+  return `${thumbHtml(prod)}
+    <span class="row-main"><span class="row-title">${esc(prod.name)}</span>
+      <span class="row-sub"><span class="code-chip">${prod.code}</span> · عندك <span class="num">${fmt(prod.qty)}</span> ${esc(prod.unit)}</span></span>
+    <span class="chev">${icon('chev')}</span>`;
+}
+function openProductPicker(currentId, onPick) {
+  const rowHtml = (prod) => `
+    <button class="row-item ${prod.id===currentId?'selected':''}" data-pick="${prod.id}">${thumbHtml(prod)}
+      <span class="row-main"><span class="row-title">${esc(prod.name)}</span>
+        <span class="row-sub"><span class="code-chip">${prod.code}</span> · شراء <span class="num">${fmt(prod.buy)}</span> · ربح <span class="num pos">${fmt(prod.sell-prod.buy)}</span> د.م.</span></span>
+      <span class="row-end"><span class="row-amount">${money(prod.sell)}</span>
+        <div>${prod.qty<=0 ? '<span class="badge red">سالات</span>'
+          : prod.qty<=prod.threshold ? `<span class="badge amber">بقات ${fmt(prod.qty)} ${esc(prod.unit)}</span>`
+          : `<span class="badge teal">${fmt(prod.qty)} ${esc(prod.unit)}</span>`}</div></span>
+      ${prod.id===currentId ? `<span class="pick-check">${icon('check')}</span>` : ''}
+    </button>`;
+  openSheet('اختار المنتوج', `
+    <div class="search-bar">${icon('search')}
+      <input id="pickQ" type="search" placeholder="قلّب بالاسم ولا بالكود HNT-…"></div>
+    <div style="height:12px"></div>
+    <div class="list picker-list" id="pickList"></div>`, (root) => {
+    const draw = (q='') => {
+      const list = activeProducts()
+        .filter(x => !q || norm(x.name).includes(norm(q)) || norm(x.code).includes(norm(q)))
+        .sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+      $('#pickList', root).innerHTML = list.length ? list.map(rowHtml).join('')
+        : `<div class="card">${emptyState('box','ما لقينا حتى منتوج','جرّب اسم آخر ولا كود آخر.')}</div>`;
+      $$('[data-pick]', root).forEach(b => b.onclick = () => { closeSheet(); onPick(b.dataset.pick); });
+    };
+    draw();
+    $('#pickQ', root).oninput = (e) => draw(e.target.value);
+  });
+}
+
 /* ---------- دخول السلعة ---------- */
 function viewPurchase(el) {
   const rows = UI.purchaseRows || (UI.purchaseRows = [{productId:'', qty:'', buy:''}]);
@@ -1234,10 +1272,7 @@ function viewPurchase(el) {
       ${rows.map((r,i)=>`
         <div style="border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;background:var(--sand-50)">
           <div class="field" style="margin-bottom:10px"><label>المنتوج</label>
-            <select class="input" data-pu-product="${i}">
-              <option value="">— اختار المنتوج —</option>
-              ${activeProducts().map(p=>`<option value="${p.id}" ${r.productId===p.id?'selected':''}>${esc(p.name)} (${p.code})</option>`).join('')}
-            </select></div>
+            <button type="button" class="picker-btn" data-pu-product="${i}">${productPickBtnHtml(productById(r.productId))}</button></div>
           <div class="field-row">
             <div class="field" style="margin:0"><label>الكمية</label>
               <input class="input num" data-pu-qty="${i}" type="number" inputmode="decimal" min="0" step="any" value="${r.qty}"></div>
@@ -1264,16 +1299,18 @@ function viewPurchase(el) {
     UI.purchaseDate = $('#puDate',el).value;
     UI.purchaseNote = $('#puNote',el).value;
     rows.forEach((r,i) => {
-      r.productId = $(`[data-pu-product="${i}"]`,el).value;
       r.qty = $(`[data-pu-qty="${i}"]`,el).value;
       r.buy = $(`[data-pu-buy="${i}"]`,el).value;
     });
   };
-  $$('[data-pu-product]',el).forEach(sel => sel.onchange = () => {
-    sync(); const p = productById(sel.value);
-    const i = sel.dataset.puProduct;
-    if (p && !rows[i].buy) rows[i].buy = p.buy;
-    viewPurchase(el);
+  $$('[data-pu-product]',el).forEach(btn => btn.onclick = () => {
+    sync(); const i = +btn.dataset.puProduct;
+    openProductPicker(rows[i].productId, (id) => {
+      rows[i].productId = id;
+      const p = productById(id);
+      if (p && !rows[i].buy) rows[i].buy = p.buy;
+      viewPurchase(el);
+    });
   });
   $$('[data-pu-qty],[data-pu-buy]',el).forEach(inp => inp.onchange = () => { sync(); viewPurchase(el); });
   $$('[data-pu-del]',el).forEach(b => b.onclick = () => { sync(); rows.splice(+b.dataset.puDel,1); viewPurchase(el); });
@@ -1304,9 +1341,7 @@ function viewAdjust(el) {
       <div class="page-sub">الكمية ما كتبدلش في السر — كل تعديل عندو سبب وكيتسجل</div></div></div>
     <div class="card">
       <div class="field"><label>المنتوج *</label>
-        <select class="input" id="adjProduct"><option value="">— اختار المنتوج —</option>
-          ${activeProducts().map(p=>`<option value="${p.id}">${esc(p.name)} — عندك ${fmt(p.qty)} ${esc(p.unit)}</option>`).join('')}
-        </select></div>
+        <button type="button" class="picker-btn" id="adjProduct">${productPickBtnHtml(productById(UI.adjProductId))}</button></div>
       <div class="field"><label>السبب *</label>
         <div class="seg" id="adjReason">
           <button data-reason="جرد" class="active">جرد</button>
@@ -1328,7 +1363,7 @@ function viewAdjust(el) {
           <span class="row-amount num ${a.delta>=0?'pos':'neg'}">${a.delta>0?'+':''}${fmt(a.delta)}</span></div>`).join('')}</div>` : ''}`;
   let reason = 'جرد';
   const updHint = () => {
-    const p = productById($('#adjProduct',el).value);
+    const p = productById(UI.adjProductId);
     const q = parseFloat($('#adjQty',el).value);
     $('#adjQtyLabel',el).textContent = reason === 'جرد'
       ? 'الكمية الحقيقية اللي لقيتي في الجرد *' : `شحال نقص (${reason})؟ *`;
@@ -1343,10 +1378,14 @@ function viewAdjust(el) {
     $$('#adjReason button',el).forEach(x=>x.classList.toggle('active', x===b));
     updHint();
   });
-  $('#adjProduct',el).onchange = updHint;
+  $('#adjProduct',el).onclick = () => openProductPicker(UI.adjProductId, (id) => {
+    UI.adjProductId = id;
+    $('#adjProduct',el).innerHTML = productPickBtnHtml(productById(id));
+    updHint();
+  });
   $('#adjQty',el).oninput = updHint;
   $('#adjSave',el).onclick = () => {
-    const p = productById($('#adjProduct',el).value);
+    const p = productById(UI.adjProductId);
     const q = parseFloat($('#adjQty',el).value);
     if (!p) return toast('اختار المنتوج', 'error');
     if (!(q >= 0)) return toast('دخّل الكمية', 'error');
