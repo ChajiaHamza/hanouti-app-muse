@@ -2103,14 +2103,19 @@ function viewLabels(el) {
     <div class="card">
       ${activeProducts().map(p=>`
       <div class="check-row">
-        <input type="checkbox" data-label-check="${p.id}" ${UI.labelSel[p.id]>0?'checked':''} aria-label="اختيار ${esc(p.name)}">
-        ${thumbHtml(p)}
-        <div class="row-main"><div class="row-title">${esc(p.name)}</div>
-          <div class="row-sub"><span class="code-chip">${p.code}</span> · ${money(p.sell)}</div></div>
-        <div class="qty-ctrl">
-          <button data-label-dec="${p.id}">−</button>
-          <input class="q q-input num" data-label-qty="${p.id}" type="number" inputmode="numeric" min="0" max="60" step="1" value="${UI.labelSel[p.id]||0}" aria-label="عدد النسخ — كتب الرقم نيشان">
-          <button data-label-inc="${p.id}">+</button>
+        <div class="check-top">
+          <input type="checkbox" data-label-check="${p.id}" ${UI.labelSel[p.id]>0?'checked':''} aria-label="اختيار ${esc(p.name)}">
+          ${thumbHtml(p)}
+          <div class="row-main"><div class="row-title">${esc(p.name)}</div>
+            <div class="row-sub"><span class="code-chip">${p.code}</span> · ${money(p.sell)}</div></div>
+        </div>
+        <div class="check-bottom">
+          <span class="muted small">عدد النسخ</span>
+          <div class="qty-ctrl">
+            <button data-label-dec="${p.id}">−</button>
+            <input class="q q-input num" data-label-qty="${p.id}" type="number" inputmode="numeric" min="0" max="60" step="1" value="${UI.labelSel[p.id]||0}" aria-label="عدد النسخ — كتب الرقم نيشان">
+            <button data-label-inc="${p.id}">+</button>
+          </div>
         </div>
       </div>`).join('')}
     </div>
