@@ -78,6 +78,10 @@ const fmt = (n) => {
 };
 const money = (n) => `<span class="num">${fmt(n)}</span> <span class="cur">د.م.</span>`;
 const moneyTxt = (n) => `${fmt(n)} درهم`;
+/* إخفاء الربح وثمن الشراء على البائع: مفتاح واحد كيتحكم في كل الشاشات */
+const profitHidden = () => !!(typeof S !== 'undefined' && S && S.settings && S.settings.hideProfit);
+const pMoney = (n) => profitHidden() ? '••••••' : money(n);
+const pFmt = (n) => profitHidden() ? '••••' : fmt(n);
 const DAY = 86400000;
 const startOfDay = (t) => { const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); };
 const fmtDate = (t) => new Date(t).toLocaleDateString('ar-MA', {day:'numeric', month:'long', year:'numeric'});
@@ -164,7 +168,7 @@ function blankState() {
   return {
     version: 1,
     meta: { deviceId: 'dev-' + uid(), seeded: false, onboarded: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'pro', planSince: Date.now() },
-    settings: { shopName: 'حانوتي', ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: false, lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null },
+    settings: { shopName: 'حانوتي', ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: true, lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null },
     products: [], customers: [], sales: [], purchases: [], adjustments: [],
     payments: [], expenses: [], returns: [], supplierPayments: []
   };
@@ -534,7 +538,7 @@ function viewHome(el) {
         <div class="stat-k">منتوجات قربات تسالي</div><div class="stat-v"><span class="num">${low.length}</span></div></div>
       <div class="stat-card"><div class="stat-ic teal">${icon('boxes')}</div>
         <div class="stat-k">قيمة المخزون (بالشراء)</div>
-        <div class="stat-v">${money(round2(activeProducts().reduce((a,p)=>a+p.qty*p.buy,0)))}</div></div>
+        <div class="stat-v">${pMoney(round2(activeProducts().reduce((a,p)=>a+p.qty*p.buy,0)))}</div></div>
       <div class="stat-card"><div class="stat-ic green">${icon('trend')}</div>
         <div class="stat-k">ربح آخر 7 أيام</div>
         <div class="stat-v">${hide ? '••••••' : money(periodStats(today-6*DAY, today+DAY).profit)}</div></div>
@@ -582,7 +586,7 @@ function viewHome(el) {
       : `<div class="card">${emptyState('cart','مازال ما بعت والو','أول عملية بيع غادي تبان هنا.',
           `<button class="btn btn-primary" data-go="sell">${icon('scan')} بدا البيع</button>`)}</div>`}
   `;
-  $('#eyeBtn', el).onclick = () => { S.settings.hideProfit = !S.settings.hideProfit; save(); render(); };
+  $('#eyeBtn', el).onclick = () => toggleHideProfit();
   const ib = $('#installBtn', el);
   if (ib) ib.onclick = async () => { installPromptEvent.prompt();
     const choice = await installPromptEvent.userChoice.catch(()=>null);
@@ -646,7 +650,7 @@ function viewProducts(el) {
       <button class="row-item" data-product="${p.id}">${thumbHtml(p)}
         <span class="row-main">
           <span class="row-title">${esc(p.name)}</span>
-          <span class="row-sub"><span class="code-chip">${p.code}</span> · شراء <span class="num">${fmt(p.buy)}</span> · ربح <span class="num pos">${fmt(p.sell-p.buy)}</span> د.م. ${expiryBadge(p)}</span>
+          <span class="row-sub"><span class="code-chip">${p.code}</span> · شراء <span class="num">${pFmt(p.buy)}</span> · ربح <span class="num pos">${pFmt(p.sell-p.buy)}</span> د.م. ${expiryBadge(p)}</span>
         </span>
         <span class="row-end"><span class="row-amount">${money(p.sell)}</span>
           <div>${p.qty<=0 ? '<span class="badge red">سالات</span>'
@@ -739,9 +743,9 @@ function openProductForm(existing=null) {
     const warn = () => {
       const buy = parseFloat($('#fBuy',root).value), sell = parseFloat($('#fSell',root).value);
       $('#priceWarn',root).innerHTML = (buy > 0 && sell > 0 && sell < buy)
-        ? `<div class="warn-box">${icon('alert')}<span>انتبه: ثمن البيع قل من ثمن الشراء — غادي تخسر <b class="num">${fmt(buy-sell)}</b> د.م. في كل ${esc($('#fUnit',root).value)}.</span></div>`
+        ? `<div class="warn-box">${icon('alert')}<span>انتبه: ثمن البيع قل من ثمن الشراء — غادي تخسر <b class="num">${pFmt(buy-sell)}</b> د.م. في كل ${esc($('#fUnit',root).value)}.</span></div>`
         : (buy > 0 && sell > buy)
-        ? `<div class="info-box">${icon('trend')}<span>الربح في كل وحدة: <b class="num">${fmt(sell-buy)}</b> د.م. (${fmt((sell-buy)/buy*100)}%)</span></div>` : '';
+        ? `<div class="info-box">${icon('trend')}<span>الربح في كل وحدة: <b class="num">${pFmt(sell-buy)}</b> د.م.${profitHidden()?'':` (${fmt((sell-buy)/buy*100)}%)`}</span></div>` : '';
     };
     $('#fBuy',root).oninput = warn; $('#fSell',root).oninput = warn; warn();
     $('#photoInput',root).onchange = async (e) => {
@@ -801,10 +805,10 @@ function openProductDetail(id) {
       </div>
     </div>
     <div class="card" style="box-shadow:none">
-      <div class="kv"><span class="k">ثمن الشراء</span><span class="v">${money(p.buy)}</span></div>
+      <div class="kv"><span class="k">ثمن الشراء</span><span class="v">${pMoney(p.buy)}</span></div>
       <div class="kv"><span class="k">ثمن البيع</span><span class="v">${money(p.sell)}</span></div>
-      <div class="kv"><span class="k">الربح في الوحدة</span><span class="v ${p.sell>=p.buy?'pos':'neg'}">${money(p.sell-p.buy)}</span></div>
-      <div class="kv"><span class="k">قيمة المخزون بالشراء</span><span class="v">${money(p.qty*p.buy)}</span></div>
+      <div class="kv"><span class="k">الربح في الوحدة</span><span class="v ${p.sell>=p.buy?'pos':'neg'}">${pMoney(p.sell-p.buy)}</span></div>
+      <div class="kv"><span class="k">قيمة المخزون بالشراء</span><span class="v">${pMoney(p.qty*p.buy)}</span></div>
       <div class="kv"><span class="k">تباع منو حتى دابا</span><span class="v num">${fmt(sold)} ${esc(p.unit)}</span></div>
       ${p.barcode ? `<div class="kv"><span class="k">باركود المصنع</span><span class="v num">${esc(p.barcode)}</span></div>` : ''}
       ${p.expiry ? `<div class="kv"><span class="k">تاريخ الصلاحية</span><span class="v">${fmtDateShort(p.expiry)} ${expiryBadge(p)}</span></div>` : ''}
@@ -932,7 +936,7 @@ function renderCart(el) {
       </div>
       ${discount > 0 ? `<div class="total-line"><span>المجموع قبل التخفيض</span><span>${money(subtotal)}</span></div>
       <div class="total-line"><span>التخفيض</span><span class="neg">− ${money(discount)}</span></div>` : ''}
-      <div class="total-line"><span>الربح في هاد البيعة</span><span class="${profit>=0?'pos':'neg'}">${money(profit)}</span></div>
+      <div class="total-line"><span>الربح في هاد البيعة</span><span class="${profit>=0?'pos':'neg'}">${pMoney(profit)}</span></div>
       <div class="total-line grand"><span>المجموع</span><span>${money(total)}</span></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
         <button class="btn btn-primary" id="payCash">${icon('cash')} نقداً</button>
@@ -1261,13 +1265,13 @@ function openSaleDetail(id) {
     <div class="card" style="box-shadow:none">
       ${s.items.map(l=>`<div class="kv"><span class="k">${esc(l.name)}
           <span class="tiny num">×${fmt(l.qty)}${l.returnedQty?` (رجع ${fmt(l.returnedQty)})`:''}</span>
-          <div class="tiny">شراء ${fmt(l.buy)} · بيع ${fmt(l.sell)} د.م. (أثمنة نهار البيعة)</div></span>
+          <div class="tiny">شراء ${pFmt(l.buy)} · بيع ${fmt(l.sell)} د.م. (أثمنة نهار البيعة)</div></span>
         <span class="v">${money(l.sell*(l.qty-(l.returnedQty||0)))}</span></div>`).join('')}
       ${s.discount > 0 ? `<div class="total-line"><span>التخفيض</span><span class="neg">− ${money(s.discount)}</span></div>` : ''}
       <div class="total-line grand"><span>المجموع الصافي</span><span>${money(saleNet(s))}</span></div>
       <div class="total-line"><span>تخلّص عند البيعة</span><span>${money(Math.min(s.paid, saleNet(s)))}</span></div>
       ${saleOutstanding(s)>0?`<div class="total-line"><span>باقي</span><span class="amber">${money(saleOutstanding(s))}</span></div>`:''}
-      <div class="total-line"><span>الربح</span><span class="pos">${money(saleProfit(s))}</span></div>
+      <div class="total-line"><span>الربح</span><span class="pos">${pMoney(saleProfit(s))}</span></div>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px">
       <button class="btn btn-ghost" id="sdReceipt">${icon('receipt')} الوصل</button>
@@ -1372,7 +1376,7 @@ function openProductPicker(currentId, onPick) {
   const rowHtml = (prod) => `
     <button class="row-item ${prod.id===currentId?'selected':''}" data-pick="${prod.id}">${thumbHtml(prod)}
       <span class="row-main"><span class="row-title">${esc(prod.name)}</span>
-        <span class="row-sub"><span class="code-chip">${prod.code}</span> · شراء <span class="num">${fmt(prod.buy)}</span> · ربح <span class="num pos">${fmt(prod.sell-prod.buy)}</span> د.م.</span></span>
+        <span class="row-sub"><span class="code-chip">${prod.code}</span> · شراء <span class="num">${pFmt(prod.buy)}</span> · ربح <span class="num pos">${pFmt(prod.sell-prod.buy)}</span> د.م.</span></span>
       <span class="row-end"><span class="row-amount">${money(prod.sell)}</span>
         <div>${prod.qty<=0 ? '<span class="badge red">سالات</span>'
           : prod.qty<=prod.threshold ? `<span class="badge amber">بقات ${fmt(prod.qty)} ${esc(prod.unit)}</span>`
@@ -1633,11 +1637,11 @@ function viewReports(el) {
     </div>
     <div class="grid-2" style="margin-top:14px">
       <div class="stat-card"><div class="stat-ic green">${icon('trend')}</div>
-        <div class="stat-k">الربح الكامل</div><div class="stat-v">${money(st.profit)}</div></div>
+        <div class="stat-k">الربح الكامل</div><div class="stat-v">${pMoney(st.profit)}</div></div>
       <div class="stat-card"><div class="stat-ic teal">${icon('cash')}</div>
-        <div class="stat-k">ربح تخلّص (تقريبي)</div><div class="stat-v">${money(st.collectedProfit)}</div></div>
+        <div class="stat-k">ربح تخلّص (تقريبي)</div><div class="stat-v">${pMoney(st.collectedProfit)}</div></div>
       <div class="stat-card"><div class="stat-ic amber">${icon('clock')}</div>
-        <div class="stat-k">ربح باقي في الكريدي</div><div class="stat-v">${money(st.creditProfit)}</div></div>
+        <div class="stat-k">ربح باقي في الكريدي</div><div class="stat-v">${pMoney(st.creditProfit)}</div></div>
       <div class="stat-card"><div class="stat-ic red">${icon('wallet')}</div>
         <div class="stat-k">المصاريف</div><div class="stat-v">${money(st.expenses)}</div></div>
     </div>
@@ -1654,7 +1658,7 @@ function viewReports(el) {
       <div style="padding:8px 0">
         <div style="display:flex;justify-content:space-between;gap:10px;font-weight:700">
           <span>${esc(t.name)} <span class="tiny num">×${fmt(t.qty)}</span></span>
-          <span>${money(t.revenue)} <span class="tiny pos">ربح ${fmt(t.profit)}</span></span></div>
+          <span>${money(t.revenue)} <span class="tiny pos">ربح ${pFmt(t.profit)}</span></span></div>
         <div class="progress" style="margin-top:6px"><div style="width:${t.revenue/maxTop*100}%"></div></div>
       </div>`).join('')}</div>`
     : `<div class="card">${emptyState('chart','ما كاينة حتى بيعة في هاد الفترة','بدّل الفترة ولا بدا البيع من زر السكان.')}</div>`}
@@ -1739,7 +1743,7 @@ function dayCloseText() {
     `المصاريف: ${fmt(st.expenses)} درهم`,
     `تخليص موردين/شراء: ${fmt(d.supplierPaidToday + d.purchasesToday)} درهم`,
     `الصافي النقدي اليوم: ${fmt(d.cashIn - d.cashOut)} درهم`,
-    `الربح ديال اليوم: ${fmt(st.profit)} درهم`,
+    ...(profitHidden() ? [] : [`الربح ديال اليوم: ${fmt(st.profit)} درهم`]),
     `باقي عند الزبناء: ${fmt(totalOutstanding())} درهم · عليك للموردين: ${fmt(totalSupplierDebt())} درهم`].join('\n');
 }
 function openDayClose() {
@@ -1756,7 +1760,7 @@ function openDayClose() {
       ${kv('تخليص الموردين + شراء مخلّص اليوم', d.supplierPaidToday + d.purchasesToday, 'neg')}
       <div class="total-line grand"><span>الصافي النقدي اليوم</span>
         <span class="${d.cashIn-d.cashOut>=0?'pos':'neg'}">${money(d.cashIn - d.cashOut)}</span></div>
-      ${kv('الربح ديال اليوم', st.profit, st.profit>=0?'pos':'neg')}
+      ${profitHidden() ? `<div class="kv"><span class="k">الربح ديال اليوم</span><span class="v">••••••</span></div>` : kv('الربح ديال اليوم', st.profit, st.profit>=0?'pos':'neg')}
     </div>
     <div class="card" style="box-shadow:none;margin-top:12px">
       ${kv('مجموع باقي عند الزبناء (كريدي)', totalOutstanding())}
@@ -1790,7 +1794,7 @@ function exportCsv(kind) {
   const stamp = toDateInput(Date.now());
   if (kind === 'products') downloadCsv(`hanouti-products-${stamp}.csv`, [
     ['الكود','باركود المصنع','الاسم','الصنف','الوحدة','ثمن الشراء','ثمن البيع','الكمية','حد التنبيه','تاريخ الصلاحية'],
-    ...activeProducts().map(p=>[p.code,p.barcode||'',p.name,p.category,p.unit,p.buy,p.sell,p.qty,p.threshold,
+    ...activeProducts().map(p=>[p.code,p.barcode||'',p.name,p.category,p.unit,profitHidden()?'••••':p.buy,p.sell,p.qty,p.threshold,
       p.expiry?toDateInput(p.expiry):''])]);
   else if (kind === 'customers') downloadCsv(`hanouti-customers-${stamp}.csv`, [
     ['الاسم','الهاتف','ملاحظة','باقي عليه (درهم)'],
@@ -1799,7 +1803,7 @@ function exportCsv(kind) {
     ['رقم البيعة','التاريخ','الزبون','النوع','قبل التخفيض','التخفيض','المجموع','تخلّص','باقي','الربح'],
     ...[...S.sales].sort((a,b)=>a.date-b.date).map(x=>[x.no,fmtDateShort(x.date),
       x.customerId?(customerById(x.customerId)?.name||''):'',x.type==='credit'?'كريدي':'نقداً',
-      saleSubtotal(x),x.discount||0,saleNet(x),Math.min(x.paid,saleNet(x)),saleOutstanding(x),saleProfit(x)])]);
+      saleSubtotal(x),x.discount||0,saleNet(x),Math.min(x.paid,saleNet(x)),saleOutstanding(x),profitHidden()?'••••':saleProfit(x)])]);
   else if (kind === 'suppliers') downloadCsv(`hanouti-suppliers-${stamp}.csv`, [
     ['المورد','مجموع الشراء','المخلّص','باقي عليه (درهم)'],
     ...supplierBalances().map(x=>[x.supplier,x.total,x.paid,x.balance])]);
@@ -2020,6 +2024,49 @@ async function verifyPin(pin) {
   S.settings.pinHash = await hashPin(pin, S.settings.pinSalt);
   return true;
 }
+async function toggleHideProfit() {
+  if (!S.settings.hideProfit) { S.settings.hideProfit = true; save(); render(); toast('تخبّى الربح وثمن الشراء'); return; }
+  if (!S.settings.pinHash) { S.settings.hideProfit = false; save(); render(); return; }
+  openSheet('إظهار الربح', `
+    <p class="muted small" style="line-height:1.8;margin-top:0">دخّل رمز PIN ديالك باش يبان الربح وثمن الشراء.</p>
+    <div class="field"><label>رمز PIN (4 أرقام)</label>
+      <input class="input num" id="profitPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div>
+    <button class="btn btn-primary btn-block" id="profitPinGo">${icon('eye')} إظهار الربح</button>
+  `, (root) => {
+    $('#profitPinGo',root).onclick = async () => {
+      if (await verifyPin($('#profitPin',root).value.trim())) {
+        S.settings.hideProfit = false; save(); closeSheet(); render();
+      } else toast('الرمز غلط', 'error');
+    };
+  });
+}
+async function fullDeviceReset() {
+  const ok = await confirmDialog({title:'إعادة ضبط الجهاز؟', danger:true, confirmText:'أييه، مسح نهائي',
+    body:'غادي يتمسح كلشي من هاد الجهاز: المنتوجات، الزبناء، المبيعات، الحساب، الإعدادات، الكاش وService Worker. ما كاين حتى رجوع بلا نسخة احتياطية.'});
+  if (!ok) return;
+  const ok2 = await confirmDialog({title:'متأكد بالصح؟', danger:true, confirmText:'أييه، أكّد المسح النهائي',
+    body:'هادي آخر فرصة — من بعد هاد التأكيد الجهاز غادي يرجع كيف أول مرة تفتح التطبيق.'});
+  if (!ok2) return;
+  clearTimeout(saveTimer);
+  try { if (DB._db) DB._db.close(); } catch {}
+  await new Promise((resolve) => {
+    try {
+      const req = indexedDB.deleteDatabase('hanouti-db');
+      req.onsuccess = req.onerror = req.onblocked = () => resolve();
+      setTimeout(resolve, 3000);
+    } catch { resolve(); }
+  });
+  try { Object.keys(localStorage).filter(k=>k.startsWith('hanouti:')).forEach(k=>localStorage.removeItem(k)); } catch {}
+  try { sessionStorage.clear(); } catch {}
+  try { if (window.caches) { const keys = await caches.keys(); await Promise.all(keys.map(k=>caches.delete(k))); } } catch {}
+  try {
+    if (navigator.serviceWorker) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r=>r.unregister()));
+    }
+  } catch {}
+  location.reload();
+}
 function viewSettings(el) {
   const plan = PLANS.find(p=>p.id===S.meta.plan);
   el.innerHTML = `
@@ -2112,6 +2159,15 @@ function viewSettings(el) {
     <div class="card">
       <p class="muted small" style="line-height:1.8;margin-top:0">التطبيق جا بمنتوجات وزبناء تجريبيين باش تجرب. ملي تكون واجد تبدا بالصح، مسحهم وبدا من الصفر.</p>
       <button class="btn btn-danger btn-block" id="clearDemo">${icon('trash')} مسح كلشي والبداية من الصفر</button>
+      <div style="height:10px"></div>
+      <button class="btn btn-ghost btn-block" id="toggleProfit">${icon(S.settings.hideProfit?'eye':'eyeOff')} ${S.settings.hideProfit?'إظهار الربح وثمن الشراء':'إخفاء الربح وثمن الشراء على البائع'}</button>
+      <p class="muted small" style="line-height:1.8">ملي الربح مخفي، ما كيبان لا في الرئيسية لا في المنتوجات لا في البيع لا في التقارير ولا في إقفال اليوم. الإظهار كيطلب رمز PIN إلا كان مفعّل.</p>
+    </div>
+
+    <div class="section-title">${icon('alert')} إعادة ضبط الجهاز</div>
+    <div class="card">
+      <p class="muted small" style="line-height:1.8;margin-top:0">هادي كتمسح كلشي من هاد الجهاز نهائياً: قاعدة البيانات (IndexedDB)، التخزين المحلي، الكاش وتسجيل Service Worker، وكترجع بالتطبيق كيف أول مرة. دير نسخة احتياطية قبل إلا بغيتي ترجع معلوماتك.</p>
+      <button class="btn btn-danger btn-block" id="fullReset">${icon('trash')} إعادة ضبط الجهاز — مسح نهائي</button>
     </div>
 
     <div class="card" style="margin-top:16px;text-align:center">
@@ -2151,6 +2207,8 @@ function viewSettings(el) {
     if (!ok) return;
     Auth.signOut(); showAuth();
   };
+  $('#toggleProfit',el).onclick = () => toggleHideProfit();
+  $('#fullReset',el).onclick = () => fullDeviceReset();
   $('#exportBtn',el).onclick = exportBackup;
   $('#importFile',el).onchange = (e) => importBackup(e.target.files[0]);
   $('#clearDemo',el).onclick = async () => {
