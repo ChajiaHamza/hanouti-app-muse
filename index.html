@@ -2998,7 +2998,7 @@ const avatarCls = (name) => 'c' + (1 + ([...String(name)].reduce((a,c)=>a+c.char
 
 /* ---------- قاعدة البيانات: IndexedDB مع بديل localStorage ---------- */
 const DB = {
-  _db: null, _useLS: false,
+  _db: null, _useLS: false, _getError: false,
   open() {
     return new Promise((resolve) => {
       if (!('indexedDB' in window)) { this._useLS = true; return resolve(); }
@@ -3010,15 +3010,24 @@ const DB = {
     });
   },
   get(key) {
+    /* _getError كيفرّق بين «ما كاين والو» و«القراءة طاحت»:
+       الثانية ما خاصهاش تولّي ديمو وتمسح الحانوت */
+    this._getError = false;
     if (this._useLS || !this._db) {
       try { const v = localStorage.getItem('hanouti:' + key); return Promise.resolve(v ? JSON.parse(v) : null); }
-      catch { return Promise.resolve(null); }
+      catch { this._getError = true; return Promise.resolve(null); }
     }
     return new Promise((resolve) => {
-      const tx = this._db.transaction('kv', 'readonly');
-      const req = tx.objectStore('kv').get(key);
-      req.onsuccess = () => resolve(req.result ?? null);
-      req.onerror = () => resolve(null);
+      let settled = false;
+      const done = (v, err) => { if (settled) return; settled = true; this._getError = !!err; resolve(v); };
+      try {
+        const tx = this._db.transaction('kv', 'readonly');
+        const req = tx.objectStore('kv').get(key);
+        req.onsuccess = () => done(req.result ?? null, false);
+        req.onerror = () => done(null, true);
+        tx.onerror = () => done(null, true);
+        tx.onabort = () => done(null, true);
+      } catch { done(null, true); }
     });
   },
   set(key, val) {
@@ -3027,13 +3036,19 @@ const DB = {
       catch(e) { console.warn(e); return Promise.resolve(false); }
     }
     return new Promise((resolve) => {
-      const tx = this._db.transaction('kv', 'readwrite');
-      tx.objectStore('kv').put(val, key);
-      tx.oncomplete = () => resolve(true);
-      tx.onerror = () => {
-        try { localStorage.setItem('hanouti:' + key, JSON.stringify(val)); resolve(true); }
-        catch { resolve(false); }
-      };
+      let settled = false;
+      const done = (v) => { if (!settled) { settled = true; resolve(v); } };
+      try {
+        const tx = this._db.transaction('kv', 'readwrite');
+        tx.objectStore('kv').put(val, key);
+        tx.oncomplete = () => done(true);
+        const fail = () => {
+          try { localStorage.setItem('hanouti:' + key, JSON.stringify(val)); done(true); }
+          catch { done(false); }
+        };
+        tx.onerror = fail;
+        tx.onabort = fail;
+      } catch { done(false); }
     });
   }
 };
@@ -3047,7 +3062,59 @@ let saveTimer = null, lastSnapshotAt = 0, saveWarned = false;
 /* Snapshot نهاري محلي في IndexedDB: آخر 7 أيام، والرجوع لأي واحد من الإعدادات.
    هادا ماشي نسخ خارج التيليفون — إلا ضاع التيليفون، الملف المشفّر هو الحل. */
 const DAILY_SNAPSHOTS_KEY = 'daily-snapshots';
+const PHOTO_STORE_KEY = 'photo-store';
 const MAX_DAILY_SNAPSHOTS = 7;
+/* التصاور كتتحفظ مرة وحدة في photo-store بمفتاح من محتواها،
+   والنسخ كتشير ليها بـphotoRef — بلا ما تتكرر في كل نسخة.
+   والأسرار (PIN، كلمة سر الحساب، الجلسة) ما كتدخلش للنسخ أصلاً. */
+function photoKey(photo) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < photo.length; i++) { h ^= photo.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return 'ph-' + h.toString(36) + '-' + photo.length;
+}
+function snapshotCopy(state) {
+  const copy = JSON.parse(JSON.stringify(state));
+  const photos = {};
+  if (copy.settings) {
+    copy.settings.pinHash = null; copy.settings.pinSalt = null;
+    copy.settings.pinFails = 0; copy.settings.pinLockedUntil = 0;
+    copy.settings.accountPassHash = null; copy.settings.accountPassSalt = null;
+    copy.settings.authSession = null;
+  }
+  for (const p of (copy.products || [])) {
+    if (p && p.photo) { const k = photoKey(p.photo); photos[k] = p.photo; p.photo = null; p.photoRef = k; }
+  }
+  return {state: copy, photos};
+}
+function collectPhotoRefs(state, into = new Set()) {
+  for (const p of (state?.products || [])) if (p?.photoRef) into.add(p.photoRef);
+  return into;
+}
+function rehydratePhotos(state, store) {
+  for (const p of (state?.products || [])) {
+    if (!p) continue;
+    if (!p.photo && p.photoRef) p.photo = (store && store[p.photoRef]) || null;
+    delete p.photoRef;
+  }
+  return state;
+}
+/* الرجوع لنسخة قديمة ما كيرجعش الـPIN ولا الحساب ديال داك النهار:
+   أمان هاد الجهاز كيبقى كيفما هو دابا، كيفما كيدير importBackup */
+function preserveDeviceSettings(restored, current) {
+  if (!restored || !current) return restored;
+  const cs = current.settings || {}, rs = restored.settings;
+  rs.pinHash = cs.pinHash ?? null; rs.pinSalt = cs.pinSalt ?? null;
+  rs.pinFails = 0; rs.pinLockedUntil = 0;
+  rs.accountEmail = cs.accountEmail || ''; rs.accountPhone = cs.accountPhone || '';
+  rs.accountPassHash = cs.accountPassHash ?? null; rs.accountPassSalt = cs.accountPassSalt ?? null;
+  rs.authSession = cs.authSession ?? null; rs.lastBackupAt = cs.lastBackupAt ?? null;
+  if (restored.meta && current.meta) {
+    restored.meta.deviceId = current.meta.deviceId;
+    restored.meta.plan = current.meta.plan;
+    restored.meta.planSince = current.meta.planSince;
+  }
+  return restored;
+}
 function addDailySnapshot(list, state, now = Date.now()) {
   const day = toDateInput(now);
   const arr = Array.isArray(list) ? list.filter(x => x && x.day && x.state) : [];
@@ -3058,26 +3125,90 @@ function addDailySnapshot(list, state, now = Date.now()) {
 let dailySnapshotDayChecked = null;
 async function ensureDailySnapshot() {
   if (!S) return;
+  /* الديمو قبل ما يبدا التاجر ما كيتصوّرش: نسخة النهار خاصها تكون حانوتو هو */
+  if (S.meta.seeded && !S.meta.onboarded) return;
   const today = toDateInput(Date.now());
   if (dailySnapshotDayChecked === today) return;
   dailySnapshotDayChecked = today;
   try {
-    const list = await DB.get(DAILY_SNAPSHOTS_KEY);
-    const next = addDailySnapshot(list, S);
-    if (!Array.isArray(list) || next.length !== list.length) await DB.set(DAILY_SNAPSHOTS_KEY, next);
+    let list = await DB.get(DAILY_SNAPSHOTS_KEY);
+    if (DB._getError) { dailySnapshotDayChecked = null; return; }
+    list = Array.isArray(list) ? list.filter(x => x && x.day && x.state) : [];
+    /* النسخ القديمة فيها تصاور وأسرار: كنحوّلوهم للشكل الجديد مرة وحدة */
+    const photos = {};
+    list = list.map(e => {
+      const c = snapshotCopy(e.state); Object.assign(photos, c.photos);
+      return {day: e.day, at: e.at, state: c.state};
+    });
+    if (!list.some(e => e.day === today)) {
+      const c = snapshotCopy(S); Object.assign(photos, c.photos);
+      list.unshift({day: today, at: Date.now(), state: c.state});
+    }
+    list.sort((a,b) => b.day.localeCompare(a.day));
+    list = list.slice(0, MAX_DAILY_SNAPSHOTS);
+    /* التصاور أولاً: إلا ما تحفظاتش، ما نكتبوش نسخ كتشير لفراغ */
+    const existingStore = await DB.get(PHOTO_STORE_KEY);
+    const store = (existingStore && typeof existingStore === 'object') ? existingStore : {};
+    Object.assign(store, photos);
+    if (!(await DB.set(PHOTO_STORE_KEY, store))) {
+      toast('تنبيه: ما قدرناش نحفظو النسخة النهارية — المساحة ضيقة. نزّل نسخة احتياطية', 'error');
+      return;
+    }
+    let ok = await DB.set(DAILY_SNAPSHOTS_KEY, list);
+    let dropped = 0;
+    while (!ok && list.length > 1) { list = list.slice(0, -1); dropped++; ok = await DB.set(DAILY_SNAPSHOTS_KEY, list); }
+    if (!ok) {
+      toast('تنبيه: ما قدرناش نحفظو النسخة النهارية — المساحة ضيقة. نزّل نسخة احتياطية', 'error');
+      return;
+    }
+    if (dropped) toast('المساحة ضيقة: نقصنا عدد النسخ النهارية المحفوظة', 'error');
+    /* تنقية photo-store: غير التصاور اللي كتشير ليها نسخة باقية */
+    const pre = await DB.get('pre-restore-state');
+    const internal = await DB.get('state-snapshot');
+    const refs = new Set();
+    list.forEach(e => collectPhotoRefs(e.state, refs));
+    if (pre) collectPhotoRefs(pre.state || pre, refs);
+    if (internal) collectPhotoRefs(internal.state || internal, refs);
+    const pruned = {};
+    for (const k of refs) if (store[k]) pruned[k] = store[k];
+    if (Object.keys(pruned).length !== Object.keys(store).length) await DB.set(PHOTO_STORE_KEY, pruned);
   } catch {}
 }
 async function restoreDailySnapshot(day) {
-  const list = await DB.get(DAILY_SNAPSHOTS_KEY);
-  const snap = Array.isArray(list) ? list.find(x => x.day === day) : null;
-  const restored = snap ? normalizeState(JSON.parse(JSON.stringify(snap.state))) : null;
+  let snap = null;
+  if (day === 'pre-restore') {
+    const pre = await DB.get('pre-restore-state');
+    if (pre) snap = pre.state ? pre : {day: 'pre-restore', at: Date.now(), state: pre};
+  } else {
+    const list = await DB.get(DAILY_SNAPSHOTS_KEY);
+    snap = Array.isArray(list) ? list.find(x => x.day === day) : null;
+  }
+  if (!snap?.state) { toast('هاد النسخة ما صالحاش للرجوع', 'error'); return false; }
+  const rawStore = await DB.get(PHOTO_STORE_KEY);
+  const store = (rawStore && typeof rawStore === 'object') ? rawStore : {};
+  const restored = normalizeState(JSON.parse(JSON.stringify(snap.state)));
   if (!restored) { toast('هاد النسخة ما صالحاش للرجوع', 'error'); return false; }
-  /* كنحتافظو بالحالة الحالية قبل الرجوع، باش حتى الرجوع بالغلط يتصلّح */
-  await DB.set('pre-restore-state', S);
+  rehydratePhotos(restored, store);
+  preserveDeviceSettings(restored, S);
+  /* كنحتافظو بالحالة الحالية قبل الرجوع (وحدة برك، كتتبدل كل مرة وكتبان في الإعدادات) */
+  const cur = snapshotCopy(S);
+  const merged = {...store, ...cur.photos};
+  const list = await DB.get(DAILY_SNAPSHOTS_KEY);
+  const internal = await DB.get('state-snapshot');
+  const refs = new Set();
+  (Array.isArray(list) ? list : []).forEach(e => collectPhotoRefs(e.state, refs));
+  collectPhotoRefs(cur.state, refs);
+  if (internal) collectPhotoRefs(internal.state || internal, refs);
+  const pruned = {};
+  for (const k of refs) if (merged[k]) pruned[k] = merged[k];
+  await DB.set(PHOTO_STORE_KEY, pruned);
+  const preOk = await DB.set('pre-restore-state', {day: 'pre-restore', at: Date.now(), state: cur.state});
+  if (!preOk) { toast('ما قدرناش نحفظو الحالة الحالية قبل الرجوع — وقّفنا الرجوع', 'error'); return false; }
   S = restored;
   dailySnapshotDayChecked = toDateInput(Date.now());
+  UI.cart = [];
   save(); render();
-  toast('رجعنا معلوماتك لنسخة ' + relDay(snap.at));
+  toast(day === 'pre-restore' ? 'رجعنا للحالة اللي كانت قبل آخر رجوع' : 'رجعنا معلوماتك لنسخة ' + relDay(snap.at));
   return true;
 }
 function save() {
@@ -3092,7 +3223,11 @@ function save() {
     /* نسخة احتياطية داخلية كتدور كل 5 دقائق: إلا تضررات البيانات الرئيسية كنرجعو ليها */
     if (Date.now() - lastSnapshotAt > 5 * 60 * 1000) {
       lastSnapshotAt = Date.now();
-      DB.set('state-snapshot', S);
+      const c = snapshotCopy(S);
+      const rawStore = await DB.get(PHOTO_STORE_KEY);
+      const store = (rawStore && typeof rawStore === 'object') ? rawStore : {};
+      Object.assign(store, c.photos);
+      if (await DB.set(PHOTO_STORE_KEY, store)) await DB.set('state-snapshot', c.state);
     }
     ensureDailySnapshot();
   }, 60);
@@ -3100,7 +3235,7 @@ function save() {
 function blankState() {
   return {
     version: 1,
-    meta: { deviceId: 'dev-' + uid(), seeded: false, onboarded: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'pro', planSince: Date.now() },
+    meta: { deviceId: 'dev-' + uid(), seeded: false, onboarded: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'basic', planSince: Date.now() },
     settings: { shopName: 'حانوتي', ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: true, receiptPrintSize: 'thermal80', lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null },
     products: [], customers: [], sales: [], purchases: [], adjustments: [],
     payments: [], expenses: [], returns: [], supplierPayments: []
@@ -3238,6 +3373,11 @@ function canAddProduct() {
   if (activeProducts().length >= max)
     return {ok:false, error:`وصلتي لحد الخطة الأساسية: ${max} منتوج. رقّي الخطة باش تزيد منتوجات آخرين.`};
   return {ok:true};
+}
+async function planLimitDialog(error) {
+  const ok = await confirmDialog({title: 'وصلتي لحد الخطة الأساسية', confirmText: 'شوف الخطط والترقية',
+    body: esc(error) + '<br><br>الترقية كتحيّد هاد الحد. الدفع ما زال ما تفعّلش، فالتبديل للتجربة دابا.'});
+  if (ok) go('plans');
 }
 function canAddCustomer() {
   const max = planLimit('customers');
@@ -3738,6 +3878,7 @@ function openQuickStockIn(p, onDone) {
 }
 
 function openProductForm(existing=null) {
+  if (!existing) { const lim = canAddProduct(); if (!lim.ok) { planLimitDialog(lim.error); return; } }
   const p = existing || {name:'', category:'مواد غذائية', buy:'', sell:'', qty:'', threshold:5, unit:'قطعة', photo:null, barcode:'', expiry:null};
   const cats = [...new Set(['مواد غذائية','ألبان','نظافة','مشروبات','حلويات','أخرى',
     ...activeProducts().map(x=>x.category)])];
@@ -4336,6 +4477,7 @@ function viewCustomers(el) {
   $$('[data-customer]', el).forEach(b => b.onclick = () => openCustomerDetail(b.dataset.customer));
 }
 function openCustomerForm(existing=null) {
+  if (!existing) { const lim = canAddCustomer(); if (!lim.ok) { planLimitDialog(lim.error); return; } }
   const c = existing || {name:'', phone:'', note:''};
   openSheet(existing ? 'تعديل الزبون' : 'زبون جديد', `
     <div class="field"><label>الاسم الكامل *</label><input class="input" id="cName" value="${esc(c.name)}"></div>
@@ -5380,17 +5522,22 @@ function viewSettings(el) {
     if (!box) return;
     await ensureDailySnapshot();
     const list = await DB.get(DAILY_SNAPSHOTS_KEY);
-    if (!Array.isArray(list) || !list.length) {
+    const pre = await DB.get('pre-restore-state');
+    const entries = [];
+    if (pre?.state) entries.push({day: 'pre-restore', at: pre.at, label: 'قبل آخر رجوع'});
+    if (Array.isArray(list)) entries.push(...list);
+    if (!entries.length) {
       box.innerHTML = '<p class="muted small">ما كاينة حتى نسخة نهارية بعد — أول وحدة غادي تدار اليوم.</p>';
       return;
     }
-    box.innerHTML = list.map(snap => `
-      <div class="kv"><span class="k">${esc(relDay(snap.at))} · <span class="num">${esc(fmtDateShort(snap.at))}</span></span>
-        <span class="v"><button class="btn btn-ghost" data-restore-snap="${esc(snap.day)}" style="padding:6px 14px">${icon('undo')} رجوع</button></span></div>`).join('');
+    box.innerHTML = entries.map(snap => `
+      <div class="kv"><span class="k">${esc(snap.label || relDay(snap.at))} · <span class="num">${esc(fmtDateShort(snap.at))}</span></span>
+        <span class="v"><button class="btn btn-ghost" data-restore-snap="${esc(snap.day)}" style="padding:6px 14px">${icon('undo')} رجوع</button></span></div>`).join('')
+      + '<p class="muted small" style="line-height:1.8">الرجوع ما كيبدّلش رمز PIN ولا حسابك الحاليين.</p>';
     $$('[data-restore-snap]', box).forEach(b => b.onclick = async () => {
-      const snap = list.find(x => x.day === b.dataset.restoreSnap);
-      const ok = await confirmDialog({title:'الرجوع لنسخة نهارية؟', danger:true, confirmText:'أييه، رجّع هاد النسخة',
-        body:`معلوماتك غادي ترجع كيف كانت <b>${esc(relDay(snap.at))}</b>، وأي حاجة تدارت من بعد غادي تمشي. الحالة الحالية غادي تتحفظ قبل الرجوع.`});
+      const snap = entries.find(x => x.day === b.dataset.restoreSnap);
+      const ok = await confirmDialog({title:'الرجوع لنسخة محفوظة؟', danger:true, confirmText:'أييه، رجّع هاد النسخة',
+        body:`معلوماتك غادي ترجع كيف كانت <b>${esc(snap.label || relDay(snap.at))}</b>، وأي حاجة تدارت من بعد غادي تمشي. الحالة الحالية غادي تتحفظ قبل الرجوع، ورمز PIN وحسابك الحاليين غادي يبقاو كيفما هما.`});
       if (ok) await restoreDailySnapshot(b.dataset.restoreSnap);
     });
   })();
@@ -5851,11 +5998,39 @@ async function init() {
   await DB.open();
   /* كنطلبو من المتصفح ما يمسحش البيانات إلا ضاقت المساحة */
   try { navigator.storage?.persist?.(); } catch {}
-  S = normalizeState(await DB.get('state'));
+  const rawState = await DB.get('state');
+  const stateReadError = DB._getError;
+  S = normalizeState(rawState);
   if (!S) {
     /* البيانات الرئيسية ما صالحاش: كنرجعو للنسخة الداخلية قبل ما نبداو من الصفر */
-    S = normalizeState(await DB.get('state-snapshot'));
-    if (S) { DB.set('state', S); setTimeout(()=>toast('رجعنا معلوماتك من النسخة الداخلية'), 800); }
+    const internal = await DB.get('state-snapshot');
+    S = normalizeState(internal?.state || internal);
+    if (S) {
+      const rawStore = await DB.get(PHOTO_STORE_KEY);
+      rehydratePhotos(S, (rawStore && typeof rawStore === 'object') ? rawStore : {});
+      DB.set('state', S); setTimeout(()=>toast('رجعنا معلوماتك من النسخة الداخلية'), 800);
+    }
+  }
+  if (!S && !stateReadError) {
+    /* ما كاينة حالة ولكن كاينة نسخ نهارية: الحانوت كان هنا، ما نبداوش بالديمو فوقو */
+    const list = await DB.get(DAILY_SNAPSHOTS_KEY);
+    const latest = Array.isArray(list) ? list.find(x => x?.state) : null;
+    if (latest) {
+      S = normalizeState(JSON.parse(JSON.stringify(latest.state)));
+      if (S) {
+        const rawStore = await DB.get(PHOTO_STORE_KEY);
+        rehydratePhotos(S, (rawStore && typeof rawStore === 'object') ? rawStore : {});
+        DB.set('state', S);
+        setTimeout(()=>toast('رجعنا معلوماتك من آخر نسخة نهارية'), 800);
+      }
+    }
+  }
+  if (!S && stateReadError) {
+    /* القراءة طاحت: ما نمسحوش وما نبداوش من الصفر — نعاودو المحاولة */
+    document.body.innerHTML = '<div style="padding:40px 24px;text-align:center;font-family:sans-serif;line-height:2">'
+      + '<h2>ما قدرناش نقراو معلوماتك</h2><p>البيانات باقية في الجهاز، غير القراءة تعثّرات. عاود فتح التطبيق.</p>'
+      + '<button onclick="location.reload()" style="padding:12px 28px;font-size:1rem">عاود المحاولة</button></div>';
+    return;
   }
   if (!S) { S = blankState(); seedDemo(); save(); }
   ensureDailySnapshot();

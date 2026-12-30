@@ -182,6 +182,26 @@ const tests=`
     (f[0].includes('مزامنة')||f[0].includes('نسخ احتياطي تلقائي')||f[0].includes('حساب لكل بائع')||f[0].includes('تقارير لكل فرع')))));
   const elPlans=makeElStub(); viewPlans(elPlans);
   ok('plans render قريباً badge', elPlans.innerHTML.includes('قريباً'));
+  // إصلاحات الـsnapshot: الأسرار والتصاور برا النسخة، والرجوع كيحافظ على PIN والحساب
+  const snapState=blankState(); snapState.meta.onboarded=true;
+  snapState.settings.pinHash='old-hash'; snapState.settings.pinSalt='old-salt';
+  snapState.settings.accountPassHash='old-pass'; snapState.settings.authSession={method:'email',identifier:'a@b.ma'};
+  const bigPhoto='data:image/jpeg;base64,'+'A'.repeat(40000);
+  snapState.products=[{id:'p1',name:'زيت',photo:bigPhoto},{id:'p2',name:'سكر',photo:bigPhoto}];
+  const sc=snapshotCopy(snapState);
+  ok('snapshot strips pin/account/session', sc.state.settings.pinHash===null && sc.state.settings.accountPassHash===null && sc.state.settings.authSession===null);
+  ok('snapshot photos deduped to one store entry', Object.keys(sc.photos).length===1 && sc.state.products.every(x=>x.photo===null && x.photoRef));
+  ok('snapshot much smaller than state with photos', JSON.stringify(sc.state).length < JSON.stringify(snapState).length/10);
+  const rehydrated=rehydratePhotos(JSON.parse(JSON.stringify(sc.state)), sc.photos);
+  ok('rehydrate restores photos and drops refs', rehydrated.products.every(x=>x.photo===bigPhoto && !('photoRef' in x)));
+  const current=blankState(); current.settings.pinHash='new-hash'; current.settings.pinSalt='new-salt';
+  current.settings.accountEmail='new@test.ma'; current.settings.accountPassHash='new-pass';
+  current.settings.authSession={method:'email',identifier:'new@test.ma'}; current.meta.plan='pro';
+  const restoredOld=normalizeState(JSON.parse(JSON.stringify(sc.state)));
+  preserveDeviceSettings(restoredOld, current);
+  ok('restore keeps current pin', restoredOld.settings.pinHash==='new-hash' && restoredOld.settings.pinSalt==='new-salt');
+  ok('restore keeps current account and plan', restoredOld.settings.accountEmail==='new@test.ma' && restoredOld.settings.accountPassHash==='new-pass' && restoredOld.meta.plan==='pro');
+  ok('new shop starts on basic plan', blankState().meta.plan==='basic');
   const failed=T.filter(t=>!t[1]);
   T.forEach(t=>console.log((t[1]?'PASS':'FAIL')+' '+t[0]));
   console.log(T.length+' assertions, '+failed.length+' failed');
