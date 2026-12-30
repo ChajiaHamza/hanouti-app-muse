@@ -338,6 +338,8 @@ button.row-item:active{transform:scale(.985)}
 .label-sheet.size-s{grid-template-columns:repeat(4,1fr)}
 .label-sheet.size-m{grid-template-columns:repeat(3,1fr)}
 .label-sheet.size-l{grid-template-columns:repeat(2,1fr)}
+.qr-label-wrap{position:relative}
+.label-count{position:absolute;top:-9px;inset-inline-start:-6px;background:var(--amber-500);color:#3d2a05;font-weight:900;font-size:.85rem;padding:2px 10px;border-radius:999px;box-shadow:0 4px 12px rgba(185,130,46,.45);z-index:2}
 .qr-label{background:#fff;border:1.5px dashed #cbbd93;border-radius:12px;padding:10px;text-align:center;break-inside:avoid}
 .qr-label .ql-name{font-weight:800;font-size:.86rem;line-height:1.35;margin-top:6px}
 .qr-label .ql-price{font-weight:900;color:var(--teal-900);font-size:1.02rem}
@@ -4256,7 +4258,7 @@ function viewLabels(el) {
     </div>
     <div class="section-title">${icon('qr')} معاينة (${selected.reduce((a,p)=>a+UI.labelSel[p.id],0)} ملصق)</div>
     ${selected.length
-      ? `<div class="label-sheet size-${size}">${selected.flatMap(p=>Array(UI.labelSel[p.id]).fill(labelHtml(p))).join('')}</div>
+      ? `<div class="label-sheet size-${size}">${selected.map(p=>`<div class="qr-label-wrap">${labelHtml(p)}<span class="label-count num">×${UI.labelSel[p.id]}</span></div>`).join('')}</div>
          <button class="btn btn-primary btn-block" id="printLabels" style="margin-top:18px">${icon('printer')} طبع الملصقات</button>`
       : `<div class="card">${emptyState('qr','ما اخترتي حتى منتوج','علّم على المنتوجات اللي بغيتي تطبع ليهم الملصقات.')}</div>`}`;
   $$('#labelSize button',el).forEach(b=>b.onclick=()=>{UI.labelSize=b.dataset.lsize; viewLabels(el);});
