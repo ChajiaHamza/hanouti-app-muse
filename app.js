@@ -2323,10 +2323,18 @@ async function importBackup(file) {
 /* ---------- شاشة القفل ---------- */
 /* ---------- الدخول للحساب ----------
    الإيميل+كلمة السر خدامين دابا محلياً (hash في الجهاز).
-   Google/Facebook/رمز الهاتف كيتفعّلو ملي يتوصل حساب Supabase المجاني:
+   Google/Facebook كيتفعّلو ملي يتوصل حساب Supabase المجاني:
    هنا غادي تتبدل غير دوال Auth لتحت بـ supabase.auth بلا ما تتبدل الشاشات. */
 const Auth = {
-  current: () => S.settings.authSession || null,
+  current() {
+    const a = S.settings.authSession;
+    if (!a) return null;
+    /* جلسات قديمة بالهاتف ولا بلا حساب ما بقاوش مقبولين: خاص التسجيل */
+    if (!['email','google','facebook'].includes(a.method)) {
+      S.settings.authSession = null; save(); return null;
+    }
+    return a;
+  },
   _start(method, identifier) {
     S.settings.authSession = {method, identifier: identifier || '', at: Date.now()};
     save();
@@ -2350,27 +2358,19 @@ const Auth = {
     this._start('email', email);
     return {ok:true, created:true};
   },
-  phoneRequest(phone) {
-    /* التحقق بالرمز كيحتاج خدمة SMS / Supabase Phone — ما كنصيفطو حتى رمز دابا */
-    const d = String(phone||'').replace(/[\s-]/g,'');
-    if (!/^(\+212|0)[5-7]\d{8}$/.test(d)) return {error:'دخّل رقم مغربي صحيح، مثال: 0612345678'};
-    S.settings.accountPhone = d; save();
-    return {ok:true, pendingVerification:true, phone:d};
-  },
-  phoneContinue(phone) { this._start('phone', phone); return {ok:true}; },
   provider(name) {
     /* Supabase Auth من بعد: supabase.auth.signInWithOAuth({provider:name}) */
     return {pending:true, provider:name};
   },
-  guest() { this._start('guest', ''); return {ok:true}; },
   signOut() { S.settings.authSession = null; save(); }
 };
 function authSessionLabel() {
   const a = Auth.current();
   if (!a) return '<span class="badge grey">ما مسجلش</span>';
   if (a.method === 'email') return `<span class="badge green">بالإيميل</span> <span class="num">${esc(a.identifier)}</span>`;
-  if (a.method === 'phone') return `<span class="badge amber">بالهاتف (التحقق من بعد)</span> <span class="num">${esc(a.identifier)}</span>`;
-  return '<span class="badge grey">بلا حساب — غير في هاد الجهاز</span>';
+  if (a.method === 'google') return '<span class="badge green">بـ Google</span>';
+  if (a.method === 'facebook') return '<span class="badge green">بـ Facebook</span>';
+  return '<span class="badge grey">ما مسجلش</span>';
 }
 function afterAuth() {
   $('#authScreen').hidden = true;
@@ -2397,7 +2397,7 @@ function showAuth() {
     body.innerHTML = `
       <div class="warn-box">${icon('info')}<span>الدخول بـ ${name === 'google' ? 'Google' : 'Facebook'}
         غادي يتفعّل ملي يتوصل السيرفر المجاني (Supabase) بحساب صاحب التطبيق.
-        دابا تقدر تدخل بالإيميل وكلمة السر ولا تابع بلا حساب — معلوماتك محفوظة في جهازك في جميع الحالات.</span></div>
+        دابا تقدر تدخل بالإيميل وكلمة السر — معلوماتك محفوظة في جهازك في جميع الحالات.</span></div>
       <button class="btn btn-primary btn-block" id="authBack">رجوع لطرق الدخول</button>`;
     $('#authBack', body).onclick = showAuth;
   };
@@ -2421,30 +2421,6 @@ function showAuth() {
       afterAuth();
     };
   };
-  const phoneForm = () => {
-    body.innerHTML = `
-      <div class="field"><label>رقم الهاتف *</label>
-        <input class="input num" id="authPhone" type="tel" dir="ltr" style="text-align:left"
-          placeholder="0612345678" value="${esc(S.settings.accountPhone||'')}" autocomplete="tel"></div>
-      <div class="tiny" id="authErr" style="color:var(--red);min-height:1.4em;margin-bottom:8px"></div>
-      <button class="btn btn-primary btn-block" id="authPhoneGo">${icon('phone')} صيفط رمز التحقق</button>
-      <button class="link-btn" id="authBack3" style="margin-top:12px">رجوع لطرق الدخول</button>`;
-    $('#authBack3', body).onclick = showAuth;
-    $('#authPhoneGo', body).onclick = () => {
-      const r = Auth.phoneRequest($('#authPhone',body).value);
-      if (r.error) { $('#authErr',body).textContent = r.error; return; }
-      body.innerHTML = `
-        <div class="field"><label>رمز التحقق (SMS)</label>
-          <input class="input num" id="authOtp" inputmode="numeric" maxlength="6" placeholder="------" disabled></div>
-        <div class="warn-box">${icon('info')}<span>صيفط الرمز بالـ SMS غادي يتفعّل ملي يتوصل السيرفر
-          (Supabase Phone) — دابا ما تصيفط حتى رمز. رقمك <b class="num">${esc(r.phone)}</b> تحفظ في حسابك،
-          وتقدر تتابع دابا ومعلوماتك تبقى في جهازك.</span></div>
-        <button class="btn btn-primary btn-block" id="authPhoneContinue">${icon('check')} تابع بهاد الرقم</button>
-        <button class="link-btn" id="authBack4" style="margin-top:12px">رجوع لطرق الدخول</button>`;
-      $('#authBack4', body).onclick = showAuth;
-      $('#authPhoneContinue', body).onclick = () => { Auth.phoneContinue(r.phone); afterAuth(); };
-    };
-  };
   body.innerHTML = `
     <button class="btn btn-ghost btn-block auth-btn" id="authGoogle">
       <span class="auth-ic google">${icon('google')}</span> المتابعة عبر Google</button>
@@ -2452,13 +2428,10 @@ function showAuth() {
       <span class="auth-ic facebook">${icon('facebook')}</span> المتابعة عبر Facebook</button>
     <div class="auth-or"><span>ولا</span></div>
     <button class="btn btn-primary btn-block auth-btn" id="authEmailBtn">${icon('mail')} الإيميل وكلمة السر</button>
-    <button class="btn btn-ghost btn-block auth-btn" id="authPhoneBtn">${icon('phone')} رقم الهاتف</button>
-    <button class="link-btn" id="authGuest" style="margin-top:16px">تابع بلا حساب — المعلومات تبقى غير في هاد الجهاز</button>`;
+`;
   $('#authGoogle', body).onclick = () => providerNote('google');
   $('#authFacebook', body).onclick = () => providerNote('facebook');
   $('#authEmailBtn', body).onclick = emailForm;
-  $('#authPhoneBtn', body).onclick = phoneForm;
-  $('#authGuest', body).onclick = () => { Auth.guest(); afterAuth(); };
 }
 
 /* ---------- إعداد الحانوت أول مرة ---------- */

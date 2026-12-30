@@ -1,5 +1,5 @@
 /* حانوتي — Service Worker: التطبيق كامل يخدم بلا أنترنت */
-const CACHE = 'hanouti-v3';
+const CACHE = 'hanouti-v4';
 const ASSETS = [
   './',
   './index.html',
