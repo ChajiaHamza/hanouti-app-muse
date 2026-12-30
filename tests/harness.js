@@ -8,13 +8,15 @@ function makeEl(){ const el={children:[],style:{},dataset:{},classList:{add(){},
 const store={};
 const sandbox={console,setTimeout,clearTimeout,setInterval,clearInterval,Date,Math,JSON,Promise,Intl,
   crypto:require('crypto').webcrypto, TextEncoder,TextDecoder,btoa:s=>Buffer.from(s,'binary').toString('base64'),
-  atob:s=>Buffer.from(s,'base64').toString('binary'), URL, Blob:class{}, navigator:{onLine:true},
-  localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=v},
+  atob:s=>Buffer.from(s,'base64').toString('binary'), URL, URLSearchParams, Blob:class{}, navigator:{onLine:true},
+  localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=v,removeItem:k=>delete store[k]},
+  sessionStorage:{getItem:k=>store['ss:'+k]??null,setItem:(k,v)=>store['ss:'+k]=v,removeItem:k=>delete store['ss:'+k]},
+  history:{pushState:(a,b,url)=>{sandbox.location.hash=url},replaceState:(a,b,url)=>{sandbox.location.hash=url}},
   qrcode:()=>({addData(){},make(){},getModuleCount:()=>2,isDark:()=>false}),
   document:{querySelector:()=>makeEl(),querySelectorAll:()=>[],createElement:()=>makeEl(),
     addEventListener(){},body:makeEl()},
-  location:{protocol:'file:'}};
-sandbox.window=sandbox; sandbox.window.addEventListener=()=>{}; sandbox.window.matchMedia=()=>({matches:false});
+  location:{protocol:'file:',hash:''}};
+sandbox.window=sandbox; sandbox.window.addEventListener=()=>{}; sandbox.window.matchMedia=()=>({matches:false}); sandbox.window.scrollTo=()=>{}; sandbox.window.scrollY=0; sandbox.window.requestAnimationFrame=f=>f();
 vm.createContext(sandbox);
 const src=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
 const tests=`
@@ -215,6 +217,29 @@ const tests=`
     stripped.settings.authSession.identifier==='me@test.ma' && stripped.meta.plan==='pro');
   ok('no device security reports not restored', applyDeviceSecurity(blankState(), null)===false);
   ok('blank state security reset flag off', blankState().settings.securityResetNeeded===false);
+
+  // بقاء نفس الصفحة بعد التحديث: hash + آخر صفحة + فلاتر + سلة
+  UI.route='products'; UI.productQ='زيت'; UI.productCat='مواد غذائية'; UI.productSort='qty';
+  const h1=routeHash();
+  ok('route hash encodes page+filters', h1.startsWith('#/products?') && h1.includes('sort=qty'));
+  UI.route='home'; UI.productQ=''; UI.productCat='الكل'; UI.productSort='name';
+  ok('apply hash restores page', applyRouteHash(h1)===true && UI.route==='products');
+  ok('apply hash restores filters', UI.productQ==='زيت' && UI.productCat==='مواد غذائية' && UI.productSort==='qty');
+  ok('unknown route rejected', applyRouteHash('#/nope')===false && parseRouteHash('')===null);
+  UI.route='archive'; UI.archiveQ='سكر'; UI.archiveType='sale';
+  saveLastRoute();
+  UI.route='home'; UI.archiveQ=''; UI.archiveType='all'; location.hash='';
+  restoreRouteOnLoad();
+  ok('last route restored on reopen', UI.route==='archive' && UI.archiveQ==='سكر' && UI.archiveType==='sale');
+  location.hash='#/customers?q=' + encodeURIComponent('فاطمة');
+  restoreRouteOnLoad();
+  ok('hash wins over last route', UI.route==='customers' && UI.customerQ==='فاطمة');
+  UI.cart=[{productId:S.products[0].id,qty:3},{productId:'missing',qty:1}];
+  UI.discountMode='pct'; UI.discountValue='5'; persistCart();
+  UI.cart=[]; UI.discountMode='amount'; UI.discountValue='';
+  restoreCart();
+  ok('cart restored, dead lines dropped', UI.cart.length===1 && UI.cart[0].qty===3 && UI.discountMode==='pct' && UI.discountValue==='5');
+  UI.cart=[]; UI.discountValue='';
   const failed=T.filter(t=>!t[1]);
   T.forEach(t=>console.log((t[1]?'PASS':'FAIL')+' '+t[0]));
   console.log(T.length+' assertions, '+failed.length+' failed');

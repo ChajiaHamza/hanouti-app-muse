@@ -696,8 +696,119 @@ function renderNav() {
        </button>`).join('');
   $$('#bottomNav [data-route]').forEach(b => b.onclick = () => go(b.dataset.route));
 }
+/* ---------- بقاء نفس الصفحة بعد التحديث ----------
+   الصفحة الحالية في الـhash (#/products?cat=…) باش التحديث والرجوع/التقدم
+   يبقاو في نفس البلاصة، وآخر صفحة محفوظة محلياً لإعادة فتح التطبيق بلا hash.
+   الأوراق المنبثقة (تفاصيل منتوج/زبون…) ما كترجعش — غير الصفحة وحالة الفلاتر. */
+const ROUTES = ['home','products','sell','customers','more','purchase','adjust',
+  'reports','archive','labels','plans','settings'];
+const LAST_ROUTE_KEY = 'hanouti:last-route';
+const CART_KEY = 'hanouti:cart-session';
+let restoreScrollY = null;
+function routeHash(route = UI.route) {
+  const q = new URLSearchParams();
+  if (route === 'products') {
+    if (UI.productQ) q.set('q', UI.productQ);
+    if (UI.productCat && UI.productCat !== 'الكل') q.set('cat', UI.productCat);
+    if (UI.productSort && UI.productSort !== 'name') q.set('sort', UI.productSort);
+  } else if (route === 'customers') {
+    if (UI.customerQ) q.set('q', UI.customerQ);
+  } else if (route === 'archive') {
+    if (UI.archiveQ) q.set('q', UI.archiveQ);
+    if (UI.archiveType && UI.archiveType !== 'all') q.set('type', UI.archiveType);
+  } else if (route === 'reports') {
+    if (UI.reportPeriod && UI.reportPeriod !== 'month') q.set('period', UI.reportPeriod);
+    if (UI.reportFrom) q.set('from', UI.reportFrom);
+    if (UI.reportTo) q.set('to', UI.reportTo);
+  }
+  const qs = q.toString();
+  return '#/' + route + (qs ? '?' + qs : '');
+}
+function parseRouteHash(hash) {
+  const m = String(hash || '').match(/^#\/(\w+)(?:\?(.*))?$/);
+  if (!m || !ROUTES.includes(m[1])) return null;
+  const q = new URLSearchParams(m[2] || '');
+  return {route: m[1], q};
+}
+function applyRouteHash(hash) {
+  const parsed = parseRouteHash(hash);
+  if (!parsed) return false;
+  const {route, q} = parsed;
+  UI.route = route; UI.params = {};
+  if (route === 'products') {
+    UI.productQ = q.get('q') || '';
+    UI.productCat = q.get('cat') || 'الكل';
+    UI.productSort = q.get('sort') || 'name';
+  } else if (route === 'customers') UI.customerQ = q.get('q') || '';
+  else if (route === 'archive') {
+    UI.archiveQ = q.get('q') || '';
+    UI.archiveType = q.get('type') || 'all';
+  } else if (route === 'reports') {
+    UI.reportPeriod = q.get('period') || 'month';
+    UI.reportFrom = q.get('from') || UI.reportFrom;
+    UI.reportTo = q.get('to') || UI.reportTo;
+  }
+  return true;
+}
+function saveLastRoute() {
+  try { localStorage.setItem(LAST_ROUTE_KEY, routeHash()); } catch {}
+}
+function syncRouteHash() {
+  /* تبديل فلتر/بحث: كنحدّثو الـhash بلا ما نعمّرو تاريخ الرجوع */
+  try { history.replaceState(null, '', routeHash()); } catch {}
+  saveLastRoute();
+}
+function saveScroll() {
+  try { sessionStorage.setItem('hanouti:scroll:' + UI.route, String(window.scrollY || 0)); } catch {}
+}
+function savedScroll(route) {
+  try { return Number(sessionStorage.getItem('hanouti:scroll:' + route)) || 0; } catch { return 0; }
+}
+function persistCart() {
+  try {
+    sessionStorage.setItem(CART_KEY, JSON.stringify({
+      cart: UI.cart, discountMode: UI.discountMode, discountValue: UI.discountValue}));
+  } catch {}
+}
+function restoreCart() {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(CART_KEY) || 'null');
+    if (!raw || !Array.isArray(raw.cart)) return;
+    UI.cart = raw.cart.filter(l => l && productById(l.productId) && !productById(l.productId).deleted
+      && Number(l.qty) > 0).map(l => ({productId: l.productId, qty: Number(l.qty)}));
+    if (['amount','pct'].includes(raw.discountMode)) UI.discountMode = raw.discountMode;
+    UI.discountValue = raw.discountValue ?? '';
+  } catch {}
+}
+function restoreRouteOnLoad() {
+  /* الـhash أولاً (تحديث/رابط)، وإلا آخر صفحة محفوظة (إعادة فتح التطبيق) */
+  if (applyRouteHash(location.hash)) { restoreScrollY = savedScroll(UI.route); return; }
+  let last = null;
+  try { last = localStorage.getItem(LAST_ROUTE_KEY); } catch {}
+  if (last && applyRouteHash(last)) {
+    restoreScrollY = savedScroll(UI.route);
+    try { history.replaceState(null, '', routeHash()); } catch {}
+  }
+}
+window.addEventListener('hashchange', () => {
+  /* الرجوع/التقدم في المتصفح: كنرجعو للصفحة وموضع التمرير ديالها */
+  saveScroll();
+  if (!applyRouteHash(location.hash)) return;
+  closeSheet();
+  restoreScrollY = savedScroll(UI.route);
+  saveLastRoute();
+  render();
+});
+let scrollSaveTimer = null;
+window.addEventListener('scroll', () => {
+  clearTimeout(scrollSaveTimer);
+  scrollSaveTimer = setTimeout(saveScroll, 150);
+}, {passive: true});
 function go(route, params={}) {
-  UI.route = route; UI.params = params;
+  saveScroll();
+  UI.route = ROUTES.includes(route) ? route : 'home'; UI.params = params;
+  try { history.pushState(null, '', routeHash()); } catch {}
+  saveLastRoute();
   window.scrollTo({top:0});
   render();
 }
@@ -714,6 +825,11 @@ function render() {
     more:viewMore, purchase:viewPurchase, adjust:viewAdjust, reports:viewReports,
     archive:viewArchive, labels:viewLabels, plans:viewPlans, settings:viewSettings};
   (views[UI.route] || viewHome)($('#view'));
+  persistCart();
+  if (restoreScrollY !== null) {
+    const y = restoreScrollY; restoreScrollY = null;
+    (window.requestAnimationFrame || ((f)=>f()))(() => window.scrollTo({top: y}));
+  }
 }
 
 /* ---------- الرئيسية ---------- */
@@ -898,10 +1014,10 @@ function viewProducts(el) {
         `<button class="btn btn-primary" id="addFirst">${icon('plus')} زيد منتوج</button>`)}</div>`}
     <button class="fab" id="addProduct">${icon('plus')} منتوج جديد</button>`;
   const pq = $('#pq', el);
-  pq.oninput = () => { UI.productQ = pq.value; const pos = pq.selectionStart; viewProducts(el);
+  pq.oninput = () => { UI.productQ = pq.value; syncRouteHash(); const pos = pq.selectionStart; viewProducts(el);
     const nq = $('#pq', el); nq.focus(); nq.setSelectionRange(pos,pos); };
-  $$('[data-cat]', el).forEach(b => b.onclick = () => { UI.productCat = b.dataset.cat; viewProducts(el); });
-  $('#psort', el).onchange = (e) => { UI.productSort = e.target.value; viewProducts(el); };
+  $$('[data-cat]', el).forEach(b => b.onclick = () => { UI.productCat = b.dataset.cat; syncRouteHash(); viewProducts(el); });
+  $('#psort', el).onchange = (e) => { UI.productSort = e.target.value; syncRouteHash(); viewProducts(el); };
   $('#addProduct', el).onclick = () => openProductForm();
   const af = $('#addFirst', el); if (af) af.onclick = () => openProductForm();
   $('#labelsBtn', el).onclick = () => go('labels');
@@ -1615,7 +1731,7 @@ function viewCustomers(el) {
         `<button class="btn btn-primary" id="addFirstC">${icon('plus')} زيد زبون</button>`)}</div>`}
     <button class="fab" id="addCustomer">${icon('plus')} زبون جديد</button>`;
   const cq = $('#cq', el);
-  cq.oninput = () => { UI.customerQ = cq.value; const pos = cq.selectionStart; viewCustomers(el);
+  cq.oninput = () => { UI.customerQ = cq.value; syncRouteHash(); const pos = cq.selectionStart; viewCustomers(el);
     const nq = $('#cq', el); nq.focus(); nq.setSelectionRange(pos,pos); };
   $('#addCustomer', el).onclick = () => openCustomerForm();
   const af = $('#addFirstC', el); if (af) af.onclick = () => openCustomerForm();
@@ -2147,10 +2263,10 @@ function viewReports(el) {
         <button class="link-btn neg" data-del-exp="${e.id}" aria-label="حذف المصروف">${icon('trash')}</button>
       </div>`).join('')}</div>`
     : `<div class="card">${emptyState('wallet','ما كاين حتى مصروف','سجّل الكراء، النقل والمصاريف باش يبان ليك الصافي الحقيقي.')}</div>`}`;
-  $$('#periodSeg button',el).forEach(b=>b.onclick=()=>{UI.reportPeriod=b.dataset.period; viewReports(el);});
+  $$('#periodSeg button',el).forEach(b=>b.onclick=()=>{UI.reportPeriod=b.dataset.period; syncRouteHash(); viewReports(el);});
   const rf = $('#repFrom',el), rt = $('#repTo',el);
-  if (rf) rf.onchange = () => { UI.reportFrom = rf.value; viewReports(el); };
-  if (rt) rt.onchange = () => { UI.reportTo = rt.value; viewReports(el); };
+  if (rf) rf.onchange = () => { UI.reportFrom = rf.value; syncRouteHash(); viewReports(el); };
+  if (rt) rt.onchange = () => { UI.reportTo = rt.value; syncRouteHash(); viewReports(el); };
   $('#addExpense',el).onclick = () => openExpenseForm();
   $('#repDayClose',el).onclick = () => openDayClose();
   $$('[data-del-exp]',el).forEach(b=>b.onclick=async()=>{
@@ -2344,9 +2460,9 @@ function viewArchive(el) {
       ${events.length>80?`<p class="tiny" style="text-align:center;margin-top:12px">كنعرضو آخر 80 حركة — قلّب باش تلقى القديم.</p>`:''}`
     : `<div class="card">${emptyState('archive','ما لقينا والو','جرّب كلمة أخرى ولا بدّل نوع الحركة.')}</div>`}`;
   const aq = $('#aq', el);
-  aq.oninput = () => { UI.archiveQ = aq.value; const pos = aq.selectionStart; viewArchive(el);
+  aq.oninput = () => { UI.archiveQ = aq.value; syncRouteHash(); const pos = aq.selectionStart; viewArchive(el);
     const nq = $('#aq', el); nq.focus(); nq.setSelectionRange(pos,pos); };
-  $$('[data-atype]',el).forEach(b=>b.onclick=()=>{UI.archiveType=b.dataset.atype; viewArchive(el);});
+  $$('[data-atype]',el).forEach(b=>b.onclick=()=>{UI.archiveType=b.dataset.atype; syncRouteHash(); viewArchive(el);});
   $$('[data-sale]',el).forEach(b=>b.onclick=()=>openSaleDetail(b.dataset.sale));
 }
 
@@ -3194,6 +3310,8 @@ async function init() {
     persistDeviceSecurity();
   }
   ensureDailySnapshot();
+  restoreRouteOnLoad();
+  restoreCart();
   setupAutoLock();
   $('#lockBtn').onclick = () => { if (S.settings.pinHash) showLock(); };
   updateNetBadge();
