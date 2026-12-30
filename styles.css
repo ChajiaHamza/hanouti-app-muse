@@ -405,3 +405,25 @@ button.row-item:active{transform:scale(.985)}
 .auth-note svg{flex:none;width:20px;height:20px;color:var(--teal-800);margin-top:2px}
 .auth-card .field{text-align:start}
 .auth-card .warn-box,.auth-card .info-box{text-align:start}
+
+/* ===== نظام الأيقونات الموحّد ===== */
+svg.ic{stroke-width:1.8;vertical-align:middle}
+.btn svg,.fab svg{flex:none}
+.btn-sm svg{width:18px;height:18px}
+.fab svg{width:21px;height:21px}
+.icon-btn svg{width:22px;height:22px}
+.nav-item svg{width:23px;height:23px}
+.nav-item.active svg{stroke-width:2.15}
+.nav-center .scan-fab svg{width:28px;height:28px;stroke-width:2}
+.menu-item .mic svg{width:22px;height:22px}
+.menu-item .chev svg{width:18px;height:18px}
+.quick-btn .qic svg{width:23px;height:23px}
+.stat-ic svg{width:20px;height:20px}
+.empty .eic svg{width:40px;height:40px;stroke-width:1.6}
+.warn-box svg,.info-box svg{margin-top:1px}
+.search-bar svg{flex:none}
+.eye-btn svg{width:19px;height:19px}
+.auth-btn{gap:10px}
+.auth-btn>svg{width:22px;height:22px}
+.badge svg{width:14px;height:14px;vertical-align:-2px}
+.chip svg{width:16px;height:16px;vertical-align:-3px}
