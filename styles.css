@@ -202,6 +202,9 @@ button.row-item:active{transform:scale(.985)}
 .qty-ctrl button{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-weight:900;font-size:1.15rem;color:var(--teal-900);background:#fff;box-shadow:0 1px 4px rgba(8,77,71,.1)}
 .qty-ctrl button:active{transform:scale(.9)}
 .qty-ctrl .q{min-width:38px;text-align:center;font-weight:900}
+.qty-ctrl .q-input{width:52px;border:none;background:transparent;font:inherit;color:inherit;padding:6px 2px;border-radius:8px;-moz-appearance:textfield;appearance:textfield}
+.qty-ctrl .q-input::-webkit-outer-spin-button,.qty-ctrl .q-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.qty-ctrl .q-input:focus{outline:2px solid var(--amber-500,#d99a2b);background:#fff}
 .photo-pick{display:flex;align-items:center;gap:14px}
 .photo-pick img,.photo-pick .thumb-ph{width:76px;height:76px;border-radius:18px;font-size:1.8rem}
 
@@ -277,6 +280,7 @@ button.row-item:active{transform:scale(.985)}
 .cart-line .qty-ctrl{flex:none}
 .cart-line .qty-ctrl button{width:42px;height:42px;font-size:1.3rem;border-radius:11px}
 .cart-line .qty-ctrl .q{min-width:46px;font-size:1.05rem}
+.cart-line .qty-ctrl .q-input{width:60px}
 @media(max-width:380px){.cart-bottom{padding-inline-start:0}}
 .wrap-title{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.5;overflow-wrap:anywhere}
 .nowrap-sub{white-space:nowrap}

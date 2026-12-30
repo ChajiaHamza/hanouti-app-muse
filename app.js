@@ -850,6 +850,15 @@ function addToCart(productId, qty=1) {
   else UI.cart.push({productId, qty: Math.min(qty, Math.max(p.qty, qty))});
   if (navigator.vibrate) navigator.vibrate(35);
 }
+function setCartQty(productId, val) {
+  const p = productById(productId); const l = UI.cart.find(x=>x.productId===productId);
+  if (!p || !l) return false;
+  const q = parseFloat(String(val).replace(',', '.'));
+  if (isNaN(q)) return false;
+  if (q <= 0) { UI.cart = UI.cart.filter(x=>x!==l); return true; }
+  if (q > p.qty) { toast(`بقات غير ${fmt(p.qty)} ${p.unit} من «${p.name}»`, 'error'); l.qty = p.qty; return true; }
+  l.qty = round2(q); return true;
+}
 const cartSubtotal = () => round2(UI.cart.reduce((a,l)=>a + l.qty * productById(l.productId).sell, 0));
 const cartDiscount = () => {
   const sub = cartSubtotal(), v = parseFloat(UI.discountValue) || 0;
@@ -923,7 +932,7 @@ function renderCart(el) {
           <div class="cart-unit">${money(p.sell)} <span class="cart-x">×</span> <span class="num">${fmt(l.qty)}</span>${p.unit?` <span class="cart-unit-name">${esc(p.unit)}</span>`:''}</div>
           <div class="qty-ctrl">
             <button data-dec="${p.id}" aria-label="نقص">−</button>
-            <span class="q num">${fmt(l.qty)}</span>
+            <input class="q q-input num" data-qty="${p.id}" type="number" inputmode="decimal" min="0" step="any" value="${l.qty}" aria-label="الكمية — كتب الرقم نيشان">
             <button data-inc="${p.id}" aria-label="زيد">+</button>
           </div>
         </div>
@@ -947,6 +956,11 @@ function renderCart(el) {
       </div>
     </div>`;
   $$('[data-inc]', box).forEach(b => b.onclick = () => { addToCart(b.dataset.inc); renderCart(el); });
+  $$('[data-qty]', box).forEach(inp => {
+    inp.onfocus = () => inp.select();
+    inp.onchange = () => { setCartQty(inp.dataset.qty, inp.value); renderCart(el); };
+    inp.onkeydown = (e) => { if (e.key === 'Enter') inp.blur(); };
+  });
   $$('[data-dec]', box).forEach(b => b.onclick = () => {
     const l = UI.cart.find(x=>x.productId===b.dataset.dec);
     l.qty -= 1; if (l.qty <= 0) UI.cart = UI.cart.filter(x=>x!==l);
@@ -1358,7 +1372,7 @@ function openReturnForm(s) {
         <div class="row-main"><div class="row-title wrap-title">${esc(l.name)}</div>
           <div class="row-sub nowrap-sub">تباع <span class="num">${fmt(l.qty)}</span> بـ ${money(l.sell)}</div></div>
         <div class="qty-ctrl">
-          <button data-rdec="${i}">−</button><span class="q num" id="rq-${i}">0</span>
+          <button data-rdec="${i}">−</button><input class="q q-input num" id="rq-${i}" data-rqty="${i}" data-max="${max}" type="number" inputmode="decimal" min="0" step="any" value="0" aria-label="كمية الإرجاع — كتب الرقم نيشان">
           <button data-rinc="${i}" data-max="${max}">+</button>
         </div>
       </div>`).join('')}
@@ -1381,9 +1395,16 @@ function openReturnForm(s) {
       return amount;
     };
     $$('[data-rinc]',root).forEach(b=>b.onclick=()=>{const i=b.dataset.rinc;
-      qtys[i]=Math.min(parseFloat(b.dataset.max),(qtys[i]||0)+1); $('#rq-'+i,root).textContent=fmt(qtys[i]); upd();});
+      qtys[i]=Math.min(parseFloat(b.dataset.max),(qtys[i]||0)+1); $('#rq-'+i,root).value=qtys[i]; upd();});
     $$('[data-rdec]',root).forEach(b=>b.onclick=()=>{const i=b.dataset.rdec;
-      qtys[i]=Math.max(0,(qtys[i]||0)-1); $('#rq-'+i,root).textContent=fmt(qtys[i]); upd();});
+      qtys[i]=Math.max(0,(qtys[i]||0)-1); $('#rq-'+i,root).value=qtys[i]; upd();});
+    $$('[data-rqty]',root).forEach(inp=>{ const i=inp.dataset.rqty, max=parseFloat(inp.dataset.max);
+      inp.onfocus=()=>inp.select();
+      inp.onchange=()=>{ let q=parseFloat(String(inp.value).replace(',','.'));
+        if(isNaN(q)||q<0) q=0;
+        if(q>max){ toast(`ما يمكنش ترجع كثر من ${fmt(max)}`, 'error'); q=max; }
+        qtys[i]=round2(q); inp.value=qtys[i]; upd(); };
+      inp.onkeydown=(e)=>{ if(e.key==='Enter') inp.blur(); }; });
     $('#confirmReturn',root).onclick = () => {
       const amount = upd();
       if (!(amount > 0)) return toast('اختار على الأقل منتوج واحد', 'error');
@@ -1968,7 +1989,7 @@ function viewLabels(el) {
           <div class="row-sub"><span class="code-chip">${p.code}</span> · ${money(p.sell)}</div></div>
         <div class="qty-ctrl">
           <button data-label-dec="${p.id}">−</button>
-          <span class="q num">${UI.labelSel[p.id]||0}</span>
+          <input class="q q-input num" data-label-qty="${p.id}" type="number" inputmode="numeric" min="0" max="60" step="1" value="${UI.labelSel[p.id]||0}" aria-label="عدد النسخ — كتب الرقم نيشان">
           <button data-label-inc="${p.id}">+</button>
         </div>
       </div>`).join('')}
@@ -1987,6 +2008,10 @@ function viewLabels(el) {
     const id=b.dataset.labelInc; UI.labelSel[id]=Math.min(60,(UI.labelSel[id]||0)+1); viewLabels(el);});
   $$('[data-label-dec]',el).forEach(b=>b.onclick=()=>{
     const id=b.dataset.labelDec; UI.labelSel[id]=Math.max(0,(UI.labelSel[id]||0)-1); viewLabels(el);});
+  $$('[data-label-qty]',el).forEach(inp=>{ inp.onfocus=()=>inp.select();
+    inp.onchange=()=>{ let q=parseInt(inp.value,10); if(isNaN(q)||q<0)q=0; if(q>60){toast('الحد الأقصى 60 نسخة','error');q=60;}
+      UI.labelSel[inp.dataset.labelQty]=q; viewLabels(el); };
+    inp.onkeydown=(e)=>{ if(e.key==='Enter') inp.blur(); }; });
   const pb = $('#printLabels',el);
   if (pb) pb.onclick = () => printHtml(
     `<div class="label-sheet print-labels size-${size}">${selected.flatMap(p=>Array(UI.labelSel[p.id]).fill(labelHtml(p))).join('')}</div>`);
