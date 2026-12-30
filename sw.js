@@ -1,14 +1,15 @@
 /* حانوتي — Service Worker: التطبيق كامل يخدم بلا أنترنت.
    ASSETS فيها غير الملفات اللي كاينة بالصح في نسخة الريبو (index.html ملف واحد
    فيه الخطوط والأيقونات مضمّنة)، وكل ملف كيتزاد بوحدو باش إلا نقص واحد ما يطيحش التثبيت. */
-const CACHE = 'hanouti-v7';
+const CACHE = 'hanouti-v8';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
   './manifest.webmanifest',
-  './vendor/qrcode.js'
+  './vendor/qrcode.js',
+  './icons/icon.svg'
 ];
 
 self.addEventListener('install', (e) => {
