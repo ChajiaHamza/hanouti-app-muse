@@ -278,8 +278,21 @@ button.row-item:active{transform:scale(.985)}
 .scan-line{position:absolute;inset-inline:8px;height:3px;border-radius:3px;background:var(--amber-500);
   box-shadow:0 0 14px var(--amber-500);animation:scanMove 1.6s ease-in-out infinite alternate}
 @keyframes scanMove{from{top:12px}to{top:calc(100% - 15px)}}
-.cart-line{display:flex;align-items:center;gap:11px;padding:11px 0;border-bottom:1px dashed var(--line)}
+.cart-line{padding:14px 0;border-bottom:1px dashed var(--line)}
 .cart-line:last-child{border-bottom:none}
+.cart-top{display:flex;align-items:center;gap:12px}
+.cart-name{flex:1;min-width:0;font-weight:800;font-size:1.02rem;line-height:1.5;color:var(--ink);overflow-wrap:anywhere}
+.cart-total{flex:none;font-weight:900;font-size:1.08rem;color:var(--teal-950);white-space:nowrap}
+.cart-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:11px;padding-inline-start:64px}
+.cart-unit{font-size:.9rem;font-weight:700;color:var(--ink-2);white-space:nowrap}
+.cart-unit .cart-x{color:var(--ink-3);margin:0 2px}
+.cart-unit-name{color:var(--ink-3);font-weight:600}
+.cart-line .qty-ctrl{flex:none}
+.cart-line .qty-ctrl button{width:42px;height:42px;font-size:1.3rem;border-radius:11px}
+.cart-line .qty-ctrl .q{min-width:46px;font-size:1.05rem}
+@media(max-width:380px){.cart-bottom{padding-inline-start:0}}
+.wrap-title{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.5;overflow-wrap:anywhere}
+.nowrap-sub{white-space:nowrap}
 .total-line{display:flex;justify-content:space-between;align-items:center;padding:7px 0;font-weight:700;color:var(--ink-2)}
 .total-line.grand{font-size:1.22rem;font-weight:900;color:var(--teal-950);border-top:2px solid var(--line);margin-top:6px;padding-top:13px}
 .pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
@@ -429,7 +442,8 @@ button.row-item:active{transform:scale(.985)}
 /* تفاصيل */
 .kv{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px dashed var(--line);font-weight:600}
 .kv:last-child{border-bottom:none}
-.kv .k{color:var(--ink-2)} .kv .v{font-weight:800;text-align:end}
+.kv .k{color:var(--ink-2);flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.55}
+.kv .v{font-weight:800;text-align:end;flex:none;white-space:nowrap}
 .progress{height:9px;background:var(--sand-200);border-radius:99px;overflow:hidden}
 .progress > div{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--amber-500),var(--teal-700));transition:width .5s}
 .check-row{display:flex;align-items:center;gap:11px;padding:11px 0;border-bottom:1px dashed var(--line)}
@@ -3761,15 +3775,19 @@ function renderCart(el) {
       <span class="spacer"></span><button class="link-btn" id="clearCart">خوّي السلة</button></div>
     <div class="card">
       ${UI.cart.map(l => { const p = productById(l.productId); return `
-      <div class="cart-line">${thumbHtml(p)}
-        <div class="row-main"><div class="row-title">${esc(p.name)}</div>
-          <div class="row-sub">${money(p.sell)} × <span class="num">${fmt(l.qty)}</span></div></div>
-        <div class="qty-ctrl">
-          <button data-dec="${p.id}" aria-label="نقص">−</button>
-          <span class="q num">${fmt(l.qty)}</span>
-          <button data-inc="${p.id}" aria-label="زيد">+</button>
+      <div class="cart-line">
+        <div class="cart-top">${thumbHtml(p)}
+          <div class="cart-name">${esc(p.name)}</div>
+          <div class="cart-total">${money(p.sell*l.qty)}</div>
         </div>
-        <div class="row-amount" style="min-width:76px;text-align:end">${money(p.sell*l.qty)}</div>
+        <div class="cart-bottom">
+          <div class="cart-unit">${money(p.sell)} <span class="cart-x">×</span> <span class="num">${fmt(l.qty)}</span>${p.unit?` <span class="cart-unit-name">${esc(p.unit)}</span>`:''}</div>
+          <div class="qty-ctrl">
+            <button data-dec="${p.id}" aria-label="نقص">−</button>
+            <span class="q num">${fmt(l.qty)}</span>
+            <button data-inc="${p.id}" aria-label="زيد">+</button>
+          </div>
+        </div>
       </div>`; }).join('')}
       <div class="field-row" style="margin-top:14px;align-items:end">
         <div class="field" style="margin:0"><label>تخفيض للزبون (اختياري)</label>
@@ -4198,8 +4216,8 @@ function openReturnForm(s) {
     <div class="info-box">${icon('undo')}<span>اختار شحال رجّع الزبون من كل منتوج. السلعة غادي ترجع للمخزون، والفلوس/الكريدي غادي يتصححو بوحدهم.</span></div>
     ${rows.map(({l,i,max})=>`
       <div class="check-row">
-        <div class="row-main"><div class="row-title">${esc(l.name)}</div>
-          <div class="row-sub">تباع <span class="num">${fmt(l.qty)}</span> بـ ${money(l.sell)}</div></div>
+        <div class="row-main"><div class="row-title wrap-title">${esc(l.name)}</div>
+          <div class="row-sub nowrap-sub">تباع <span class="num">${fmt(l.qty)}</span> بـ ${money(l.sell)}</div></div>
         <div class="qty-ctrl">
           <button data-rdec="${i}">−</button><span class="q num" id="rq-${i}">0</span>
           <button data-rinc="${i}" data-max="${max}">+</button>

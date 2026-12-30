@@ -914,15 +914,19 @@ function renderCart(el) {
       <span class="spacer"></span><button class="link-btn" id="clearCart">خوّي السلة</button></div>
     <div class="card">
       ${UI.cart.map(l => { const p = productById(l.productId); return `
-      <div class="cart-line">${thumbHtml(p)}
-        <div class="row-main"><div class="row-title">${esc(p.name)}</div>
-          <div class="row-sub">${money(p.sell)} × <span class="num">${fmt(l.qty)}</span></div></div>
-        <div class="qty-ctrl">
-          <button data-dec="${p.id}" aria-label="نقص">−</button>
-          <span class="q num">${fmt(l.qty)}</span>
-          <button data-inc="${p.id}" aria-label="زيد">+</button>
+      <div class="cart-line">
+        <div class="cart-top">${thumbHtml(p)}
+          <div class="cart-name">${esc(p.name)}</div>
+          <div class="cart-total">${money(p.sell*l.qty)}</div>
         </div>
-        <div class="row-amount" style="min-width:76px;text-align:end">${money(p.sell*l.qty)}</div>
+        <div class="cart-bottom">
+          <div class="cart-unit">${money(p.sell)} <span class="cart-x">×</span> <span class="num">${fmt(l.qty)}</span>${p.unit?` <span class="cart-unit-name">${esc(p.unit)}</span>`:''}</div>
+          <div class="qty-ctrl">
+            <button data-dec="${p.id}" aria-label="نقص">−</button>
+            <span class="q num">${fmt(l.qty)}</span>
+            <button data-inc="${p.id}" aria-label="زيد">+</button>
+          </div>
+        </div>
       </div>`; }).join('')}
       <div class="field-row" style="margin-top:14px;align-items:end">
         <div class="field" style="margin:0"><label>تخفيض للزبون (اختياري)</label>
@@ -1351,8 +1355,8 @@ function openReturnForm(s) {
     <div class="info-box">${icon('undo')}<span>اختار شحال رجّع الزبون من كل منتوج. السلعة غادي ترجع للمخزون، والفلوس/الكريدي غادي يتصححو بوحدهم.</span></div>
     ${rows.map(({l,i,max})=>`
       <div class="check-row">
-        <div class="row-main"><div class="row-title">${esc(l.name)}</div>
-          <div class="row-sub">تباع <span class="num">${fmt(l.qty)}</span> بـ ${money(l.sell)}</div></div>
+        <div class="row-main"><div class="row-title wrap-title">${esc(l.name)}</div>
+          <div class="row-sub nowrap-sub">تباع <span class="num">${fmt(l.qty)}</span> بـ ${money(l.sell)}</div></div>
         <div class="qty-ctrl">
           <button data-rdec="${i}">−</button><span class="q num" id="rq-${i}">0</span>
           <button data-rinc="${i}" data-max="${max}">+</button>
