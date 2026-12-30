@@ -402,6 +402,16 @@ button.row-item:active{transform:scale(.985)}
 .pdoc-receipt{width:72mm;max-width:72mm;margin:0 auto;font-size:.95rem}
 .pdoc-receipt-thermal .pdoc-logo{width:46px;height:46px}
 .pdoc-receipt-thermal .pdoc-table{font-size:.95rem}
+/* الوصل الحراري الصغير: عرض حقيقي 58mm (52mm صافي)، خط وحشو أصغر باش يبقى مقروء */
+.pdoc-receipt-58{width:52mm;max-width:52mm;font-size:.8rem}
+.pdoc-receipt-58 .pdoc-head{padding:11px 8px;gap:5px}
+.pdoc-receipt-58 .pdoc-logo{width:34px;height:34px}
+.pdoc-receipt-58 .pdoc-brand{font-size:1rem}
+.pdoc-receipt-58 .pdoc-head-meta{font-size:.72rem}
+.pdoc-receipt-58 .pdoc-table{font-size:.8rem}
+.pdoc-receipt-58 .pdoc-table td{padding:6px 3px}
+.pdoc-receipt-58 .pdoc-table th{padding:4px 3px;font-size:.68rem}
+.pdoc-receipt-58 .pdoc-foot{font-size:.72rem;margin-top:14px}
 /* وصل A4 / PDF: وثيقة كاملة العرض مصممة للورقة */
 .pdoc-receipt-a4{width:100%;max-width:190mm;font-size:1.12rem}
 .pdoc-receipt-a4 .pdoc-table{font-size:1.12rem}
@@ -418,13 +428,15 @@ button.row-item:active{transform:scale(.985)}
 
 @page{size:A4;margin:12mm}
 @page receipt{size:80mm auto;margin:4mm}
+@page receipt58{size:58mm auto;margin:3mm}
 @media print{
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body{background:#fff!important}
   .topbar,.bottom-nav,.view,.toast-root,#sheetRoot,.fab,.splash,.lock-screen{display:none!important}
   .print-root{display:block}
   .pdoc{page-break-inside:avoid}
-  .pdoc-receipt-thermal{page:receipt}
+  .pdoc-receipt-80{page:receipt}
+  .pdoc-receipt-58{page:receipt58}
   .print-labels{gap:4mm}
   .print-labels .qr-label{border:1px solid #d8cba3;border-radius:3mm;padding:3mm;break-inside:avoid;page-break-inside:avoid}
   .print-labels.size-s{grid-template-columns:repeat(4,1fr)}
@@ -533,3 +545,5 @@ svg.ic{stroke-width:1.8;vertical-align:middle}
 .row-open{flex:1;display:flex;align-items:center;gap:12px;min-width:0;text-align:start;background:none;border:none;font:inherit;cursor:pointer;padding:0}
 .add-stock-btn{flex:none}
 .pick-item.out{opacity:.8}
+
+#rcSize button{font-size:.85rem;padding:9px 4px}
