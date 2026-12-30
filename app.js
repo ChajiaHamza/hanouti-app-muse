@@ -75,11 +75,11 @@ const fmt = (n) => {
   const v = round2(n);
   return v.toLocaleString('en-US', {minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2});
 };
-const money = (n) => `<span class="num">${fmt(n)}</span> <span class="cur">د.م.</span>`;
+const money = (n, cls='') => `<bdi class="money-unit ${cls}"><span class="num">${fmt(n)}</span> <span class="cur">د.م.</span></bdi>`;
 const moneyTxt = (n) => `${fmt(n)} درهم`;
 /* إخفاء الربح وثمن الشراء على البائع: مفتاح واحد كيتحكم في كل الشاشات */
 const profitHidden = () => !!(typeof S !== 'undefined' && S && S.settings && S.settings.hideProfit);
-const pMoney = (n) => profitHidden() ? '••••••' : money(n);
+const pMoney = (n, cls='') => profitHidden() ? '••••••' : money(n, cls);
 const pFmt = (n) => profitHidden() ? '••••' : fmt(n);
 const DAY = 86400000;
 const startOfDay = (t) => { const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); };
@@ -619,7 +619,7 @@ function saleRow(s) {
     <span class="row-sub">${relDay(s.date)} · ${fmtTime(s.date)}${c ? ' · ' + esc(c.name) : ' · نقداً'}
       · ${s.items.reduce((a,l)=>a+l.qty,0)} منتوج</span></span>
     <span class="row-end"><span class="row-amount">${money(saleNet(s))}</span>
-    ${out > 0 ? `<div><span class="badge amber">باقي ${fmt(out)} د.م.</span></div>` : ''}</span>
+    ${out > 0 ? `<div><span class="badge amber">باقي ${money(out)}</span></div>` : ''}</span>
   </button>`;
 }
 
@@ -654,7 +654,7 @@ function viewProducts(el) {
         <button class="row-open" data-product="${p.id}">${thumbHtml(p)}
           <span class="row-main">
             <span class="row-title">${esc(p.name)}</span>
-            <span class="row-sub"><span class="code-chip">${p.code}</span> · شراء <span class="num">${pFmt(p.buy)}</span> · ربح <span class="num pos">${pFmt(p.sell-p.buy)}</span> د.م. ${expiryBadge(p)}</span>
+            <span class="row-sub"><span class="code-chip">${p.code}</span> · شراء ${pMoney(p.buy)} · ربح ${pMoney(p.sell-p.buy,'pos')} ${expiryBadge(p)}</span>
           </span>
           <span class="row-end"><span class="row-amount">${money(p.sell)}</span>
             <div>${p.qty<=0 ? '<span class="badge red">سالات</span>'
@@ -756,7 +756,7 @@ function openQuickStockIn(p, onDone) {
       const q = parseFloat($('#qsQty',root).value) || 0;
       const b = hidden ? p.buy : (parseFloat($('#qsBuy',root).value) || 0);
       const total = round2(q * b);
-      $('#qsTotal',root).textContent = money(total);
+      $('#qsTotal',root).innerHTML = money(total);
       const paidRaw = parseFloat($('#qsPaid',root).value);
       const sup = $('#qsSupplier',root).value.trim();
       $('#qsHint',root).innerHTML = (!sup)
@@ -841,9 +841,9 @@ function openProductForm(existing=null) {
     const warn = () => {
       const buy = parseFloat($('#fBuy',root).value), sell = parseFloat($('#fSell',root).value);
       $('#priceWarn',root).innerHTML = (buy > 0 && sell > 0 && sell < buy)
-        ? `<div class="warn-box">${icon('alert')}<span>انتبه: ثمن البيع قل من ثمن الشراء — غادي تخسر <b class="num">${pFmt(buy-sell)}</b> د.م. في كل ${esc($('#fUnit',root).value)}.</span></div>`
+        ? `<div class="warn-box">${icon('alert')}<span>انتبه: ثمن البيع قل من ثمن الشراء — غادي تخسر <b>${pMoney(buy-sell)}</b> في كل ${esc($('#fUnit',root).value)}.</span></div>`
         : (buy > 0 && sell > buy)
-        ? `<div class="info-box">${icon('trend')}<span>الربح في كل وحدة: <b class="num">${pFmt(sell-buy)}</b> د.م.${profitHidden()?'':` (${fmt((sell-buy)/buy*100)}%)`}</span></div>` : '';
+        ? `<div class="info-box">${icon('trend')}<span>الربح في كل وحدة: <b>${pMoney(sell-buy)}</b>${profitHidden()?'':` (${fmt((sell-buy)/buy*100)}%)`}</span></div>` : '';
     };
     $('#fBuy',root).oninput = warn; $('#fSell',root).oninput = warn; warn();
     $('#photoInput',root).onchange = async (e) => {
@@ -1264,7 +1264,7 @@ function printHtml(html, kind) {
   setTimeout(() => window.print(), 60);
 }
 /* وثائق مطبوعة مصممة: ترويسة بالشعار، جداول واضحة، مجاميع مبرزة */
-const pMoneyCell = (n, cls='') => `<td class="val ${cls}"><span class="num">${fmt(n)}</span> <small>درهم</small></td>`;
+const pMoneyCell = (n, cls='') => `<td class="val ${cls}"><bdi class="money-unit"><span class="num">${fmt(n)}</span> <small>درهم</small></bdi></td>`;
 function printHeader(metaHtml) {
   return `<div class="pdoc-head">
     <img class="pdoc-logo" src="icons/icon.svg" alt="">
@@ -1280,7 +1280,7 @@ function dayClosePrintHtml() {
     <div class="pdoc-title">ملخص الصندوق</div>
     <p class="pdoc-sub">شنو دخل وشنو خرج اليوم في ${esc(S.settings.shopName)} — في صفحة وحدة.</p>
     <div class="pdoc-hero"><span class="k">الصافي النقدي اليوم<small>اللي تخلّص في الصندوق ناقص المصاريف والتخليصات</small></span>
-      <span class="v ${net<0?'neg':''}"><span class="num">${fmt(net)}</span> <small>درهم</small></span></div>
+      <span class="v ${net<0?'neg':''}"><bdi class="money-unit"><span class="num">${fmt(net)}</span> <small>درهم</small></bdi></span></div>
     <div class="pdoc-sec">حركة اليوم</div>
     <table class="pdoc-table">
       <tr><td class="lbl">عمليات البيع اليوم</td><td class="val"><span class="num">${st.count}</span> <small>عملية</small></td></tr>
@@ -1295,9 +1295,9 @@ function dayClosePrintHtml() {
     <div class="pdoc-sec">الأرصدة دابا</div>
     <div class="pdoc-cards">
       <div class="pdoc-card"><div class="k">باقي عند الزبناء (كريدي)</div>
-        <div class="v"><span class="num">${fmt(totalOutstanding())}</span> <small>درهم</small></div></div>
+        <div class="v"><bdi class="money-unit"><span class="num">${fmt(totalOutstanding())}</span> <small>درهم</small></bdi></div></div>
       <div class="pdoc-card"><div class="k">عليك للموردين</div>
-        <div class="v"><span class="num">${fmt(totalSupplierDebt())}</span> <small>درهم</small></div></div>
+        <div class="v"><bdi class="money-unit"><span class="num">${fmt(totalSupplierDebt())}</span> <small>درهم</small></bdi></div></div>
       <div class="pdoc-card"><div class="k">منتوجات قربات تسالي</div>
         <div class="v"><span class="num">${lowStock().length}</span> <small>منتوج</small></div></div>
       <div class="pdoc-card"><div class="k">منتوجات قربات صلاحيتها</div>
@@ -1318,7 +1318,7 @@ function receiptPrintHtml(s) {
       <tr><th>المنتوج</th><th class="qty">الكمية</th><th class="val">المجموع</th></tr>
       ${lines}
       ${s.discount > 0 ? `<tr><td class="lbl" colspan="2">قبل التخفيض</td>${pMoneyCell(saleSubtotal(s))}</tr>
-      <tr><td class="lbl" colspan="2">التخفيض</td><td class="val neg">− <span class="num">${fmt(s.discount)}</span> <small>درهم</small></td></tr>` : ''}
+      <tr><td class="lbl" colspan="2">التخفيض</td><td class="val neg">− <bdi class="money-unit"><span class="num">${fmt(s.discount)}</span> <small>درهم</small></bdi></td></tr>` : ''}
       <tr class="grand"><td class="lbl" colspan="2">المجموع</td>${pMoneyCell(saleNet(s))}</tr>
       <tr><td class="lbl" colspan="2">تخلّص</td>${pMoneyCell(Math.min(s.paid, saleNet(s)))}</tr>
       ${saleOutstanding(s)>0 ? `<tr class="hl"><td class="lbl" colspan="2">باقي (كريدي)</td>${pMoneyCell(saleOutstanding(s), 'amber')}</tr>` : ''}
@@ -1412,7 +1412,7 @@ function openCustomerDetail(id) {
     ${events.length ? `<div class="card" style="box-shadow:none">${events.map(e=>{
       if (e.kind==='sale') return `<div class="kv"><span class="k">بيع #<span class="num">${e.s.no}</span>
         <div class="tiny">${relDay(e.date)} · ${e.s.items.map(l=>esc(l.name)).join('، ')}</div></span>
-        <span class="v">${money(saleNet(e.s))}${saleOutstanding(e.s)>0?`<div class="tiny amber">باقي ${fmt(saleOutstanding(e.s))}</div>`:''}</span></div>`;
+        <span class="v">${money(saleNet(e.s))}${saleOutstanding(e.s)>0?`<div class="tiny amber">باقي ${money(saleOutstanding(e.s))}</div>`:''}</span></div>`;
       if (e.kind==='payment') return `<div class="kv"><span class="k">دفعة${e.p.note?' — '+esc(e.p.note):''}
         <div class="tiny">${relDay(e.date)} · ${fmtDateShort(e.date)}</div></span>
         <span class="v pos">− ${money(e.p.amount)}</span></div>`;
@@ -1466,7 +1466,7 @@ function openSaleDetail(id) {
     <div class="card" style="box-shadow:none">
       ${s.items.map(l=>`<div class="kv"><span class="k">${esc(l.name)}
           <span class="tiny num">×${fmt(l.qty)}${l.returnedQty?` (رجع ${fmt(l.returnedQty)})`:''}</span>
-          <div class="tiny">شراء ${pFmt(l.buy)} · بيع ${fmt(l.sell)} د.م. (أثمنة نهار البيعة)</div></span>
+          <div class="tiny">شراء ${pMoney(l.buy)} · بيع ${money(l.sell)} (أثمنة نهار البيعة)</div></span>
         <span class="v">${money(l.sell*(l.qty-(l.returnedQty||0)))}</span></div>`).join('')}
       ${s.discount > 0 ? `<div class="total-line"><span>التخفيض</span><span class="neg">− ${money(s.discount)}</span></div>` : ''}
       <div class="total-line grand"><span>المجموع الصافي</span><span>${money(saleNet(s))}</span></div>
@@ -1584,7 +1584,7 @@ function openProductPicker(currentId, onPick) {
   const rowHtml = (prod) => `
     <button class="row-item ${prod.id===currentId?'selected':''}" data-pick="${prod.id}">${thumbHtml(prod)}
       <span class="row-main"><span class="row-title">${esc(prod.name)}</span>
-        <span class="row-sub"><span class="code-chip">${prod.code}</span> · شراء <span class="num">${pFmt(prod.buy)}</span> · ربح <span class="num pos">${pFmt(prod.sell-prod.buy)}</span> د.م.</span></span>
+        <span class="row-sub"><span class="code-chip">${prod.code}</span> · شراء ${pMoney(prod.buy)} · ربح ${pMoney(prod.sell-prod.buy,'pos')}</span></span>
       <span class="row-end"><span class="row-amount">${money(prod.sell)}</span>
         <div>${prod.qty<=0 ? '<span class="badge red">سالات</span>'
           : prod.qty<=prod.threshold ? `<span class="badge amber">بقات ${fmt(prod.qty)} ${esc(prod.unit)}</span>`
@@ -1676,7 +1676,7 @@ function viewPurchase(el) {
           <span class="row-main"><span class="row-title">${esc(x.supplier)}</span>
           <span class="row-sub">شريتي من عندو بـ ${money(x.total)} · خلّصتي ${money(x.paid)}</span></span>
           <span class="row-end">${x.balance > 0
-            ? `<span class="badge amber">عليك ${fmt(x.balance)} د.م.</span>
+            ? `<span class="badge amber">عليك ${money(x.balance)}</span>
                <div><button class="link-btn" data-pay-supplier="${esc(x.supplier)}">خلّص المورد</button></div>`
             : '<span class="badge green">مخلّص كامل</span>'}</span>
         </div>`).join('')}</div>` : ''}
@@ -1686,7 +1686,7 @@ function viewPurchase(el) {
           <span class="row-main"><span class="row-title">${esc(pu.supplier || 'بلا مورد')}</span>
           <span class="row-sub">${relDay(pu.date)} · ${pu.items.map(l=>esc(l.name)+' ×'+fmt(l.qty)).join('، ')}</span></span>
           <span class="row-end"><span class="row-amount">${money(pu.total)}</span>
-          ${purchaseOutstanding(pu) > 0 ? `<div><span class="badge amber">باقي ${fmt(purchaseOutstanding(pu))} د.م.</span></div>` : ''}</span></div>`).join('')}</div>` : ''}`;
+          ${purchaseOutstanding(pu) > 0 ? `<div><span class="badge amber">باقي ${money(purchaseOutstanding(pu))}</span></div>` : ''}</span></div>`).join('')}</div>` : ''}`;
   const sync = () => {
     UI.purchaseSupplier = $('#puSupplier',el).value;
     UI.purchasePaid = $('#puPaid',el).value;
@@ -1866,7 +1866,7 @@ function viewReports(el) {
       <div style="padding:8px 0">
         <div style="display:flex;justify-content:space-between;gap:10px;font-weight:700">
           <span>${esc(t.name)} <span class="tiny num">×${fmt(t.qty)}</span></span>
-          <span>${money(t.revenue)} <span class="tiny pos">ربح ${pFmt(t.profit)}</span></span></div>
+          <span>${money(t.revenue)} <span class="tiny pos">ربح ${pMoney(t.profit)}</span></span></div>
         <div class="progress" style="margin-top:6px"><div style="width:${t.revenue/maxTop*100}%"></div></div>
       </div>`).join('')}</div>`
     : `<div class="card">${emptyState('chart','ما كاينة حتى بيعة في هاد الفترة','بدّل الفترة ولا بدا البيع من زر السكان.')}</div>`}
@@ -2044,7 +2044,7 @@ function viewArchive(el) {
       <span class="row-main"><span class="row-title">شراء${e.pu.supplier ? ' من ' + esc(e.pu.supplier) : ' (بلا مورد)'}</span>
       <span class="row-sub">${when} · ${e.pu.items.map(l=>esc(l.name)+' ×'+fmt(l.qty)).join('، ')}</span></span>
       <span class="row-end"><span class="row-amount">${money(e.pu.total)}</span>
-      ${purchaseOutstanding(e.pu) > 0 ? `<div><span class="badge amber">باقي ${fmt(purchaseOutstanding(e.pu))} د.م.</span></div>` : ''}</span></div>`;
+      ${purchaseOutstanding(e.pu) > 0 ? `<div><span class="badge amber">باقي ${money(purchaseOutstanding(e.pu))}</span></div>` : ''}</span></div>`;
     if (e.type==='adjust') return `<div class="row-item"><span class="thumb-ph">${icon('scale')}</span>
       <span class="row-main"><span class="row-title">${esc(e.a.reason)} — ${esc(e.a.name)}</span>
       <span class="row-sub">${when}${e.a.note?' · '+esc(e.a.note):''}</span></span>
@@ -2089,7 +2089,7 @@ function viewLabels(el) {
   const selected = activeProducts().filter(p => UI.labelSel[p.id] > 0);
   const labelHtml = (p) => `<div class="qr-label">${qrSvg(p.code, 140)}
     <div class="ql-name">${esc(p.name)}</div>
-    <div class="ql-price">${fmt(p.sell)} درهم</div>
+    <div class="ql-price">${money(p.sell)}</div>
     <div class="ql-code">${p.code}</div></div>`;
   el.innerHTML = `
     <div class="page-head"><div><div class="page-title">ملصقات QR</div>
@@ -2172,8 +2172,7 @@ function viewPlans(el) {
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
           <div><h3 style="font-size:1.25rem;font-weight:900;color:var(--teal-950)">${icon('crown')} ${plan.name}</h3>
           <div class="muted small">${plan.tagline}</div></div>
-          <div style="text-align:end"><div class="plan-price"><span class="num">${plan.price}</span>
-            <span class="per">درهم/شهر</span></div></div>
+          <div style="text-align:end"><div class="plan-price"><bdi class="money-unit"><span class="num">${plan.price}</span> <span class="per">درهم/شهر</span></bdi></div></div>
         </div>
         <ul class="plan-feats">${plan.feats.map(([f,ok])=>
           `<li class="${ok?'':'no'}">${icon(ok?'check':'x')}<span>${f}</span></li>`).join('')}</ul>
@@ -2344,7 +2343,7 @@ function viewSettings(el) {
     <div class="section-title">${icon('crown')} الاشتراك</div>
     <div class="menu-list">
       <button class="menu-item" data-go="plans"><span class="mic">${icon('crown')}</span>
-        <span>خطة ${esc(plan.name)} — <span class="num">${plan.price}</span> درهم/شهر
+        <span>خطة ${esc(plan.name)} — <bdi class="money-unit"><span class="num">${plan.price}</span> درهم/شهر</bdi>
         <div class="tiny">شوف الخطط وبدّل في أي وقت</div></span>
         <span class="chev">${icon('chev')}</span></button>
     </div>

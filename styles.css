@@ -38,6 +38,9 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 input,select,textarea{font-family:inherit;font-size:1rem;color:var(--ink)}
 img{max-width:100%}
 .num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:embed}
+/* الثمن و«د.م.» وحدة وحدة ما كتفرقش بالكود ولا باتجاه النص */
+.money-unit{unicode-bidi:isolate;white-space:nowrap}
+.code-chip{unicode-bidi:isolate}
 .muted{color:var(--ink-2)} .small{font-size:.85rem} .tiny{font-size:.75rem;color:var(--ink-3)}
 .pos{color:var(--green)} .neg{color:var(--red)} .amber{color:var(--amber-600)}
 h1,h2,h3{margin:0;line-height:1.35}
