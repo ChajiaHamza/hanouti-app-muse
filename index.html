@@ -3512,7 +3512,7 @@ function periodStats(from, to) {
     return a + saleProfit(s) * (saleOutstanding(s) / net);
   },0));
   const expenses = round2(S.expenses.filter(e=>e.date>=from && e.date<to).reduce((a,e)=>a+e.amount,0));
-  /* تعريف واحد للصافي النقدي في كل الشاشات (الرئيسية/التقارير/إقفال اليوم/الطبع/واتساب):
+  /* تعريف واحد للصافي النقدي في كل الشاشات (الرئيسية/التقارير/ملخص الفترة/الطبع/واتساب):
      الصافي النقدي = اللي تخلّص − المصاريف − تخليص ديون الموردين − الشراء المخلّص.
      الربح بوحدو وما كيدخلش في هاد الحساب. */
   const supplierPayments = round2((S.supplierPayments||[])
@@ -3818,7 +3818,7 @@ function viewHome(el) {
         <div class="stat-k">قربات تسالي صلاحيتها</div>
         <div class="stat-v"><span class="num">${expiring.length}</span></div></button>
     </div>
-    <button class="btn btn-ghost btn-block" id="dayCloseBtn" style="margin-top:14px">${icon('receipt')} إقفال اليوم — ملخص الصندوق</button>
+    <button class="btn btn-ghost btn-block" id="dayCloseBtn" style="margin-top:14px">${icon('receipt')} ملخص اليوم</button>
 
     <div class="section-title">${icon('chart')} مبيعات آخر 7 أيام</div>
     <div class="card"><div class="chart">
@@ -4573,27 +4573,60 @@ function printHeader(metaHtml) {
     <div class="pdoc-brand">${esc(S.settings.shopName)}<small>حانوتي — حانوتك في جيبك</small></div>
     <div class="pdoc-head-meta">${metaHtml}</div></div>`;
 }
-function dayClosePrintHtml() {
-  const d = dayCloseData(), st = d.st, net = d.cashIn - d.cashOut;
+/* ملخص الفترة: العنوان والحساب كيتبعو الفترة المختارة في التقارير
+   (اليوم/الأسبوع/الشهر/هذه الفترة)، ومن الرئيسية الافتراضي هو ملخص اليوم. */
+function summaryInfo(key='today') {
+  const today = startOfDay(Date.now());
+  let from, to, title, suffix, profitLabel, movement;
+  switch (key) {
+    case 'week':
+      from = today - 6*DAY; to = today + DAY;
+      title = 'ملخص الأسبوع'; suffix = 'هاد الأسبوع';
+      profitLabel = 'الربح ديال الأسبوع'; movement = 'حركة الأسبوع'; break;
+    case 'month': {
+      const d = new Date();
+      from = new Date(d.getFullYear(), d.getMonth(), 1).getTime(); to = today + DAY;
+      title = 'ملخص الشهر'; suffix = 'هاد الشهر';
+      profitLabel = 'الربح ديال الشهر'; movement = 'حركة الشهر'; break;
+    }
+    case 'custom':
+      from = UI.reportFrom ? fromDateInput(UI.reportFrom) - 12*3600000 : today - 29*DAY;
+      to = UI.reportTo ? fromDateInput(UI.reportTo) + 12*3600000 : today + DAY;
+      title = 'ملخص هذه الفترة'; suffix = 'في هذه الفترة';
+      profitLabel = 'الربح في هذه الفترة'; movement = 'حركة الفترة'; break;
+    default:
+      key = 'today'; from = today; to = today + DAY;
+      title = 'ملخص اليوم'; suffix = 'اليوم';
+      profitLabel = 'الربح ديال اليوم'; movement = 'حركة اليوم';
+  }
+  const fromDisp = key === 'custom' && UI.reportFrom ? fromDateInput(UI.reportFrom) : from;
+  const toDisp = key === 'custom' && UI.reportTo ? fromDateInput(UI.reportTo) : to - DAY;
+  const rangeText = key === 'today'
+    ? `${dayName(Date.now())} ${fmtDate(Date.now())}`
+    : `${key === 'week' ? 'آخر 7 أيام · ' : key === 'month' ? 'هاد الشهر · ' : ''}من ${fmtDateShort(fromDisp)} إلى ${fmtDateShort(toDisp)}`;
+  return {key, from, to, title, suffix, profitLabel, movement, rangeText};
+}
+function dayClosePrintHtml(key='today') {
+  const d = dayCloseData(key), st = d.st, info = d.info, net = d.netCash;
   const row = (lbl, v, cls='', trCls='') =>
     `<tr class="${trCls}"><td class="lbl">${lbl}</td>${pMoneyCell(v, cls)}</tr>`;
   return `<div class="pdoc" dir="rtl">
-    ${printHeader(`<b>إقفال اليوم</b><br>${dayName(Date.now())} ${fmtDateShort(Date.now())} · ${fmtTime(Date.now())}`)}
-    <div class="pdoc-title">ملخص الصندوق</div>
-    <p class="pdoc-sub">شنو دخل وشنو خرج اليوم في ${esc(S.settings.shopName)} — في صفحة وحدة.</p>
-    <div class="pdoc-hero"><span class="k">الصافي النقدي اليوم<small>اللي تخلّص − المصاريف − تخليص الموردين − الشراء المخلّص</small></span>
+    ${printHeader(`<b>${info.title}</b><br>${info.rangeText}`)}
+    <div class="pdoc-title">${info.title}</div>
+    <p class="pdoc-sub">شنو دخل وشنو خرج ${info.suffix} في ${esc(S.settings.shopName)} — في صفحة وحدة.</p>
+    <div class="pdoc-hero"><span class="k">الصافي النقدي ${info.suffix}<small>اللي تخلّص − المصاريف − تخليص الموردين − الشراء المخلّص</small></span>
       <span class="v ${net<0?'neg':''}"><bdi class="money-unit"><span class="num">${fmt(net)}</span> <small>درهم</small></bdi></span></div>
-    <div class="pdoc-sec">حركة اليوم</div>
+    <div class="pdoc-sec">${info.movement}</div>
     <table class="pdoc-table">
-      <tr><td class="lbl">عمليات البيع اليوم</td><td class="val"><span class="num">${st.count}</span> <small>عملية</small></td></tr>
+      <tr><td class="lbl">عمليات البيع ${info.suffix}</td><td class="val"><span class="num">${st.count}</span> <small>عملية</small></td></tr>
       ${row('مجموع المبيعات', st.revenue)}
       ${row('تخلّص في الصندوق (نقداً + دفعات كريدي)', d.cashIn, 'pos', 'hl')}
-      ${row('كريدي جديد اليوم (باقي عند الزبناء)', d.creditNew)}
-      ${row('المصاريف اليوم', st.expenses, 'neg')}
-      ${row('تخليص ديون الموردين اليوم', d.supplierPaidToday, 'neg')}
-      ${row('شراء مخلّص اليوم (خلّصتيه نهار الشراء)', d.purchasesToday, 'neg')}
-      ${row('الصافي النقدي اليوم', net, '', 'grand')}
-      ${profitHidden() ? '' : row('الربح ديال اليوم', st.profit, st.profit>=0?'pos':'neg', 'hl')}
+      ${row(`كريدي جديد ${info.suffix} (باقي عند الزبناء)`, d.creditNew)}
+      ${row(`المصاريف ${info.suffix}`, st.expenses, 'neg')}
+      ${row(`تخليص ديون الموردين ${info.suffix}`, d.supplierPaid, 'neg')}
+      ${row(`شراء مخلّص ${info.suffix} (تخلّص مع الشراء)`, d.purchasesPaid, 'neg')}
+      ${row(`الصافي النقدي ${info.suffix}`, net, '', 'grand')}
+      ${profitHidden() ? '' : row(info.profitLabel, st.profit, st.profit>=0?'pos':'neg', 'hl')}
     </table>
     <div class="pdoc-sec">الأرصدة دابا</div>
     <div class="pdoc-cards">
@@ -5183,10 +5216,10 @@ function viewReports(el) {
       <div class="kv"><span class="k">مجموع عليك للموردين دابا (كل الديون)</span>
         <span class="v ${totalSupplierDebt()>0?'amber':''}">${money(totalSupplierDebt())}</span></div>
       <div class="tiny">الصافي النقدي = اللي تخلّص − المصاريف − تخليص ديون الموردين − الشراء المخلّص،
-        وهو نفس الحساب ديال إقفال اليوم. الربح بوحدو: كيتحسب بأثمنة الشراء والبيع نهار كل بيعة،
+        وهو نفس الحساب ديال ملخص الفترة المختارة لتحت. الربح بوحدو: كيتحسب بأثمنة الشراء والبيع نهار كل بيعة،
         وما كيدخلش في الصافي النقدي.</div>
     </div>
-    <button class="btn btn-ghost btn-block" id="repDayClose" style="margin-top:14px">${icon('receipt')} إقفال اليوم — ملخص الصندوق</button>
+    <button class="btn btn-ghost btn-block" id="repDayClose" style="margin-top:14px">${icon('receipt')} ${summaryInfo(UI.reportPeriod).title}</button>
     <div class="section-title">${icon('sparkle')} أحسن المنتوجات (${label})</div>
     ${st.top.length ? `<div class="card">${st.top.map(t=>`
       <div style="padding:8px 0">
@@ -5211,7 +5244,7 @@ function viewReports(el) {
   if (rf) rf.onchange = () => { UI.reportFrom = rf.value; syncRouteHash(); viewReports(el); };
   if (rt) rt.onchange = () => { UI.reportTo = rt.value; syncRouteHash(); viewReports(el); };
   $('#addExpense',el).onclick = () => openExpenseForm();
-  $('#repDayClose',el).onclick = () => openDayClose();
+  $('#repDayClose',el).onclick = () => openDayClose(UI.reportPeriod);
   $$('[data-del-exp]',el).forEach(b=>b.onclick=async()=>{
     const ok = await confirmDialog({title:'حذف المصروف؟', danger:true, confirmText:'حذف',
       body:'غادي يتحذف هاد المصروف من التقارير.'});
@@ -5255,44 +5288,45 @@ function openExpenseForm() {
   });
 }
 
-/* ---------- إقفال اليوم (ملخص الصندوق) ---------- */
-function dayCloseData() {
-  const today = startOfDay(Date.now());
-  const st = periodStats(today, today + DAY);
-  const creditNew = round2(S.sales.filter(x => startOfDay(x.date) === today)
+/* ---------- ملخص اليوم/الأسبوع/الشهر/هذه الفترة ---------- */
+function dayCloseData(key='today') {
+  const info = summaryInfo(key);
+  const st = periodStats(info.from, info.to);
+  const creditNew = round2(S.sales.filter(x => x.date >= info.from && x.date < info.to)
     .reduce((a,x) => a + saleOutstanding(x), 0));
-  return {st, creditNew, supplierPaidToday: st.supplierPayments, purchasesToday: st.purchasesPaid,
+  return {info, st, creditNew, supplierPaid: st.supplierPayments, purchasesPaid: st.purchasesPaid,
+    supplierPaidToday: st.supplierPayments, purchasesToday: st.purchasesPaid,
     cashIn: st.collected, cashOut: st.cashOut, netCash: st.netCash};
 }
-function dayCloseText() {
-  const d = dayCloseData(), st = d.st;
-  return [`إقفال اليوم — ${S.settings.shopName} (${fmtDateShort(Date.now())})`,
+function dayCloseText(key='today') {
+  const d = dayCloseData(key), st = d.st, info = d.info;
+  return [`${info.title} — ${S.settings.shopName} (${info.rangeText})`,
     `المبيعات: ${st.count} عملية · ${fmt(st.revenue)} درهم`,
     `تخلّص في الصندوق: ${fmt(d.cashIn)} درهم`,
-    `كريدي جديد اليوم: ${fmt(d.creditNew)} درهم`,
-    `المصاريف: ${fmt(st.expenses)} درهم`,
-    `تخليص ديون الموردين: ${fmt(d.supplierPaidToday)} درهم`,
-    `شراء مخلّص اليوم: ${fmt(d.purchasesToday)} درهم`,
-    `الصافي النقدي اليوم: ${fmt(d.cashIn - d.cashOut)} درهم`,
-    ...(profitHidden() ? [] : [`الربح ديال اليوم: ${fmt(st.profit)} درهم`]),
+    `كريدي جديد ${info.suffix}: ${fmt(d.creditNew)} درهم`,
+    `المصاريف ${info.suffix}: ${fmt(st.expenses)} درهم`,
+    `تخليص ديون الموردين ${info.suffix}: ${fmt(d.supplierPaid)} درهم`,
+    `شراء مخلّص ${info.suffix}: ${fmt(d.purchasesPaid)} درهم`,
+    `الصافي النقدي ${info.suffix}: ${fmt(d.netCash)} درهم`,
+    ...(profitHidden() ? [] : [`${info.profitLabel}: ${fmt(st.profit)} درهم`]),
     `باقي عند الزبناء: ${fmt(totalOutstanding())} درهم · مجموع عليك للموردين دابا: ${fmt(totalSupplierDebt())} درهم`].join('\n');
 }
-function openDayClose() {
-  const d = dayCloseData(), st = d.st;
+function openDayClose(key='today') {
+  const d = dayCloseData(key), st = d.st, info = d.info;
   const kv = (k,v,cls='') => `<div class="kv"><span class="k">${k}</span><span class="v ${cls}">${money(v)}</span></div>`;
-  openSheet('إقفال اليوم — ملخص الصندوق', `
-    <div class="muted small" style="margin-bottom:14px">${dayName(Date.now())} ${fmtDate(Date.now())} · ${esc(S.settings.shopName)}</div>
+  openSheet(info.title, `
+    <div class="muted small" style="margin-bottom:14px">${info.rangeText} · ${esc(S.settings.shopName)}</div>
     <div class="card" style="box-shadow:none">
-      <div class="kv"><span class="k">عمليات البيع اليوم</span><span class="v num">${st.count}</span></div>
+      <div class="kv"><span class="k">عمليات البيع ${info.suffix}</span><span class="v num">${st.count}</span></div>
       ${kv('مجموع المبيعات', st.revenue)}
       ${kv('تخلّص في الصندوق (نقداً + دفعات كريدي)', d.cashIn, 'pos')}
-      ${kv('كريدي جديد اليوم (باقي عند الزبناء)', d.creditNew)}
-      ${kv('المصاريف اليوم', st.expenses, 'neg')}
-      ${kv('تخليص ديون الموردين اليوم', d.supplierPaidToday, 'neg')}
-      ${kv('شراء مخلّص اليوم (خلّصتيه نهار الشراء)', d.purchasesToday, 'neg')}
-      <div class="total-line grand"><span>الصافي النقدي اليوم</span>
-        <span class="${d.cashIn-d.cashOut>=0?'pos':'neg'}">${money(d.cashIn - d.cashOut)}</span></div>
-      ${profitHidden() ? `<div class="kv"><span class="k">الربح ديال اليوم</span><span class="v">••••••</span></div>` : kv('الربح ديال اليوم', st.profit, st.profit>=0?'pos':'neg')}
+      ${kv(`كريدي جديد ${info.suffix} (باقي عند الزبناء)`, d.creditNew)}
+      ${kv(`المصاريف ${info.suffix}`, st.expenses, 'neg')}
+      ${kv(`تخليص ديون الموردين ${info.suffix}`, d.supplierPaid, 'neg')}
+      ${kv(`شراء مخلّص ${info.suffix} (تخلّص مع الشراء)`, d.purchasesPaid, 'neg')}
+      <div class="total-line grand"><span>الصافي النقدي ${info.suffix}</span>
+        <span class="${d.netCash>=0?'pos':'neg'}">${money(d.netCash)}</span></div>
+      ${profitHidden() ? `<div class="kv"><span class="k">${info.profitLabel}</span><span class="v">••••••</span></div>` : kv(info.profitLabel, st.profit, st.profit>=0?'pos':'neg')}
     </div>
     <div class="card" style="box-shadow:none;margin-top:12px">
       ${kv('مجموع باقي عند الزبناء (كريدي)', totalOutstanding())}
@@ -5303,10 +5337,10 @@ function openDayClose() {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px">
       <button class="btn btn-ghost" id="dcPrint">${icon('printer')} طبع</button>
       <a class="btn btn-primary" target="_blank" rel="noopener"
-        href="https://wa.me/?text=${encodeURIComponent(dayCloseText())}">${icon('whatsapp')} شارك الملخص في واتساب</a>
+        href="https://wa.me/?text=${encodeURIComponent(dayCloseText(key))}">${icon('whatsapp')} شارك الملخص في واتساب</a>
     </div>
     <div class="muted small" style="margin-top:10px;text-align:center;line-height:1.7">غادي يتحل واتساب وتختار شكون تصيفط ليه (راسك، شريكك ولا المحاسب)</div>`, (root) => {
-    $('#dcPrint',root).onclick = () => printHtml(dayClosePrintHtml());
+    $('#dcPrint',root).onclick = () => printHtml(dayClosePrintHtml(key));
   });
 }
 
@@ -5704,7 +5738,7 @@ function viewSettings(el) {
       <button class="btn btn-danger btn-block" id="clearDemo">${icon('trash')} مسح كلشي والبداية من الصفر</button>
       <div style="height:10px"></div>
       <button class="btn btn-ghost btn-block" id="toggleProfit">${icon(S.settings.hideProfit?'eye':'eyeOff')} ${S.settings.hideProfit?'إظهار الربح وثمن الشراء':'إخفاء الربح وثمن الشراء على البائع'}</button>
-      <p class="muted small" style="line-height:1.8">ملي الربح مخفي، ما كيبان لا في الرئيسية لا في المنتوجات لا في البيع لا في التقارير ولا في إقفال اليوم. الإظهار كيطلب رمز PIN إلا كان مفعّل.</p>
+      <p class="muted small" style="line-height:1.8">ملي الربح مخفي، ما كيبان لا في الرئيسية لا في المنتوجات لا في البيع لا في التقارير ولا في ملخص اليوم/الأسبوع/الشهر. الإظهار كيطلب رمز PIN إلا كان مفعّل.</p>
     </div>
 
     <div class="section-title">${icon('alert')} إعادة ضبط الجهاز</div>

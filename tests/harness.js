@@ -80,9 +80,9 @@ const tests=`
   ok('phone session blocked', Auth.current()===null && S.settings.authSession===null);
   ok('google pending', Auth.provider('google').pending===true);
   ok('facebook pending', Auth.provider('facebook').pending===true);
-  // إقفال اليوم + CSV + لائحة الشراء
+  // ملخص اليوم + CSV + لائحة الشراء
   const dc=dayCloseData(); ok('day close computes', typeof dc.cashIn==='number'&&dc.st.count>=1);
-  ok('day close text', dayCloseText().includes('إقفال اليوم'));
+  ok('day summary text title', dayCloseText().includes('ملخص اليوم')&&!dayCloseText().includes('إقفال اليوم'));
   ok('low stock text', lowStockListText().includes('لائحة الشراء'));
   ok('csv cell escape', csvCell('a"b')==='"a""b"');
   // إخفاء الربح على البائع في كل الشاشات
@@ -255,7 +255,7 @@ const tests=`
   S.purchases=savedPurchases; S.sales=savedSales;
   const wrapped=[{date:day,p:{id:'a',createdAt:1}},{date:day,p:{id:'b',createdAt:2}}].sort(byNewest);
   ok('wrapped events tie-break by createdAt', wrapped[0].p.id==='b');
-  // صافي نقدي موحّد: نفس أرقام فيديو حمزة (إقفال اليوم vs الفلوس والتقارير)
+  // صافي نقدي موحّد: نفس أرقام فيديو حمزة (ملخص الفترة vs الفلوس والتقارير)
   {
     const keep={sales:S.sales,purchases:S.purchases,supplierPayments:S.supplierPayments,
       expenses:S.expenses,payments:S.payments,returns:S.returns,customers:S.customers};
@@ -289,11 +289,36 @@ const tests=`
     ok('reports clear supplier debt label', elRep.innerHTML.includes('مجموع عليك للموردين دابا (كل الديون)')&&
       !elRep.innerHTML.includes('بدون الشراء')&&!elRep.innerHTML.includes('الصافي (المتخلّص'));
     const dcText=dayCloseText();
-    ok('day close text split supplier lines', dcText.includes('تخليص ديون الموردين: 570')&&
+    ok('day summary text split supplier lines', dcText.includes('ملخص اليوم')&&
+      dcText.includes('تخليص ديون الموردين اليوم: 570')&&
       dcText.includes('شراء مخلّص اليوم: 6,000')&&dcText.includes('مجموع عليك للموردين دابا: 0'));
-    ok('day close print split supplier lines', dayClosePrintHtml().includes('تخليص ديون الموردين اليوم')&&
-      dayClosePrintHtml().includes('شراء مخلّص اليوم (خلّصتيه نهار الشراء)')&&
+    ok('day summary print split supplier lines', dayClosePrintHtml().includes('ملخص اليوم')&&
+      dayClosePrintHtml().includes('تخليص ديون الموردين اليوم')&&
+      dayClosePrintHtml().includes('شراء مخلّص اليوم (تخلّص مع الشراء)')&&
       dayClosePrintHtml().includes('مجموع عليك للموردين دابا'));
+    // الملخص كيتبع الفترة المختارة: أسبوع/شهر/فترة مخصصة
+    const wk=dayCloseData('week');
+    ok('week summary equals report week', wk.info.title==='ملخص الأسبوع'&&wk.st.revenue===3960.50&&
+      wk.st.collected===3676.50&&wk.netCash===weekSt.netCash&&wk.creditNew===284&&wk.st.expenses===1065);
+    ok('week summary text/print labels', dayCloseText('week').includes('ملخص الأسبوع')&&
+      dayCloseText('week').includes('الصافي النقدي هاد الأسبوع')&&
+      !dayCloseText('week').includes('الصافي النقدي اليوم')&&
+      dayClosePrintHtml('week').includes('حركة الأسبوع')&&
+      dayClosePrintHtml('week').includes('المصاريف هاد الأسبوع'));
+    ok('reports button follows period', elRep.innerHTML.includes('ملخص الأسبوع')&&
+      !elRep.innerHTML.includes('إقفال اليوم'));
+    const mo=dayCloseData('month'), moSt=periodStats(mo.info.from,mo.info.to);
+    ok('month summary equals report month', mo.info.title==='ملخص الشهر'&&mo.netCash===moSt.netCash&&
+      mo.st.revenue===moSt.revenue&&dayCloseText('month').includes('الصافي النقدي هاد الشهر'));
+    UI.reportFrom=toDateInput(t0-3*86400000); UI.reportTo=toDateInput(t0);
+    const cu=dayCloseData('custom');
+    ok('custom summary title and numbers', cu.info.title==='ملخص هذه الفترة'&&cu.st.revenue===3960.50&&
+      cu.netCash===weekSt.netCash&&cu.creditNew===284);
+    ok('custom summary text with dates', dayCloseText('custom').includes('ملخص هذه الفترة')&&
+      dayCloseText('custom').includes('من ')&&dayCloseText('custom').includes('الصافي النقدي في هذه الفترة')&&
+      dayClosePrintHtml('custom').includes('حركة الفترة'));
+    UI.reportFrom=''; UI.reportTo=''; UI.reportPeriod='month';
+    ok('summary default is today', dayCloseData().info.title==='ملخص اليوم'&&summaryInfo().key==='today');
     Object.assign(S,keep);
   }
   const failed=T.filter(t=>!t[1]);
