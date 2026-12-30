@@ -398,8 +398,13 @@ button.row-item:active{transform:scale(.985)}
   display:flex;justify-content:space-between;gap:14px;color:var(--ink-3);font-size:.85rem;font-weight:600}
 .pdoc-foot b{color:var(--teal-800)}
 
-/* الوصل: عرض حراري 80mm، وكيبان مزيان حتى في A4 */
-.pdoc-receipt{width:100%;max-width:190mm;margin:0 auto;font-size:1.08rem}
+/* الوصل الحراري: عرض حقيقي 80mm (72mm صافي من بعد الهوامش) */
+.pdoc-receipt{width:72mm;max-width:72mm;margin:0 auto;font-size:.95rem}
+.pdoc-receipt-thermal .pdoc-logo{width:46px;height:46px}
+.pdoc-receipt-thermal .pdoc-table{font-size:.95rem}
+/* وصل A4 / PDF: وثيقة كاملة العرض مصممة للورقة */
+.pdoc-receipt-a4{width:100%;max-width:190mm;font-size:1.12rem}
+.pdoc-receipt-a4 .pdoc-table{font-size:1.12rem}
 .pdoc-receipt .pdoc-head{flex-direction:column;text-align:center;gap:7px;padding:16px 12px}
 .pdoc-receipt .pdoc-logo{width:64px;height:64px}
 .pdoc-receipt .pdoc-head-meta{margin:0;text-align:center;font-size:.85rem}
@@ -419,7 +424,7 @@ button.row-item:active{transform:scale(.985)}
   .topbar,.bottom-nav,.view,.toast-root,#sheetRoot,.fab,.splash,.lock-screen{display:none!important}
   .print-root{display:block}
   .pdoc{page-break-inside:avoid}
-  .pdoc-receipt{page:receipt}
+  .pdoc-receipt-thermal{page:receipt}
   .print-labels{gap:4mm}
   .print-labels .qr-label{border:1px solid #d8cba3;border-radius:3mm;padding:3mm;break-inside:avoid;page-break-inside:avoid}
   .print-labels.size-s{grid-template-columns:repeat(4,1fr)}

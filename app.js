@@ -167,7 +167,7 @@ function blankState() {
   return {
     version: 1,
     meta: { deviceId: 'dev-' + uid(), seeded: false, onboarded: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'pro', planSince: Date.now() },
-    settings: { shopName: 'حانوتي', ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: true, lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null },
+    settings: { shopName: 'حانوتي', ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: true, receiptPrintSize: 'thermal', lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null },
     products: [], customers: [], sales: [], purchases: [], adjustments: [],
     payments: [], expenses: [], returns: [], supplierPayments: []
   };
@@ -1229,14 +1229,24 @@ function openReceipt(saleId) {
       ${saleOutstanding(s)>0 ? `<div class="total-line"><span>باقي (كريدي)</span><span class="amber">${money(saleOutstanding(s))}</span></div>` : ''}
       <div class="tiny" style="text-align:center;margin-top:12px">شكراً على ثقتكم — ${esc(S.settings.shopName)}</div>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px">
+    <div class="field" style="margin-top:18px"><label>قياس طباعة الوصل</label>
+      <div class="seg" id="rcSize">
+        <button data-rcsize="thermal" class="${receiptPrintSize()==='thermal'?'active':''}">طابعة حرارية 80mm</button>
+        <button data-rcsize="a4" class="${receiptPrintSize()==='a4'?'active':''}">ورقة A4 / PDF</button>
+      </div>
+      <div class="hint">إلا كنتي غادي تحفظ PDF من التيليفون، اختار A4 — أندرويد ما فيهش قياس 80mm في الحفظ. الاختيار كيتحفظ للمرة الجاية.</div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
       <button class="btn btn-ghost" id="rcPrint">${icon('printer')} طبع</button>
       ${c?.phone ? `<a class="btn btn-primary" target="_blank" rel="noopener"
         href="https://wa.me/${waNumber(c.phone)}?text=${encodeURIComponent(receiptText(s))}">${icon('whatsapp')} صيفط واتساب</a>`
         : `<button class="btn btn-primary" id="rcDone">${icon('check')} صافي</button>`}
     </div>
   `, (root) => {
-    $('#rcPrint',root).onclick = () => printHtml(receiptPrintHtml(s), 'receipt');
+    $$('#rcSize button',root).forEach(b=>b.onclick=()=>{
+      S.settings.receiptPrintSize = b.dataset.rcsize; save();
+      $$('#rcSize button',root).forEach(x=>x.classList.toggle('active', x===b));
+    });
+    $('#rcPrint',root).onclick = () => printHtml(receiptPrintHtml(s), receiptPrintSize()==='a4' ? 'receipt-a4' : 'receipt');
     const done = $('#rcDone',root); if (done) done.onclick = closeSheet;
   });
 }
@@ -1253,8 +1263,9 @@ function receiptText(s) {
     `المجموع: ${fmt(saleNet(s))} درهم`,
     saleOutstanding(s)>0 ? `باقي: ${fmt(saleOutstanding(s))} درهم` : 'تخلّص كامل. شكراً!'].join('\n');
 }
+const receiptPrintSize = () => (S && S.settings && S.settings.receiptPrintSize === 'a4') ? 'a4' : 'thermal';
 function printHtml(html, kind) {
-  // قياس الصفحة على حساب الوثيقة: الوصل 80mm، الباقي A4
+  // قياس الصفحة على حساب الوثيقة: الوصل الحراري 80mm، وصل A4 والباقي A4
   let ps = document.getElementById('pageStyle');
   if (!ps) { ps = document.createElement('style'); ps.id = 'pageStyle'; document.head.appendChild(ps); }
   ps.textContent = kind === 'receipt'
@@ -1307,12 +1318,13 @@ function dayClosePrintHtml() {
       <span class="num">${fmtDateShort(Date.now())}</span></div>
   </div>`;
 }
-function receiptPrintHtml(s) {
+function receiptPrintHtml(s, size) {
+  size = size || receiptPrintSize();
   const c = s.customerId ? customerById(s.customerId) : null;
   const lines = s.items.map(l => { const q = l.qty - (l.returnedQty||0); return `<tr>
       <td class="lbl" style="color:var(--ink);font-weight:700">${esc(l.name)}</td>
       <td class="qty num">×${fmt(q)}</td>${pMoneyCell(l.sell*q)}</tr>`; }).join('');
-  return `<div class="pdoc pdoc-receipt" dir="rtl">
+  return `<div class="pdoc pdoc-receipt ${size==='a4'?'pdoc-receipt-a4':'pdoc-receipt-thermal'}" dir="rtl">
     ${printHeader(`وصل بيع <b>#${s.no}</b><br>${fmtDate(s.date)} · ${fmtTime(s.date)}${c ? `<br>الزبون: ${esc(c.name)}` : ''}`)}
     <table class="pdoc-table" style="margin-top:14px">
       <tr><th>المنتوج</th><th class="qty">الكمية</th><th class="val">المجموع</th></tr>
