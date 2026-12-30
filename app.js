@@ -1122,7 +1122,7 @@ function openReceipt(saleId) {
         : `<button class="btn btn-primary" id="rcDone">${icon('check')} صافي</button>`}
     </div>
   `, (root) => {
-    $('#rcPrint',root).onclick = () => printHtml(receiptPrintHtml(s));
+    $('#rcPrint',root).onclick = () => printHtml(receiptPrintHtml(s), 'receipt');
     const done = $('#rcDone',root); if (done) done.onclick = closeSheet;
   });
 }
@@ -1139,7 +1139,13 @@ function receiptText(s) {
     `المجموع: ${fmt(saleNet(s))} درهم`,
     saleOutstanding(s)>0 ? `باقي: ${fmt(saleOutstanding(s))} درهم` : 'تخلّص كامل. شكراً!'].join('\n');
 }
-function printHtml(html) {
+function printHtml(html, kind) {
+  // قياس الصفحة على حساب الوثيقة: الوصل 80mm، الباقي A4
+  let ps = document.getElementById('pageStyle');
+  if (!ps) { ps = document.createElement('style'); ps.id = 'pageStyle'; document.head.appendChild(ps); }
+  ps.textContent = kind === 'receipt'
+    ? '@page{size:80mm auto;margin:4mm}'
+    : '@page{size:A4;margin:12mm}';
   $('#printRoot').innerHTML = html;
   setTimeout(() => window.print(), 60);
 }
