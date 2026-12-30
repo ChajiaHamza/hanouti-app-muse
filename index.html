@@ -2770,6 +2770,8 @@ const ICONS = {
   gear:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>',
   lock:'<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.6"/>',
   shield:'<path d="M12 3 5 5.8v5.4c0 4.6 3 7.7 7 9.3 4-1.6 7-4.7 7-9.3V5.8L12 3Z"/><path d="m9 11.8 2.2 2.2L15.5 9.7"/>',
+  mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/>',
   phone:'<path d="M5 3.5h4l1.8 5-2.3 1.8a13 13 0 0 0 5.2 5.2l1.8-2.3 5 1.8v4a2 2 0 0 1-2.2 2C10 20.3 3.7 14 3 5.7a2 2 0 0 1 2-2.2Z"/>',
   whatsapp:'<path d="M12 3.5a8.5 8.5 0 0 0-7.3 12.8L3.5 20.5l4.3-1.1A8.5 8.5 0 1 0 12 3.5Z"/><path d="M9 8.8c.3 2.6 3.6 5.9 6.2 6.2l1-1.6-2.5-1.2-1 .8a6.3 6.3 0 0 1-2.1-2.1l.8-1L10.2 7.4 9 8.8Z"/>',
   trash:'<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/><path d="M10 11v6M14 11v6"/>',
@@ -2896,7 +2898,7 @@ function blankState() {
   return {
     version: 1,
     meta: { deviceId: 'dev-' + uid(), seeded: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'pro', planSince: Date.now() },
-    settings: { shopName: 'حانوتي', ownerName: '', currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: false, lastBackupAt: null, pinFails: 0, pinLockedUntil: 0 },
+    settings: { shopName: 'حانوتي', ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: false, lastBackupAt: null, pinFails: 0, pinLockedUntil: 0 },
     products: [], customers: [], sales: [], purchases: [], adjustments: [],
     payments: [], expenses: [], returns: []
   };
@@ -4468,6 +4470,21 @@ function viewSettings(el) {
       <button class="btn btn-primary btn-block" id="saveSettings">${icon('check')} حفظ</button>
     </div>
 
+
+    <div class="section-title">${icon('user')} الحساب ديالك</div>
+    <div class="card">
+      <div class="field"><label>الإيميل</label>
+        <input class="input" id="setEmail" type="email" dir="ltr" style="text-align:left" placeholder="name@example.com" value="${esc(S.settings.accountEmail||'')}"></div>
+      <div class="field"><label>رقم الهاتف</label>
+        <input class="input num" id="setPhone" type="tel" dir="ltr" style="text-align:left" placeholder="06XXXXXXXX" value="${esc(S.settings.accountPhone||'')}"></div>
+      <button class="btn btn-primary btn-block" id="saveAccount">${icon('check')} حفظ الإيميل والرقم</button>
+      <div class="kv" style="margin-top:14px"><span class="k">كلمة سر الحساب</span>
+        <span class="v">${S.settings.accountPassHash
+          ? '<span class="badge green">مديورة</span>' : '<span class="badge amber">ما مديوراش</span>'}</span></div>
+      <button class="btn btn-ghost btn-block" id="changePass">${icon('lock')} ${S.settings.accountPassHash?'بدّل كلمة السر':'دير كلمة سر للحساب'}</button>
+      <p class="muted small" style="line-height:1.8;margin-bottom:0">هاد المعلومات ديال حسابك نتا، وكتبقى محفوظة غير في هاد الجهاز دابا. ملي تتفعّل المزامنة بين الهواتف في الخطط الجاية، غادي تولي هي باش تدخل لحسابك من أي تلفون. كلمة السر كتخزن مشفّرة وما كتبان حتى لشي حد.</p>
+    </div>
+
     <div class="section-title">${icon('shield')} الخصوصية والأمان</div>
     <div class="card">
       <div class="kv"><span class="k">قفل التطبيق بـ PIN</span>
@@ -4524,6 +4541,16 @@ function viewSettings(el) {
     S.settings.ownerName = $('#setOwner',el).value.trim();
     save(); render(); toast('تحفظات الإعدادات');
   };
+
+  $('#saveAccount',el).onclick = () => {
+    const email = $('#setEmail',el).value.trim();
+    const phone = $('#setPhone',el).value.trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return toast('الإيميل ما صحيحش', 'error');
+    if (phone && !/^[+0-9][0-9\s-]{7,}$/.test(phone)) return toast('رقم الهاتف ما صحيحش', 'error');
+    S.settings.accountEmail = email; S.settings.accountPhone = phone;
+    save(); render(); toast('تحفظ الإيميل والرقم');
+  };
+  $('#changePass',el).onclick = () => openAccountPassword();
   $('#setPin',el).onclick = () => openPinSetup();
   $('#removePin',el).onclick = async () => {
     const ok = await confirmDialog({title:'تحييد القفل؟', danger:true, confirmText:'أييه، حيّدو',
@@ -4537,12 +4564,40 @@ function viewSettings(el) {
     const ok = await confirmDialog({title:'مسح كلشي؟', danger:true, confirmText:'أييه، مسح كلشي',
       body:'غادي يتمسحو المنتوجات، الزبناء، المبيعات وكل السجلات من هاد الجهاز. إلا ما عندكش نسخة احتياطية، ما غاديش تقدر ترجعهم.'});
     if (!ok) return;
-    const keep = {shopName:S.settings.shopName, ownerName:S.settings.ownerName,
+    const keep = {shopName:S.settings.shopName, ownerName:S.settings.ownerName, accountEmail:S.settings.accountEmail, accountPhone:S.settings.accountPhone, accountPassHash:S.settings.accountPassHash, accountPassSalt:S.settings.accountPassSalt,
       pinHash:S.settings.pinHash, pinSalt:S.settings.pinSalt, plan:S.meta.plan};
     S = blankState();
     Object.assign(S.settings, keep); S.meta.plan = keep.plan; S.meta.seeded = true;
     UI.cart = []; save(); go('home'); toast('تمسح كلشي — مرحبا بيك في حانوتك الجديد');
   };
+}
+
+function openAccountPassword() {
+  const has = !!S.settings.accountPassHash;
+  openSheet(has ? 'تبديل كلمة سر الحساب' : 'كلمة سر الحساب', `
+    ${has ? `<div class="field"><label>كلمة السر الحالية *</label>
+      <input class="input" id="passCur" type="password" autocomplete="current-password"></div>` : ''}
+    <div class="field"><label>كلمة السر الجديدة * (8 حروف على الأقل)</label>
+      <input class="input" id="passNew" type="password" autocomplete="new-password"></div>
+    <div class="field"><label>عاود كلمة السر الجديدة *</label>
+      <input class="input" id="passNew2" type="password" autocomplete="new-password"></div>
+    <div class="warn-box">${icon('alert')}<span>خلّي كلمة السر في بالك ولا كتبها في بلاصة آمنة — هي اللي غادي تدخل بيها لحسابك ملي تتفعّل المزامنة.</span></div>
+    <button class="btn btn-primary btn-block" id="savePass">${icon('lock')} ${has?'بدّل كلمة السر':'حفظ كلمة السر'}</button>
+  `, (root) => {
+    $('#savePass',root).onclick = async () => {
+      if (has) {
+        const cur = $('#passCur',root).value;
+        if ((await hashPin(cur, S.settings.accountPassSalt)) !== S.settings.accountPassHash)
+          return toast('كلمة السر الحالية غلط', 'error');
+      }
+      const n1 = $('#passNew',root).value, n2 = $('#passNew2',root).value;
+      if (n1.length < 8) return toast('كلمة السر خاصها 8 حروف على الأقل', 'error');
+      if (n1 !== n2) return toast('كلمتي السر ما متطابقينش', 'error');
+      S.settings.accountPassSalt = randomSalt();
+      S.settings.accountPassHash = await hashPin(n1, S.settings.accountPassSalt);
+      save(); closeSheet(); render(); toast(has ? 'تبدلات كلمة السر' : 'تحفظات كلمة سر الحساب');
+    };
+  });
 }
 function openPinSetup() {
   openSheet('قفل التطبيق', `
