@@ -518,3 +518,7 @@ svg.ic{stroke-width:1.8;vertical-align:middle}
 .auth-btn>svg{width:22px;height:22px}
 .badge svg{width:14px;height:14px;vertical-align:-2px}
 .chip svg{width:16px;height:16px;vertical-align:-3px}
+
+.row-open{flex:1;display:flex;align-items:center;gap:12px;min-width:0;text-align:start;background:none;border:none;font:inherit;cursor:pointer;padding:0}
+.add-stock-btn{flex:none}
+.pick-item.out{opacity:.8}

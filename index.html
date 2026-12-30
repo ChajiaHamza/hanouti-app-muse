@@ -531,6 +531,10 @@ svg.ic{stroke-width:1.8;vertical-align:middle}
 .auth-btn>svg{width:22px;height:22px}
 .badge svg{width:14px;height:14px;vertical-align:-2px}
 .chip svg{width:16px;height:16px;vertical-align:-3px}
+
+.row-open{flex:1;display:flex;align-items:center;gap:12px;min-width:0;text-align:start;background:none;border:none;font:inherit;cursor:pointer;padding:0}
+.add-stock-btn{flex:none}
+.pick-item.out{opacity:.8}
 </style>
 </head>
 <body>
@@ -3438,11 +3442,14 @@ function viewHome(el) {
         href="https://wa.me/?text=${encodeURIComponent(lowStockListText())}">${icon('whatsapp')} لائحة الشراء</a>
       <button class="link-btn" data-go="purchase">دخّل سلعة</button></div>
       <div class="list">${low.slice(0,4).map(p=>`
-        <button class="row-item" data-product="${p.id}">${thumbHtml(p)}
-          <span class="row-main"><span class="row-title">${esc(p.name)}</span>
-          <span class="row-sub">بقات <b class="num">${fmt(p.qty)}</b> ${esc(p.unit)} — الحد <span class="num">${fmt(p.threshold)}</span></span></span>
-          <span class="badge ${p.qty<=0?'red':'amber'}">${p.qty<=0?'سالات':'قربات تسالي'}</span>
-        </button>`).join('')}</div>` : ''}
+        <div class="row-item">
+          <button class="row-open" data-product="${p.id}">${thumbHtml(p)}
+            <span class="row-main"><span class="row-title">${esc(p.name)}</span>
+            <span class="row-sub">بقات <b class="num">${fmt(p.qty)}</b> ${esc(p.unit)} — الحد <span class="num">${fmt(p.threshold)}</span></span></span>
+            <span class="badge ${p.qty<=0?'red':'amber'}">${p.qty<=0?'سالات':'قربات تسالي'}</span>
+          </button>
+          <button class="btn btn-amber btn-sm add-stock-btn" data-addstock="${p.id}">${icon('plus')} زيد</button>
+        </div>`).join('')}</div>` : ''}
 
     <div class="section-title">${icon('receipt')} آخر المبيعات
       <span class="spacer"></span><button class="link-btn" data-go="archive">الأرشيف كامل</button></div>
@@ -3458,6 +3465,7 @@ function viewHome(el) {
   bindGo(el);
   $('#dayCloseBtn', el).onclick = () => openDayClose();
   $$('[data-product]', el).forEach(b => b.onclick = () => openProductDetail(b.dataset.product));
+  $$('[data-addstock]', el).forEach(b => b.onclick = () => openQuickStockIn(productById(b.dataset.addstock)));
   $$('[data-sale]', el).forEach(b => b.onclick = () => openSaleDetail(b.dataset.sale));
 }
 function lowStockListText() {
@@ -3511,16 +3519,19 @@ function viewProducts(el) {
     </div>
     <div style="height:14px"></div>
     ${list.length ? `<div class="list">${list.map(p=>`
-      <button class="row-item" data-product="${p.id}">${thumbHtml(p)}
-        <span class="row-main">
-          <span class="row-title">${esc(p.name)}</span>
-          <span class="row-sub"><span class="code-chip">${p.code}</span> · شراء <span class="num">${pFmt(p.buy)}</span> · ربح <span class="num pos">${pFmt(p.sell-p.buy)}</span> د.م. ${expiryBadge(p)}</span>
-        </span>
-        <span class="row-end"><span class="row-amount">${money(p.sell)}</span>
-          <div>${p.qty<=0 ? '<span class="badge red">سالات</span>'
-            : p.qty<=p.threshold ? `<span class="badge amber">بقات ${fmt(p.qty)} ${esc(p.unit)}</span>`
-            : `<span class="badge teal">${fmt(p.qty)} ${esc(p.unit)}</span>`}</div></span>
-      </button>`).join('')}</div>`
+      <div class="row-item">
+        <button class="row-open" data-product="${p.id}">${thumbHtml(p)}
+          <span class="row-main">
+            <span class="row-title">${esc(p.name)}</span>
+            <span class="row-sub"><span class="code-chip">${p.code}</span> · شراء <span class="num">${pFmt(p.buy)}</span> · ربح <span class="num pos">${pFmt(p.sell-p.buy)}</span> د.م. ${expiryBadge(p)}</span>
+          </span>
+          <span class="row-end"><span class="row-amount">${money(p.sell)}</span>
+            <div>${p.qty<=0 ? '<span class="badge red">سالات</span>'
+              : p.qty<=p.threshold ? `<span class="badge amber">بقات ${fmt(p.qty)} ${esc(p.unit)}</span>`
+              : `<span class="badge teal">${fmt(p.qty)} ${esc(p.unit)}</span>`}</div></span>
+        </button>
+        ${p.qty<=p.threshold ? `<button class="btn btn-amber btn-sm add-stock-btn" data-addstock="${p.id}">${icon('plus')} زيد</button>` : ''}
+      </div>`).join('')}</div>`
     : `<div class="card">${emptyState('box','ما كاين حتى منتوج','زيد أول منتوج وغادي يتولد ليه QR خاص بيه.',
         `<button class="btn btn-primary" id="addFirst">${icon('plus')} زيد منتوج</button>`)}</div>`}
     <button class="fab" id="addProduct">${icon('plus')} منتوج جديد</button>`;
@@ -3533,6 +3544,7 @@ function viewProducts(el) {
   const af = $('#addFirst', el); if (af) af.onclick = () => openProductForm();
   $('#labelsBtn', el).onclick = () => go('labels');
   $$('[data-product]', el).forEach(b => b.onclick = () => openProductDetail(b.dataset.product));
+  $$('[data-addstock]', el).forEach(b => b.onclick = () => openQuickStockIn(productById(b.dataset.addstock)));
 }
 
 function compressPhoto(file) {
@@ -3551,6 +3563,96 @@ function compressPhoto(file) {
     img.src = URL.createObjectURL(file);
   });
 }
+
+/* ---------- زيد السلعة لمنتوج موجود (دخول سريع مسجل) ---------- */
+function quickStockIn(productId, {qty, buy, supplier='', paid, date, note=''} = {}) {
+  const p = productById(productId);
+  if (!p || p.deleted) return {error:'المنتوج ما كاينش'};
+  const q = parseFloat(String(qty).replace(',', '.'));
+  if (!(q > 0)) return {error:'دخّل الكمية اللي دخلت'};
+  const b = buy === undefined || buy === '' || buy === null ? p.buy : parseFloat(buy);
+  if (!(b >= 0)) return {error:'دخّل ثمن الشراء'};
+  const sup = String(supplier || '').trim();
+  const total = round2(q * b);
+  let paidAmt = paid === undefined || paid === '' || paid === null ? total : parseFloat(paid);
+  if (isNaN(paidAmt)) paidAmt = total;
+  paidAmt = Math.min(total, Math.max(0, round2(paidAmt)));
+  if (!sup) paidAmt = total; // بلا مورد ما كاينش دين يتتبع
+  const item = {productId:p.id, code:p.code, name:p.name, qty:round2(q), buy:round2(b)};
+  p.qty = round2(p.qty + q); p.buy = round2(b); stamp(p);
+  const purchase = newRec({supplier:sup, date: date || Date.now(), items:[item],
+    total, paid:paidAmt, note:String(note||'').trim()});
+  S.purchases.push(purchase);
+  save();
+  return {ok:true, purchase, product:p};
+}
+function openQuickStockIn(p, onDone) {
+  if (!p) return;
+  const suppliers = [...new Set(S.purchases.map(x=>x.supplier).filter(Boolean))];
+  const hidden = profitHidden();
+  openSheet('زيد السلعة', `
+    <div style="display:flex;gap:12px;align-items:center;margin-bottom:16px">
+      ${thumbHtml(p)}
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:900;font-size:1.05rem">${esc(p.name)}</div>
+        <div class="muted small"><span class="code-chip">${p.code}</span> · عندك دابا <b class="num">${fmt(p.qty)}</b> ${esc(p.unit)}${p.qty<=0?' · <span class="badge red">سالات</span>':''}</div>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>الكمية اللي دخلت (${esc(p.unit)}) *</label>
+        <input class="input num" id="qsQty" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
+      ${hidden
+        ? `<div class="field"><label>ثمن الشراء</label>
+             <div class="info-box" style="margin:0">${icon('lock')}<span>مخفي — غادي يبقى ثمن الشراء الحالي.</span></div></div>`
+        : `<div class="field"><label>ثمن الشراء للوحدة (د.م.)</label>
+             <input class="input num" id="qsBuy" type="number" inputmode="decimal" min="0" step="0.01" value="${p.buy}"></div>`}
+    </div>
+    <div class="field-row">
+      <div class="field"><label>المورد (اختياري)</label>
+        <input class="input" id="qsSupplier" list="qsSuppliers" placeholder="اسم المورد">
+        <datalist id="qsSuppliers">${suppliers.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div>
+      <div class="field"><label>التاريخ</label>
+        <input class="input" id="qsDate" type="date" value="${toDateInput(Date.now())}"></div>
+    </div>
+    <div class="total-line grand"><span>مجموع الشراء</span><span id="qsTotal">${money(0)}</span></div>
+    <div class="field" style="margin-top:10px"><label>شحال خلّصتي المورد دابا؟</label>
+      <input class="input num" id="qsPaid" type="number" inputmode="decimal" min="0" step="any" placeholder="كامل">
+      <div class="hint" id="qsHint">إلا خليتيه خاوي، غادي يتحسب مخلّص كامل. بلا مورد ما كيتسجل حتى دين.</div></div>
+    <button class="btn btn-amber btn-block" id="qsSave">${icon('truck')} زيد السلعة في المخزون</button>
+    <div class="hint" style="text-align:center;margin-top:8px">غادي تتسجل في الأرشيف كدخول سلعة، ماشي تعديل صامت للكمية.</div>
+  `, (root) => {
+    const upd = () => {
+      const q = parseFloat($('#qsQty',root).value) || 0;
+      const b = hidden ? p.buy : (parseFloat($('#qsBuy',root).value) || 0);
+      const total = round2(q * b);
+      $('#qsTotal',root).textContent = money(total);
+      const paidRaw = parseFloat($('#qsPaid',root).value);
+      const sup = $('#qsSupplier',root).value.trim();
+      $('#qsHint',root).innerHTML = (!sup)
+        ? 'بلا مورد ما كيتسجل حتى دين — غادي يتحسب مخلّص كامل.'
+        : (!isNaN(paidRaw) && paidRaw < total)
+          ? `غادي يبقى عليك <b class="num">${fmt(total - Math.max(0,paidRaw))}</b> درهم دين لـ${esc(sup)}.`
+          : 'إلا خليتيه خاوي، غادي يتحسب مخلّص كامل.';
+    };
+    ['qsQty','qsPaid','qsSupplier', ...(hidden?[]:['qsBuy'])].forEach(id => $('#'+id,root).oninput = upd);
+    upd();
+    setTimeout(() => $('#qsQty',root)?.focus(), 60);
+    $('#qsSave',root).onclick = () => {
+      const r = quickStockIn(p.id, {
+        qty: $('#qsQty',root).value,
+        buy: hidden ? undefined : $('#qsBuy',root).value,
+        supplier: $('#qsSupplier',root).value,
+        paid: $('#qsPaid',root).value,
+        date: fromDateInput($('#qsDate',root).value || toDateInput(Date.now())),
+      });
+      if (r.error) return toast(r.error, 'error');
+      closeSheet(); render();
+      toast(`تزادت السلعة — ولات عندك ${fmt(p.qty)} ${p.unit} من «${p.name}»`);
+      if (onDone) onDone();
+    };
+  });
+}
+
 function openProductForm(existing=null) {
   const p = existing || {name:'', category:'مواد غذائية', buy:'', sell:'', qty:'', threshold:5, unit:'قطعة', photo:null, barcode:'', expiry:null};
   const cats = [...new Set(['مواد غذائية','ألبان','نظافة','مشروبات','حلويات','أخرى',
@@ -3586,8 +3688,9 @@ function openProductForm(existing=null) {
     <div class="field-row">
       <div class="field"><label>${existing ? 'الكمية الحالية' : 'الكمية اللي عندك دابا'}</label>
         <input class="input num" id="fQty" type="number" inputmode="decimal" min="0" step="any" value="${p.qty}"
-          ${existing ? 'disabled' : ''}>
-        ${existing ? '<div class="hint">الكمية كتبدل غير بالبيع، الشراء ولا الجرد — باش يبقى كلشي مسجل.</div>' : ''}</div>
+          ${existing ? 'readonly style="cursor:pointer" title="ضغط باش تزيد السلعة"' : ''}>
+        ${existing ? `<button type="button" class="btn btn-amber btn-sm btn-block" id="fAddStock" style="margin-top:8px">${icon('truck')} زيد السلعة</button>
+        <div class="hint">سالات ولا قربات؟ ضغط على الكمية ولا على «زيد السلعة» ودخّل اللي جاك — بلا ما تعاود تخلق المنتوج.</div>` : ''}</div>
       <div class="field"><label>نبّهني ملي تبقى</label>
         <input class="input num" id="fThr" type="number" inputmode="decimal" min="0" step="any" value="${p.threshold}">
         <div class="hint">إلا وصلات الكمية لهاد الحد، غادي يطلع ليك تنبيه.</div></div>
@@ -3617,31 +3720,39 @@ function openProductForm(existing=null) {
       photo = await compressPhoto(f);
       $('#photoPrev',root).innerHTML = photo ? `<img src="${photo}" alt="">` : '';
     };
-    $('#saveProduct',root).onclick = () => {
+    const saveEdits = (silent=false) => {
       const name = $('#fName',root).value.trim();
       const buy = parseFloat($('#fBuy',root).value), sell = parseFloat($('#fSell',root).value);
-      if (!name) return toast('دخّل اسم المنتوج', 'error');
-      if (!(buy >= 0) || !(sell > 0)) return toast('دخّل ثمن الشراء والبيع', 'error');
+      if (!name) { toast('دخّل اسم المنتوج', 'error'); return false; }
+      if (!(buy >= 0) || !(sell > 0)) { toast('دخّل ثمن الشراء والبيع', 'error'); return false; }
       const barcode = $('#fBarcode',root).value.replace(/\D/g,'');
-      if (barcode && (barcode.length < 8 || barcode.length > 14))
-        return toast('باركود المصنع خاصو يكون بين 8 و14 رقم', 'error');
-      if (barcode && activeProducts().some(x => x.barcode === barcode && x.id !== existing?.id))
-        return toast('هاد الباركود مسجل عند منتوج آخر', 'error');
+      if (barcode && (barcode.length < 8 || barcode.length > 14)) {
+        toast('باركود المصنع خاصو يكون بين 8 و14 رقم', 'error'); return false; }
+      if (barcode && activeProducts().some(x => x.barcode === barcode && x.id !== existing?.id)) {
+        toast('هاد الباركود مسجل عند منتوج آخر', 'error'); return false; }
       const expiryVal = $('#fExpiry',root).value;
       const data = {name, category: $('#fCat',root).value.trim() || 'أخرى', unit: $('#fUnit',root).value,
         buy: round2(buy), sell: round2(sell), threshold: Math.max(0, parseFloat($('#fThr',root).value)||0), photo,
         barcode, expiry: expiryVal ? fromDateInput(expiryVal) : null};
       if (existing) {
         Object.assign(existing, data); stamp(existing);
-        toast('تبدّل المنتوج');
+        if (!silent) toast('تبدّل المنتوج');
       } else {
         const np = newRec({...data, code: nextProductCode(),
           qty: Math.max(0, parseFloat($('#fQty',root).value)||0), deleted:false});
         S.products.push(np);
         toast(`تزاد «${name}» بالكود ${np.code}`);
       }
-      save(); closeSheet(); render();
+      save();
+      if (!silent) { closeSheet(); render(); }
+      return true;
     };
+    $('#saveProduct',root).onclick = () => saveEdits();
+    if (existing) {
+      const goAdd = () => { if (saveEdits(true)) openQuickStockIn(existing, () => openProductDetail(existing.id)); };
+      $('#fAddStock',root).onclick = goAdd;
+      $('#fQty',root).onclick = goAdd;
+    }
   });
 }
 function openProductDetail(id) {
@@ -3650,7 +3761,7 @@ function openProductDetail(id) {
     .reduce((x,l)=>x+l.qty-(l.returnedQty||0),0),0);
   const history = [
     ...S.purchases.flatMap(pu => pu.items.filter(l=>l.productId===id)
-      .map(l=>({date:pu.date, txt:`دخول سلعة من ${pu.supplier}`, delta:'+'+fmt(l.qty), cls:'pos'}))),
+      .map(l=>({date:pu.date, txt:`دخول سلعة${pu.supplier ? ' من ' + pu.supplier : ''}`, delta:'+'+fmt(l.qty), cls:'pos'}))),
     ...S.adjustments.filter(a=>a.productId===id)
       .map(a=>({date:a.date, txt:`${a.reason}${a.note?' — '+a.note:''}`, delta:(a.delta>0?'+':'')+fmt(a.delta), cls:a.delta>=0?'pos':'neg'})),
     ...S.sales.flatMap(s => s.items.filter(l=>l.productId===id)
@@ -3687,14 +3798,19 @@ function openProductDetail(id) {
         <div class="kv"><span class="k">${esc(h.txt)}<div class="tiny">${relDay(h.date)}</div></span>
         <span class="v num ${h.cls}">${h.delta}</span></div>`).join('')}</div>` : ''}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px">
+      <button class="btn btn-amber" id="pdAddStock">${icon('truck')} زيد السلعة</button>
       <button class="btn btn-primary" id="pdSell">${icon('scan')} بيع</button>
       <button class="btn btn-ghost" id="pdEdit">${icon('edit')} تعديل</button>
       <button class="btn btn-ghost" id="pdLabel">${icon('printer')} ملصق QR</button>
-      <button class="btn btn-danger" id="pdDelete">${icon('trash')} حذف</button>
+      <button class="btn btn-danger" id="pdDelete" style="grid-column:1/-1">${icon('trash')} حذف</button>
     </div>
   `, (root) => {
     $('#pdEdit',root).onclick = () => openProductForm(p);
-    $('#pdSell',root).onclick = () => { addToCart(p.id, 1); closeSheet(); go('sell'); };
+    $('#pdAddStock',root).onclick = () => openQuickStockIn(p, () => openProductDetail(p.id));
+    $('#pdSell',root).onclick = () => {
+      if (p.qty <= 0) return openQuickStockIn(p, () => openProductDetail(p.id));
+      addToCart(p.id, 1); closeSheet(); go('sell');
+    };
     $('#pdLabel',root).onclick = () => { UI.labelSel = {[p.id]: 6}; closeSheet(); go('labels'); };
     $('#pdDelete',root).onclick = async () => {
       const ok = await confirmDialog({title:'حذف المنتوج؟', danger:true, confirmText:'أييه، حذف',
@@ -3753,7 +3869,8 @@ function viewSell(el) {
   q.onkeydown = (e) => {
     if (e.key !== 'Enter') return;
     const p = findByAnyCode(q.value);
-    if (p) { addToCart(p.id); q.value=''; renderSellResults(el,''); renderCart(el); toast(`تزاد «${p.name}»`); }
+    if (p && p.qty <= 0) { q.value=''; openQuickStockIn(p, () => { renderSellResults(el,''); renderCart(el); }); }
+    else if (p) { addToCart(p.id); q.value=''; renderSellResults(el,''); renderCart(el); toast(`تزاد «${p.name}»`); }
   };
   $('#scanBtn', el).onclick = () => startScanner(el);
 }
@@ -3764,12 +3881,12 @@ function renderSellResults(el, query) {
     <button class="pick-item ${p.qty<=0?'out':''}" data-add="${p.id}">
       <div class="pn">${esc(p.name)}</div>
       <div class="pp">${money(p.sell)}</div>
-      <div class="tiny">${p.qty<=0?'سالات':`بقات ${fmt(p.qty)} ${esc(p.unit)}`} · ${p.code}</div>
+      <div class="tiny">${p.qty<=0?'سالات — ضغط باش تزيد السلعة':`بقات ${fmt(p.qty)} ${esc(p.unit)}`} · ${p.code}</div>
     </button>`).join('')}</div>`
     : `<div class="card">${emptyState('search','ما لقينا والو','جرّب اسم آخر ولا زيد المنتوج من صفحة المنتوجات.')}</div>`;
   $$('[data-add]', box).forEach(b => b.onclick = () => {
     const p = productById(b.dataset.add);
-    if (p.qty <= 0) return toast(`«${p.name}» سالات من المخزون`, 'error');
+    if (p.qty <= 0) return openQuickStockIn(p, () => { renderSellResults(el, query); renderCart(el); });
     addToCart(p.id); renderCart(el); toast(`تزاد «${p.name}» في السلة`);
   });
 }
@@ -3868,7 +3985,8 @@ async function startScanner(el) {
         if (raw && (raw !== lastCode || Date.now() - lastAt > 1800)) {
           lastCode = raw; lastAt = Date.now();
           const p = findByAnyCode(raw);
-          if (p) { addToCart(p.id); renderCart(el); toast(`تزاد «${p.name}»`); }
+          if (p && p.qty <= 0) { stop(); openQuickStockIn(p); }
+          else if (p) { addToCart(p.id); renderCart(el); toast(`تزاد «${p.name}»`); }
           else toast(`هاد الكود (${raw}) ما معروفش — زيدو كباركود في صفحة المنتوج`, 'error');
         }
       }
@@ -4434,7 +4552,7 @@ function viewPurchase(el) {
     ${S.purchases.length ? `<div class="section-title">آخر المشتريات</div>
       <div class="list">${[...S.purchases].sort((a,b)=>b.date-a.date).slice(0,5).map(pu=>`
         <div class="row-item"><span class="thumb-ph">${icon('truck')}</span>
-          <span class="row-main"><span class="row-title">${esc(pu.supplier)}</span>
+          <span class="row-main"><span class="row-title">${esc(pu.supplier || 'بلا مورد')}</span>
           <span class="row-sub">${relDay(pu.date)} · ${pu.items.map(l=>esc(l.name)+' ×'+fmt(l.qty)).join('، ')}</span></span>
           <span class="row-end"><span class="row-amount">${money(pu.total)}</span>
           ${purchaseOutstanding(pu) > 0 ? `<div><span class="badge amber">باقي ${fmt(purchaseOutstanding(pu))} د.م.</span></div>` : ''}</span></div>`).join('')}</div>` : ''}`;
@@ -4792,7 +4910,7 @@ function viewArchive(el) {
     const when = `${relDay(e.date)} · ${fmtTime(e.date)}`;
     if (e.type==='sale') return saleRow(e.s);
     if (e.type==='purchase') return `<div class="row-item"><span class="thumb-ph">${icon('truck')}</span>
-      <span class="row-main"><span class="row-title">شراء من ${esc(e.pu.supplier)}</span>
+      <span class="row-main"><span class="row-title">شراء${e.pu.supplier ? ' من ' + esc(e.pu.supplier) : ' (بلا مورد)'}</span>
       <span class="row-sub">${when} · ${e.pu.items.map(l=>esc(l.name)+' ×'+fmt(l.qty)).join('، ')}</span></span>
       <span class="row-end"><span class="row-amount">${money(e.pu.total)}</span>
       ${purchaseOutstanding(e.pu) > 0 ? `<div><span class="badge amber">باقي ${fmt(purchaseOutstanding(e.pu))} د.م.</span></div>` : ''}</span></div>`;
