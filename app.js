@@ -1131,9 +1131,9 @@ function openQuickStockIn(p, onDone) {
   });
 }
 
-function openProductForm(existing=null) {
+function openProductForm(existing=null, opts={}) {
   if (!existing) { const lim = canAddProduct(); if (!lim.ok) { planLimitDialog(lim.error); return; } }
-  const p = existing || {name:'', category:'مواد غذائية', buy:'', sell:'', qty:'', threshold:5, unit:'قطعة', photo:null, barcode:'', expiry:null};
+  const p = existing || {name: opts.prefillName || '', category:'مواد غذائية', buy:'', sell:'', qty:'', threshold:5, unit:'قطعة', photo:null, barcode:'', expiry:null};
   const cats = [...new Set(['مواد غذائية','ألبان','نظافة','مشروبات','حلويات','أخرى',
     ...activeProducts().map(x=>x.category)])];
   let photo = p.photo;
@@ -1226,9 +1226,12 @@ function openProductForm(existing=null) {
       }
       save();
       if (!silent) { closeSheet(); render(); }
-      return true;
+      return existing ? existing.id : S.products[S.products.length-1].id;
     };
-    $('#saveProduct',root).onclick = () => saveEdits();
+    $('#saveProduct',root).onclick = () => {
+      const savedId = saveEdits();
+      if (savedId && opts.onSaved) opts.onSaved(savedId);
+    };
     if (existing) {
       const goAdd = () => { if (saveEdits(true)) openQuickStockIn(existing, () => openProductDetail(existing.id)); };
       $('#fAddStock',root).onclick = goAdd;
@@ -1977,14 +1980,21 @@ function openProductPicker(currentId, onPick) {
   openSheet('اختار المنتوج', `
     <div class="search-bar">${icon('search')}
       <input id="pickQ" type="search" placeholder="قلّب بالاسم ولا بالكود HNT-…"></div>
-    <div style="height:12px"></div>
+    <button class="btn btn-amber btn-block" id="pickNew" style="margin:12px 0">${icon('plus')} منتوج جديد — ما كاينش في اللائحة؟ زيدو هنا</button>
     <div class="list picker-list" id="pickList"></div>`, (root) => {
+    const createNew = (name='') => openProductForm(null, {
+      prefillName: name.trim(),
+      onSaved: (id) => onPick(id)});
+    $('#pickNew', root).onclick = () => createNew($('#pickQ', root).value);
     const draw = (q='') => {
       const list = activeProducts().filter(x => productMatches(x, q))
         .sort((a,b)=>a.name.localeCompare(b.name,'ar'));
       $('#pickList', root).innerHTML = list.length ? list.map(rowHtml).join('')
-        : `<div class="card">${emptyState('box','ما لقينا حتى منتوج','جرّب اسم آخر ولا كود آخر.')}</div>`;
+        : `<div class="card">${emptyState('box','ما لقينا حتى منتوج','تقدر تزيدو دابا كمنتوج جديد وغادي يتختار مباشرة.',
+            q.trim() ? `<button class="btn btn-primary" id="pickCreate">${icon('plus')} زيد «${esc(q.trim())}» كمنتوج جديد</button>` : '')}</div>`;
       $$('[data-pick]', root).forEach(b => b.onclick = () => { closeSheet(); onPick(b.dataset.pick); });
+      const pc = $('#pickCreate', root);
+      if (pc) pc.onclick = () => createNew(q);
     };
     draw();
     $('#pickQ', root).oninput = (e) => draw(e.target.value);
