@@ -161,6 +161,16 @@ let S = null; // state
 const deviceId = () => S.meta.deviceId;
 const stamp = (o) => { const now = Date.now(); o.updatedAt = now; o.deviceId = deviceId(); return o; };
 const newRec = (o) => stamp(Object.assign({id: uid(), createdAt: Date.now()}, o));
+/* ترتيب زمني: الأحدث لفوق. التاريخ بوحدو ما كافيّش — عمليات نفس النهار
+   (المشتريات بتاريخ من خانة التاريخ = منتصف الليل) كتتفصل بوقت الإنشاء. */
+const recOf = (x) => x.s || x.pu || x.a || x.p || x.r || x.e || x.sp || x;
+const byNewest = (a, b) => {
+  const ra = recOf(a), rb = recOf(b);
+  return (b.date - a.date)
+    || ((rb.createdAt || 0) - (ra.createdAt || 0))
+    || ((rb.updatedAt || 0) - (ra.updatedAt || 0))
+    || String(rb.id || '').localeCompare(String(ra.id || ''));
+};
 let saveTimer = null, lastSnapshotAt = 0, saveWarned = false;
 /* Snapshot نهاري محلي في IndexedDB: آخر 7 أيام، والرجوع لأي واحد من الإعدادات.
    هادا ماشي نسخ خارج التيليفون — إلا ضاع التيليفون، الملف المشفّر هو الحل. */
@@ -843,7 +853,7 @@ function viewHome(el) {
   const days = [...Array(7)].map((_,i) => today - (6-i)*DAY);
   const revs = days.map(dayRevenue);
   const maxRev = Math.max(...revs, 1);
-  const recent = [...S.sales].sort((a,b)=>b.date-a.date).slice(0,5);
+  const recent = [...S.sales].sort(byNewest).slice(0,5);
   const hide = S.settings.hideProfit;
   el.innerHTML = `
     <div class="page-head"><div>
@@ -1250,7 +1260,7 @@ function openProductDetail(id) {
       .map(a=>({date:a.date, txt:`${a.reason}${a.note?' — '+a.note:''}`, delta:(a.delta>0?'+':'')+fmt(a.delta), cls:a.delta>=0?'pos':'neg'})),
     ...S.sales.flatMap(s => s.items.filter(l=>l.productId===id)
       .map(l=>({date:s.date, txt:`بيع #${s.no}`, delta:'-'+fmt(l.qty-(l.returnedQty||0)), cls:'neg'})))
-  ].sort((a,b)=>b.date-a.date).slice(0,8);
+  ].sort(byNewest).slice(0,8);
   openSheet(p.name, `
     <div style="display:flex;gap:14px;align-items:center;margin-bottom:16px">
       ${p.photo ? `<img class="thumb" style="width:74px;height:74px;border-radius:18px" src="${p.photo}" alt="">`
@@ -1772,7 +1782,7 @@ function openCustomerDetail(id) {
     ...S.sales.filter(s=>s.customerId===id).map(s=>({date:s.date, kind:'sale', s})),
     ...S.payments.filter(p=>p.customerId===id).map(p=>({date:p.date, kind:'payment', p})),
     ...S.returns.filter(r=>r.customerId===id).map(r=>({date:r.date, kind:'return', r}))
-  ].sort((a,b)=>b.date-a.date);
+  ].sort(byNewest);
   openSheet(c.name, `
     <div style="display:flex;gap:14px;align-items:center;margin-bottom:16px">
       <span class="avatar ${avatarCls(c.name)}" style="width:64px;height:64px;font-size:1.5rem">${esc(initials(c.name))}</span>
@@ -2074,7 +2084,7 @@ function viewPurchase(el) {
             : '<span class="badge green">مخلّص كامل</span>'}</span>
         </div>`).join('')}</div>` : ''}
     ${S.purchases.length ? `<div class="section-title">آخر المشتريات</div>
-      <div class="list">${[...S.purchases].sort((a,b)=>b.date-a.date).slice(0,5).map(pu=>`
+      <div class="list">${[...S.purchases].sort(byNewest).slice(0,5).map(pu=>`
         <div class="row-item"><span class="thumb-ph">${icon('truck')}</span>
           <span class="row-main"><span class="row-title">${esc(pu.supplier || 'بلا مورد')}</span>
           <span class="row-sub">${relDay(pu.date)} · ${pu.items.map(l=>esc(l.name)+' ×'+fmt(l.qty)).join('، ')}</span></span>
@@ -2153,7 +2163,7 @@ function viewAdjust(el) {
       <button class="btn btn-primary btn-block" id="adjSave">${icon('check')} سجّل التعديل</button>
     </div>
     ${S.adjustments.length ? `<div class="section-title">سجل التعديلات</div>
-      <div class="list">${[...S.adjustments].sort((a,b)=>b.date-a.date).slice(0,10).map(a=>`
+      <div class="list">${[...S.adjustments].sort(byNewest).slice(0,10).map(a=>`
         <div class="row-item"><span class="thumb-ph">${icon('scale')}</span>
           <span class="row-main"><span class="row-title">${esc(a.name)} <span class="badge grey">${esc(a.reason)}</span></span>
           <span class="row-sub">${relDay(a.date)}${a.note?' · '+esc(a.note):''}</span></span>
@@ -2213,7 +2223,7 @@ function reportRange() {
 function viewReports(el) {
   const [from, to, label] = reportRange();
   const st = periodStats(from, to);
-  const expenses = S.expenses.filter(e=>e.date>=from && e.date<to).sort((a,b)=>b.date-a.date);
+  const expenses = S.expenses.filter(e=>e.date>=from && e.date<to).sort(byNewest);
   const maxTop = Math.max(...st.top.map(t=>t.revenue), 1);
   el.innerHTML = `
     <div class="page-head"><div><div class="page-title">الفلوس والتقارير</div>
@@ -2422,7 +2432,7 @@ function archiveEvents() {
     ...S.expenses.map(e=>({date:e.date, type:'expense', e, search:`مصروف ${e.label} ${e.category}`})),
     ...(S.supplierPayments||[]).map(sp=>({date:sp.date, type:'supplierPayment', sp,
       search:`تخليص مورد ${sp.supplier}`}))
-  ].sort((a,b)=>b.date-a.date);
+  ].sort(byNewest);
 }
 function viewArchive(el) {
   const types = [['all','الكل'],['sale','المبيعات'],['purchase','المشتريات'],['payment','الدفعات'],['supplierPayment','تخليص الموردين'],

@@ -240,6 +240,21 @@ const tests=`
   restoreCart();
   ok('cart restored, dead lines dropped', UI.cart.length===1 && UI.cart[0].qty===3 && UI.discountMode==='pct' && UI.discountValue==='5');
   UI.cart=[]; UI.discountValue='';
+  // ترتيب زمني: الأحدث لفوق حتى إلا كان التاريخ نفس النهار
+  const day=startOfDay(Date.now());
+  const puOld={id:'pu1',date:day,createdAt:day+1000,updatedAt:day+1000,supplier:'قديم',items:[],total:1};
+  const puMid={id:'pu2',date:day,createdAt:day+2000,updatedAt:day+2000,supplier:'وسط',items:[],total:2};
+  const puNew={id:'pu3',date:day,createdAt:day+3000,updatedAt:day+3000,supplier:'شفيق',items:[],total:360000};
+  const puYday={id:'pu0',date:day-86400000,createdAt:day+9000,updatedAt:day+9000,supplier:'البارح',items:[],total:3};
+  const ordered=[puOld,puNew,puYday,puMid].sort(byNewest).map(x=>x.supplier);
+  ok('purchases newest first same day', ordered.join(',')==='شفيق,وسط,قديم,البارح');
+  const savedPurchases=S.purchases, savedSales=S.sales;
+  S.purchases=[puOld,puNew,puMid]; S.sales=[];
+  const arch=archiveEvents().filter(e=>e.type==='purchase').map(e=>e.pu.supplier);
+  ok('archive purchases newest first', arch.join(',')==='شفيق,وسط,قديم');
+  S.purchases=savedPurchases; S.sales=savedSales;
+  const wrapped=[{date:day,p:{id:'a',createdAt:1}},{date:day,p:{id:'b',createdAt:2}}].sort(byNewest);
+  ok('wrapped events tie-break by createdAt', wrapped[0].p.id==='b');
   const failed=T.filter(t=>!t[1]);
   T.forEach(t=>console.log((t[1]?'PASS':'FAIL')+' '+t[0]));
   console.log(T.length+' assertions, '+failed.length+' failed');
