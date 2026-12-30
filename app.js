@@ -1038,6 +1038,7 @@ function openCustomerForm(existing=null) {
 function openCustomerDetail(id) {
   const c = customerById(id); if (!c) return;
   const bal = customerBalance(id);
+  const senderName = (S.settings.ownerName||'').trim() || (S.settings.shopName && S.settings.shopName!=='حانوتي' ? S.settings.shopName : '');
   const events = [
     ...S.sales.filter(s=>s.customerId===id).map(s=>({date:s.date, kind:'sale', s})),
     ...S.payments.filter(p=>p.customerId===id).map(p=>({date:p.date, kind:'payment', p})),
@@ -1058,8 +1059,8 @@ function openCustomerDetail(id) {
       <button class="btn btn-primary" id="cdPay" ${bal<=0?'disabled':''}>${icon('cash')} سجّل دفعة</button>
       ${c.phone ? `<a class="btn btn-ghost" target="_blank" rel="noopener"
         href="https://wa.me/${waNumber(c.phone)}?text=${encodeURIComponent(bal>0
-          ? `السلام ${c.name}، معاك ${S.settings.shopName}. باقي عندك ${fmt(bal)} درهم من الكريدي. شكراً!`
-          : `السلام ${c.name}، معاك ${S.settings.shopName}.`)}">${icon('whatsapp')} واتساب</a>`
+          ? `السلام ${c.name}${senderName?`، معاك ${senderName}`:''}. باقي عندك ${fmt(bal)} درهم من الكريدي. شكراً!`
+          : `السلام ${c.name}${senderName?`، معاك ${senderName}`:''}.`)}">${icon('whatsapp')} واتساب</a>`
         : `<button class="btn btn-ghost" disabled>${icon('whatsapp')} واتساب</button>`}
       <button class="btn btn-ghost" id="cdEdit">${icon('edit')} تعديل</button>
       <button class="btn btn-danger" id="cdDelete">${icon('trash')} حذف</button>
