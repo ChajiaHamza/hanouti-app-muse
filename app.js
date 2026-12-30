@@ -1492,20 +1492,32 @@ function viewReports(el) {
 function openExpenseForm() {
   openSheet('مصروف جديد', `
     <div class="field"><label>شنو هو المصروف؟ *</label><input class="input" id="exLabel" placeholder="مثال: كراء، ضو، نقل…"></div>
-    <div class="field-row">
-      <div class="field"><label>المبلغ (د.م.) *</label>
-        <input class="input num" id="exAmount" type="number" inputmode="decimal" min="0" step="any"></div>
-      <div class="field"><label>الصنف</label>
-        <select class="input" id="exCat">${['كراء','نقل','ضو وماء','أجور','مصاريف','أخرى'].map(c=>`<option>${c}</option>`).join('')}</select></div>
-    </div>
+    <div class="field"><label>المبلغ (د.م.) *</label>
+      <input class="input num" id="exAmount" type="number" inputmode="decimal" min="0" step="any"></div>
+    <div class="field"><label>الصنف</label>
+      <div class="chips" id="exCats" style="flex-wrap:wrap;overflow:visible">
+        ${['كراء','نقل','ضو وماء','واي فاي','أجور','مصاريف','أخرى'].map(c=>
+          `<button type="button" class="chip ${c==='أخرى'?'active':''}" data-ex-cat="${c}">${c}</button>`).join('')}
+      </div></div>
+    <div class="field" id="exCustomWrap"><label>اسم الصنف *</label>
+      <input class="input" id="exCustom" placeholder="كتب اسم الصنف، مثال: صيانة، إشهار…"></div>
     <div class="field"><label>التاريخ</label><input class="input" id="exDate" type="date" value="${toDateInput(Date.now())}"></div>
     <button class="btn btn-primary btn-block" id="saveExpense">${icon('check')} سجّل المصروف</button>
   `, (root) => {
+    let cat = 'أخرى';
+    $$('#exCats .chip',root).forEach(b => b.onclick = () => {
+      cat = b.dataset.exCat;
+      $$('#exCats .chip',root).forEach(x=>x.classList.toggle('active', x===b));
+      $('#exCustomWrap',root).hidden = cat !== 'أخرى';
+      if (cat === 'أخرى') $('#exCustom',root).focus();
+    });
     $('#saveExpense',root).onclick = () => {
       const label = $('#exLabel',root).value.trim();
       const amount = parseFloat($('#exAmount',root).value);
       if (!label || !(amount > 0)) return toast('دخّل اسم المصروف والمبلغ', 'error');
-      S.expenses.push(newRec({label, amount:round2(amount), category:$('#exCat',root).value,
+      const category = cat === 'أخرى' ? $('#exCustom',root).value.trim() : cat;
+      if (!category) return toast('كتب اسم الصنف', 'error');
+      S.expenses.push(newRec({label, amount:round2(amount), category,
         date: fromDateInput($('#exDate',root).value || toDateInput(Date.now()))}));
       save(); closeSheet(); render(); toast('تسجّل المصروف');
     };
