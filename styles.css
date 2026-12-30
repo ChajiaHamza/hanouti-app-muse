@@ -365,7 +365,7 @@ button.row-item:active{transform:scale(.985)}
   animation:splashSlide 1.1s ease-in-out infinite alternate}
 @keyframes splashSlide{from{transform:translateX(120%)}to{transform:translateX(-160%)}}
 .view{animation:viewIn .26s ease both}
-@keyframes viewIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+@keyframes viewIn{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion: reduce){
   .view,.splash img,.scan-line,.splash-bar span{animation:none}
   *{transition:none!important}
