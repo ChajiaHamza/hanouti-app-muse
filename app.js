@@ -601,22 +601,27 @@ function periodStats(from, to) {
   const sales = S.sales.filter(s => s.date >= from && s.date < to);
   const revenue = round2(sales.reduce((a,s)=>a+saleNet(s),0));
   const profit = round2(sales.reduce((a,s)=>a+saleProfit(s),0));
-  const paidAtSale = sales.reduce((a,s)=>a+Math.min(s.paid, saleNet(s)),0);
-  const payments = S.payments.filter(p=>p.date>=from && p.date<to).reduce((a,p)=>a+p.amount,0);
-  const refunds = S.returns.filter(r=>r.date>=from && r.date<to).reduce((a,r)=>a+(r.cashRefund||0),0);
+  /* المدفوع عند البيعة كيتحسب على المجموع الأصلي، والاسترجاع النقدي كيتنقص مرة وحدة في refunds.
+   (قبل: min(paid, saleNet) كان كينقص الاسترجاع من المدفوع، ومن بعد refunds كتنقصو ثاني مرة.) */
+  const paidAtSale = sales.reduce((a,s)=>a+Math.min(s.paid, s.total),0);
+  const payList = S.payments.filter(p=>p.date>=from && p.date<to);
+  const payments = payList.reduce((a,p)=>a+p.amount,0);
+  const retList = S.returns.filter(r=>r.date>=from && r.date<to);
+  const refunds = retList.reduce((a,r)=>a+(r.cashRefund||0),0);
   const collected = round2(paidAtSale + payments - refunds);
   const creditProfit = round2(sales.reduce((a,s)=>{
     const net = saleNet(s); if (!net) return a;
     return a + saleProfit(s) * (saleOutstanding(s) / net);
   },0));
-  const expenses = round2(S.expenses.filter(e=>e.date>=from && e.date<to).reduce((a,e)=>a+e.amount,0));
+  const expList = S.expenses.filter(e=>e.date>=from && e.date<to);
+  const expenses = round2(expList.reduce((a,e)=>a+e.amount,0));
   /* تعريف واحد للصافي النقدي في كل الشاشات (الرئيسية/التقارير/ملخص الفترة/الطبع/واتساب):
      الصافي النقدي = اللي تخلّص − المصاريف − تخليص ديون الموردين − الشراء المخلّص.
      الربح بوحدو وما كيدخلش في هاد الحساب. */
-  const supplierPayments = round2((S.supplierPayments||[])
-    .filter(x=>x.date>=from && x.date<to).reduce((a,x)=>a+x.amount,0));
-  const purchasesPaid = round2(S.purchases
-    .filter(x=>x.date>=from && x.date<to).reduce((a,x)=>a+(x.paid ?? x.total),0));
+  const supPayList = (S.supplierPayments||[]).filter(x=>x.date>=from && x.date<to);
+  const supplierPayments = round2(supPayList.reduce((a,x)=>a+x.amount,0));
+  const purList = S.purchases.filter(x=>x.date>=from && x.date<to);
+  const purchasesPaid = round2(purList.reduce((a,x)=>a+(x.paid ?? x.total),0));
   const supplierOut = round2(supplierPayments + purchasesPaid);
   const cashOut = round2(expenses + supplierOut);
   const netCash = round2(collected - cashOut);
@@ -628,7 +633,9 @@ function periodStats(from, to) {
     topMap[l.name].qty += q; topMap[l.name].revenue += q*l.sell*dFactor; topMap[l.name].profit += q*(l.sell*dFactor-l.buy);
   }));
   const top = Object.values(topMap).sort((a,b)=>b.revenue-a.revenue).slice(0,6);
-  return {sales, count:sales.length, revenue, profit, collected,
+  const movementCount = sales.length + payList.length + retList.length + expList.length + supPayList.length + purList.length;
+  return {sales, count:sales.length, revenue, profit, collected, refunds: round2(refunds),
+    movementCount, hasMovement: movementCount > 0,
     collectedProfit: round2(profit - creditProfit), creditProfit, expenses,
     supplierPayments, purchasesPaid, supplierOut, cashOut, netCash, net: netCash, top};
 }
@@ -1749,7 +1756,7 @@ function dayClosePrintHtml(key='today') {
   return `<div class="pdoc" dir="rtl">
     ${printHeader(`<b>${info.title}</b><br>${info.rangeText}`)}
     <div class="pdoc-title">${info.title}</div>
-    <p class="pdoc-sub">شنو دخل وشنو خرج ${info.suffix} في ${esc(S.settings.shopName)} — في صفحة وحدة.</p>
+    <p class="pdoc-sub">${d.empty ? 'ما كاينة حتى حركة فهاد الفترة.' : `شنو دخل وشنو خرج ${info.suffix} في ${esc(S.settings.shopName)} — في صفحة وحدة.`}</p>
     <div class="pdoc-hero"><span class="k">الصافي النقدي ${info.suffix}<small>اللي تخلّص − المصاريف − تخليص الموردين − الشراء المخلّص</small></span>
       <span class="v ${net<0?'neg':''}"><bdi class="money-unit"><span class="num">${fmt(net)}</span> <small>درهم</small></bdi></span></div>
     <div class="pdoc-sec">${info.movement}</div>
@@ -2430,13 +2437,14 @@ function dayCloseData(key='today') {
   const st = periodStats(info.from, info.to);
   const creditNew = round2(S.sales.filter(x => x.date >= info.from && x.date < info.to)
     .reduce((a,x) => a + saleOutstanding(x), 0));
-  return {info, st, creditNew, supplierPaid: st.supplierPayments, purchasesPaid: st.purchasesPaid,
+  return {info, st, creditNew, empty: !st.hasMovement, supplierPaid: st.supplierPayments, purchasesPaid: st.purchasesPaid,
     supplierPaidToday: st.supplierPayments, purchasesToday: st.purchasesPaid,
     cashIn: st.collected, cashOut: st.cashOut, netCash: st.netCash};
 }
 function dayCloseText(key='today') {
   const d = dayCloseData(key), st = d.st, info = d.info;
   return [`${info.title} — ${S.settings.shopName} (${info.rangeText})`,
+    ...(d.empty ? ['ما كاينة حتى حركة فهاد الفترة.'] : []),
     `المبيعات: ${st.count} عملية · ${fmt(st.revenue)} درهم`,
     `تخلّص في الصندوق: ${fmt(d.cashIn)} درهم`,
     `كريدي جديد ${info.suffix}: ${fmt(d.creditNew)} درهم`,
@@ -2452,6 +2460,9 @@ function openDayClose(key='today') {
   const kv = (k,v,cls='') => `<div class="kv"><span class="k">${k}</span><span class="v ${cls}">${money(v)}</span></div>`;
   openSheet(info.title, `
     <div class="muted small" style="margin-bottom:14px">${info.rangeText} · ${esc(S.settings.shopName)}</div>
+    ${d.empty ? `<div class="card" style="box-shadow:none;margin-bottom:12px;text-align:center">
+      <b>ما كاينة حتى حركة فهاد الفترة</b>
+      <div class="muted small" style="margin-top:6px;line-height:1.7">ما كاين لا بيع لا مصاريف لا شراء فهاد الفترة، فالملخص خاوي وما كيتصيفطش.</div></div>` : ''}
     <div class="card" style="box-shadow:none">
       <div class="kv"><span class="k">عمليات البيع ${info.suffix}</span><span class="v num">${st.count}</span></div>
       ${kv('مجموع المبيعات', st.revenue)}
@@ -2471,9 +2482,10 @@ function openDayClose(key='today') {
         <span class="v num">${lowStock().length} / ${expiringSoon().length}</span></div>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px">
-      <button class="btn btn-ghost" id="dcPrint">${icon('printer')} طبع</button>
-      <a class="btn btn-primary" target="_blank" rel="noopener"
-        href="https://wa.me/?text=${encodeURIComponent(dayCloseText(key))}">${icon('whatsapp')} شارك الملخص في واتساب</a>
+      <button class="btn btn-ghost" id="dcPrint" ${d.empty?'disabled':''}>${icon('printer')} طبع</button>
+      ${d.empty ? `<button class="btn btn-primary" disabled>${icon('whatsapp')} شارك الملخص في واتساب</button>`
+        : `<a class="btn btn-primary" target="_blank" rel="noopener"
+        href="https://wa.me/?text=${encodeURIComponent(dayCloseText(key))}">${icon('whatsapp')} شارك الملخص في واتساب</a>`}
     </div>
     <div class="muted small" style="margin-top:10px;text-align:center;line-height:1.7">غادي يتحل واتساب وتختار شكون تصيفط ليه (راسك، شريكك ولا المحاسب)</div>`, (root) => {
     $('#dcPrint',root).onclick = () => printHtml(dayClosePrintHtml(key));

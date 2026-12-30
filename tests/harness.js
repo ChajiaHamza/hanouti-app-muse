@@ -349,6 +349,21 @@ const tests=`
       dayClosePrintHtml('custom').includes('حركة الفترة'));
     UI.reportFrom=''; UI.reportTo=''; UI.reportPeriod='month';
     ok('summary default is today', dayCloseData().info.title==='ملخص اليوم'&&summaryInfo().key==='today');
+    // استرجاع نقدي ما يتحسبش مرتين (Instinct seq 236/237): بيعة 150 نقداً، استرجاع 75 نقداً => المحصّل 75
+    S.sales=[{id:'r1',no:9,date:noon,total:150,subtotal:150,discount:0,paid:150,returnedTotal:75,type:'cash',
+      items:[{productId:'x',code:'HNT-X',name:'سلعة',qty:2,sell:75,buy:40,returnedQty:1}]}];
+    S.returns=[{id:'rr1',saleId:'r1',date:noon,amount:75,debtReduced:0,cashRefund:75,items:[]}];
+    S.payments=[]; S.purchases=[]; S.supplierPayments=[]; S.expenses=[];
+    const rst=periodStats(t0,t0+86400000);
+    ok('cash refund counted once (150-75=75)', rst.collected===75&&rst.revenue===75&&rst.refunds===75);
+    ok('refund day summary collected 75', dayCloseData().cashIn===75&&dayCloseData().empty===false);
+    // فترة خاوية: رسالة واضحة، ماشي ملخص أصفار كيتصيفط (Instinct seq 237)
+    UI.reportFrom=toDateInput(t0-60*86400000); UI.reportTo=toDateInput(t0-59*86400000);
+    const emp=dayCloseData('custom');
+    ok('empty period flagged', emp.empty===true&&emp.st.hasMovement===false&&emp.st.movementCount===0);
+    ok('empty period text/print say no movement', dayCloseText('custom').includes('ما كاينة حتى حركة فهاد الفترة')&&
+      dayClosePrintHtml('custom').includes('ما كاينة حتى حركة فهاد الفترة'));
+    UI.reportFrom=''; UI.reportTo='';
     Object.assign(S,keep);
   }
   const failed=T.filter(t=>!t[1]);
