@@ -3512,6 +3512,16 @@ function periodStats(from, to) {
     return a + saleProfit(s) * (saleOutstanding(s) / net);
   },0));
   const expenses = round2(S.expenses.filter(e=>e.date>=from && e.date<to).reduce((a,e)=>a+e.amount,0));
+  /* تعريف واحد للصافي النقدي في كل الشاشات (الرئيسية/التقارير/إقفال اليوم/الطبع/واتساب):
+     الصافي النقدي = اللي تخلّص − المصاريف − تخليص ديون الموردين − الشراء المخلّص.
+     الربح بوحدو وما كيدخلش في هاد الحساب. */
+  const supplierPayments = round2((S.supplierPayments||[])
+    .filter(x=>x.date>=from && x.date<to).reduce((a,x)=>a+x.amount,0));
+  const purchasesPaid = round2(S.purchases
+    .filter(x=>x.date>=from && x.date<to).reduce((a,x)=>a+(x.paid ?? x.total),0));
+  const supplierOut = round2(supplierPayments + purchasesPaid);
+  const cashOut = round2(expenses + supplierOut);
+  const netCash = round2(collected - cashOut);
   const topMap = {};
   sales.forEach(s => s.items.forEach(l => {
     const q = l.qty - (l.returnedQty||0); if (q <= 0) return;
@@ -3522,7 +3532,7 @@ function periodStats(from, to) {
   const top = Object.values(topMap).sort((a,b)=>b.revenue-a.revenue).slice(0,6);
   return {sales, count:sales.length, revenue, profit, collected,
     collectedProfit: round2(profit - creditProfit), creditProfit, expenses,
-    net: round2(collected - expenses), top};
+    supplierPayments, purchasesPaid, supplierOut, cashOut, netCash, net: netCash, top};
 }
 
 /* ---------- QR ---------- */
@@ -3802,7 +3812,7 @@ function viewHome(el) {
         <div class="stat-v">${hide ? '••••••' : money(periodStats(today-6*DAY, today+DAY).profit)}</div></div>
       <button class="stat-card" data-go="purchase" style="text-align:start;font:inherit;cursor:pointer">
         <div class="stat-ic ${supplierDebt>0?'amber':'green'}">${icon('truck')}</div>
-        <div class="stat-k">ديون الموردين (عليك)</div><div class="stat-v">${money(supplierDebt)}</div></button>
+        <div class="stat-k">عليك للموردين دابا</div><div class="stat-v">${money(supplierDebt)}</div></button>
       <button class="stat-card" data-go="products" style="text-align:start;font:inherit;cursor:pointer">
         <div class="stat-ic ${expiring.length?'red':'green'}">${icon('calendar')}</div>
         <div class="stat-k">قربات تسالي صلاحيتها</div>
@@ -4571,7 +4581,7 @@ function dayClosePrintHtml() {
     ${printHeader(`<b>إقفال اليوم</b><br>${dayName(Date.now())} ${fmtDateShort(Date.now())} · ${fmtTime(Date.now())}`)}
     <div class="pdoc-title">ملخص الصندوق</div>
     <p class="pdoc-sub">شنو دخل وشنو خرج اليوم في ${esc(S.settings.shopName)} — في صفحة وحدة.</p>
-    <div class="pdoc-hero"><span class="k">الصافي النقدي اليوم<small>اللي تخلّص في الصندوق ناقص المصاريف والتخليصات</small></span>
+    <div class="pdoc-hero"><span class="k">الصافي النقدي اليوم<small>اللي تخلّص − المصاريف − تخليص الموردين − الشراء المخلّص</small></span>
       <span class="v ${net<0?'neg':''}"><bdi class="money-unit"><span class="num">${fmt(net)}</span> <small>درهم</small></bdi></span></div>
     <div class="pdoc-sec">حركة اليوم</div>
     <table class="pdoc-table">
@@ -4580,7 +4590,8 @@ function dayClosePrintHtml() {
       ${row('تخلّص في الصندوق (نقداً + دفعات كريدي)', d.cashIn, 'pos', 'hl')}
       ${row('كريدي جديد اليوم (باقي عند الزبناء)', d.creditNew)}
       ${row('المصاريف اليوم', st.expenses, 'neg')}
-      ${row('تخليص الموردين + شراء مخلّص اليوم', d.supplierPaidToday + d.purchasesToday, 'neg')}
+      ${row('تخليص ديون الموردين اليوم', d.supplierPaidToday, 'neg')}
+      ${row('شراء مخلّص اليوم (خلّصتيه نهار الشراء)', d.purchasesToday, 'neg')}
       ${row('الصافي النقدي اليوم', net, '', 'grand')}
       ${profitHidden() ? '' : row('الربح ديال اليوم', st.profit, st.profit>=0?'pos':'neg', 'hl')}
     </table>
@@ -4588,7 +4599,7 @@ function dayClosePrintHtml() {
     <div class="pdoc-cards">
       <div class="pdoc-card"><div class="k">باقي عند الزبناء (كريدي)</div>
         <div class="v"><bdi class="money-unit"><span class="num">${fmt(totalOutstanding())}</span> <small>درهم</small></bdi></div></div>
-      <div class="pdoc-card"><div class="k">عليك للموردين</div>
+      <div class="pdoc-card"><div class="k">مجموع عليك للموردين دابا</div>
         <div class="v"><bdi class="money-unit"><span class="num">${fmt(totalSupplierDebt())}</span> <small>درهم</small></bdi></div></div>
       <div class="pdoc-card"><div class="k">منتوجات قربات تسالي</div>
         <div class="v"><span class="num">${lowStock().length}</span> <small>منتوج</small></div></div>
@@ -5159,11 +5170,21 @@ function viewReports(el) {
         <div class="stat-k">المصاريف</div><div class="stat-v">${money(st.expenses)}</div></div>
     </div>
     <div class="card" style="margin-top:14px">
-      <div class="kv"><span class="k">الصافي (المتخلّص − المصاريف)</span>
-        <span class="v ${st.net>=0?'pos':'neg'}" style="font-size:1.15rem">${money(st.net)}</span></div>
-      <div class="kv"><span class="k">عليك للموردين (ديون الشراء)</span>
+      <div class="kv"><span class="k">تخلّص فعلاً (دخل للصندوق)</span>
+        <span class="v pos">${money(st.collected)}</span></div>
+      <div class="kv"><span class="k">المصاريف</span>
+        <span class="v neg">${money(st.expenses)}</span></div>
+      <div class="kv"><span class="k">تخليص ديون الموردين</span>
+        <span class="v neg">${money(st.supplierPayments)}</span></div>
+      <div class="kv"><span class="k">شراء مخلّص (خلّصتيه نهار الشراء)</span>
+        <span class="v neg">${money(st.purchasesPaid)}</span></div>
+      <div class="total-line grand"><span>الصافي النقدي (اللي بقى في الصندوق)</span>
+        <span class="${st.netCash>=0?'pos':'neg'}">${money(st.netCash)}</span></div>
+      <div class="kv"><span class="k">مجموع عليك للموردين دابا (كل الديون)</span>
         <span class="v ${totalSupplierDebt()>0?'amber':''}">${money(totalSupplierDebt())}</span></div>
-      <div class="tiny">الربح كيتحسب بأثمنة الشراء والبيع نهار كل بيعة، حتى إلا تبدلو الأثمنة من بعد.</div>
+      <div class="tiny">الصافي النقدي = اللي تخلّص − المصاريف − تخليص ديون الموردين − الشراء المخلّص،
+        وهو نفس الحساب ديال إقفال اليوم. الربح بوحدو: كيتحسب بأثمنة الشراء والبيع نهار كل بيعة،
+        وما كيدخلش في الصافي النقدي.</div>
     </div>
     <button class="btn btn-ghost btn-block" id="repDayClose" style="margin-top:14px">${icon('receipt')} إقفال اليوم — ملخص الصندوق</button>
     <div class="section-title">${icon('sparkle')} أحسن المنتوجات (${label})</div>
@@ -5240,12 +5261,8 @@ function dayCloseData() {
   const st = periodStats(today, today + DAY);
   const creditNew = round2(S.sales.filter(x => startOfDay(x.date) === today)
     .reduce((a,x) => a + saleOutstanding(x), 0));
-  const supplierPaidToday = round2((S.supplierPayments||[])
-    .filter(x => startOfDay(x.date) === today).reduce((a,x)=>a+x.amount,0));
-  const purchasesToday = round2(S.purchases.filter(x => startOfDay(x.date) === today)
-    .reduce((a,x)=>a+(x.paid ?? x.total),0));
-  return {st, creditNew, supplierPaidToday, purchasesToday,
-    cashIn: st.collected, cashOut: round2(st.expenses + supplierPaidToday + purchasesToday)};
+  return {st, creditNew, supplierPaidToday: st.supplierPayments, purchasesToday: st.purchasesPaid,
+    cashIn: st.collected, cashOut: st.cashOut, netCash: st.netCash};
 }
 function dayCloseText() {
   const d = dayCloseData(), st = d.st;
@@ -5254,10 +5271,11 @@ function dayCloseText() {
     `تخلّص في الصندوق: ${fmt(d.cashIn)} درهم`,
     `كريدي جديد اليوم: ${fmt(d.creditNew)} درهم`,
     `المصاريف: ${fmt(st.expenses)} درهم`,
-    `تخليص موردين/شراء: ${fmt(d.supplierPaidToday + d.purchasesToday)} درهم`,
+    `تخليص ديون الموردين: ${fmt(d.supplierPaidToday)} درهم`,
+    `شراء مخلّص اليوم: ${fmt(d.purchasesToday)} درهم`,
     `الصافي النقدي اليوم: ${fmt(d.cashIn - d.cashOut)} درهم`,
     ...(profitHidden() ? [] : [`الربح ديال اليوم: ${fmt(st.profit)} درهم`]),
-    `باقي عند الزبناء: ${fmt(totalOutstanding())} درهم · عليك للموردين: ${fmt(totalSupplierDebt())} درهم`].join('\n');
+    `باقي عند الزبناء: ${fmt(totalOutstanding())} درهم · مجموع عليك للموردين دابا: ${fmt(totalSupplierDebt())} درهم`].join('\n');
 }
 function openDayClose() {
   const d = dayCloseData(), st = d.st;
@@ -5270,14 +5288,15 @@ function openDayClose() {
       ${kv('تخلّص في الصندوق (نقداً + دفعات كريدي)', d.cashIn, 'pos')}
       ${kv('كريدي جديد اليوم (باقي عند الزبناء)', d.creditNew)}
       ${kv('المصاريف اليوم', st.expenses, 'neg')}
-      ${kv('تخليص الموردين + شراء مخلّص اليوم', d.supplierPaidToday + d.purchasesToday, 'neg')}
+      ${kv('تخليص ديون الموردين اليوم', d.supplierPaidToday, 'neg')}
+      ${kv('شراء مخلّص اليوم (خلّصتيه نهار الشراء)', d.purchasesToday, 'neg')}
       <div class="total-line grand"><span>الصافي النقدي اليوم</span>
         <span class="${d.cashIn-d.cashOut>=0?'pos':'neg'}">${money(d.cashIn - d.cashOut)}</span></div>
       ${profitHidden() ? `<div class="kv"><span class="k">الربح ديال اليوم</span><span class="v">••••••</span></div>` : kv('الربح ديال اليوم', st.profit, st.profit>=0?'pos':'neg')}
     </div>
     <div class="card" style="box-shadow:none;margin-top:12px">
       ${kv('مجموع باقي عند الزبناء (كريدي)', totalOutstanding())}
-      ${kv('مجموع عليك للموردين', totalSupplierDebt())}
+      ${kv('مجموع عليك للموردين دابا (كل الديون)', totalSupplierDebt())}
       <div class="kv"><span class="k">منتوجات قربات تسالي / صلاحيتها</span>
         <span class="v num">${lowStock().length} / ${expiringSoon().length}</span></div>
     </div>
@@ -5316,7 +5335,7 @@ function exportCsv(kind) {
       x.customerId?(customerById(x.customerId)?.name||''):'',x.type==='credit'?'كريدي':'نقداً',
       saleSubtotal(x),x.discount||0,saleNet(x),Math.min(x.paid,saleNet(x)),saleOutstanding(x),profitHidden()?'••••':saleProfit(x)])]);
   else if (kind === 'suppliers') downloadCsv(`hanouti-suppliers-${stamp}.csv`, [
-    ['المورد','مجموع الشراء','المخلّص','باقي عليه (درهم)'],
+    ['المورد','مجموع الشراء','المخلّص للمورد','باقي عليك (درهم)'],
     ...supplierBalances().map(x=>[x.supplier,x.total,x.paid,x.balance])]);
 }
 

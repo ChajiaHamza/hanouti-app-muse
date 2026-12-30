@@ -255,6 +255,47 @@ const tests=`
   S.purchases=savedPurchases; S.sales=savedSales;
   const wrapped=[{date:day,p:{id:'a',createdAt:1}},{date:day,p:{id:'b',createdAt:2}}].sort(byNewest);
   ok('wrapped events tie-break by createdAt', wrapped[0].p.id==='b');
+  // صافي نقدي موحّد: نفس أرقام فيديو حمزة (إقفال اليوم vs الفلوس والتقارير)
+  {
+    const keep={sales:S.sales,purchases:S.purchases,supplierPayments:S.supplierPayments,
+      expenses:S.expenses,payments:S.payments,returns:S.returns,customers:S.customers};
+    const t0=startOfDay(Date.now()), noon=t0+12*3600000;
+    S.customers=[{id:'c1',name:'زبون',phone:'0600000000',deleted:false}];
+    S.sales=[
+      {id:'v1',no:1,date:noon,total:2596,subtotal:2596,discount:0,paid:2496,customerId:'c1',type:'credit',
+        items:[{productId:'x',code:'HNT-X',name:'سلعة',qty:1,sell:2596,buy:1964.60}]},
+      {id:'v2',no:2,date:noon-3*86400000,total:1364.50,subtotal:1364.50,discount:0,paid:1180.50,customerId:'c1',type:'credit',
+        items:[{productId:'x',code:'HNT-X',name:'سلعة',qty:1,sell:1364.50,buy:1000}]}
+    ];
+    S.purchases=[{id:'vp1',supplier:'مورد',date:noon,items:[],total:6000,paid:6000}];
+    S.supplierPayments=[{id:'vsp1',supplier:'مورد',amount:570,date:noon}];
+    S.expenses=[{id:'ve1',label:'كراء',category:'كراء',amount:1065,date:noon-2*86400000}];
+    S.payments=[]; S.returns=[];
+    const todaySt=periodStats(t0,t0+86400000);
+    const weekSt=periodStats(t0-6*86400000,t0+86400000);
+    const dcx=dayCloseData();
+    ok('video today revenue/collected/profit', todaySt.revenue===2596&&todaySt.collected===2496&&todaySt.profit===631.40);
+    ok('video today supplier out 6570', todaySt.supplierPayments===570&&todaySt.purchasesPaid===6000&&todaySt.supplierOut===6570);
+    ok('video today net cash -4074', todaySt.netCash===-4074&&todaySt.net===-4074);
+    ok('day close equals report today', dcx.netCash===todaySt.netCash&&dcx.cashIn===todaySt.collected&&
+      dcx.cashOut===todaySt.cashOut&&dcx.supplierPaidToday===570&&dcx.purchasesToday===6000&&dcx.creditNew===100);
+    ok('video week revenue/collected/credit', weekSt.revenue===3960.50&&weekSt.collected===3676.50&&totalOutstanding()===284);
+    ok('video week net includes supplier out', weekSt.expenses===1065&&weekSt.netCash===3676.50-1065-6570);
+    ok('video supplier debt total 0', totalSupplierDebt()===0);
+    UI.reportPeriod='week'; const elRep=makeElStub(); viewReports(elRep);
+    ok('reports explicit cash lines', elRep.innerHTML.includes('تخلّص فعلاً (دخل للصندوق)')&&
+      elRep.innerHTML.includes('تخليص ديون الموردين')&&elRep.innerHTML.includes('شراء مخلّص (خلّصتيه نهار الشراء)')&&
+      elRep.innerHTML.includes('الصافي النقدي (اللي بقى في الصندوق)'));
+    ok('reports clear supplier debt label', elRep.innerHTML.includes('مجموع عليك للموردين دابا (كل الديون)')&&
+      !elRep.innerHTML.includes('بدون الشراء')&&!elRep.innerHTML.includes('الصافي (المتخلّص'));
+    const dcText=dayCloseText();
+    ok('day close text split supplier lines', dcText.includes('تخليص ديون الموردين: 570')&&
+      dcText.includes('شراء مخلّص اليوم: 6,000')&&dcText.includes('مجموع عليك للموردين دابا: 0'));
+    ok('day close print split supplier lines', dayClosePrintHtml().includes('تخليص ديون الموردين اليوم')&&
+      dayClosePrintHtml().includes('شراء مخلّص اليوم (خلّصتيه نهار الشراء)')&&
+      dayClosePrintHtml().includes('مجموع عليك للموردين دابا'));
+    Object.assign(S,keep);
+  }
   const failed=T.filter(t=>!t[1]);
   T.forEach(t=>console.log((t[1]?'PASS':'FAIL')+' '+t[0]));
   console.log(T.length+' assertions, '+failed.length+' failed');
