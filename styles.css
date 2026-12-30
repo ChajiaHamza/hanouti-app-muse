@@ -333,11 +333,84 @@ button.row-item:active{transform:scale(.985)}
 .qr-label .ql-code{font-family:ui-monospace,monospace;direction:ltr;font-size:.68rem;color:var(--ink-3);letter-spacing:.5px}
 .qr-label svg{width:100%;height:auto;max-width:120px}
 .print-root{display:none}
+
+/* ===== وثائق الطباعة: العين كتشري قبل اليد ===== */
+.pdoc{font-family:"Cairo","Tajawal",Tahoma,sans-serif;color:var(--ink);direction:rtl;background:#fff}
+.pdoc-head{display:flex;align-items:center;gap:14px;background:linear-gradient(150deg,var(--teal-950),var(--teal-800));
+  color:#fff;border-radius:16px;padding:16px 20px;position:relative;overflow:hidden}
+.pdoc-head::after{content:"";position:absolute;inset-inline:0;bottom:0;height:4px;
+  background:repeating-linear-gradient(90deg,var(--amber-500) 0 14px,var(--teal-700) 14px 28px)}
+.pdoc-logo{width:58px;height:58px;border-radius:15px;flex:none;background:#fff}
+.pdoc-brand{font-size:1.55rem;font-weight:900;line-height:1.15}
+.pdoc-brand small{display:block;font-size:.82rem;font-weight:700;color:#bfe3da}
+.pdoc-head-meta{margin-inline-start:auto;text-align:end;font-weight:700;font-size:.92rem;color:#d8f0e8;line-height:1.7}
+.pdoc-head-meta b{color:#fff;font-size:1.05rem}
+.pdoc-title{font-size:1.7rem;font-weight:900;color:var(--teal-950);margin:20px 2px 4px}
+.pdoc-sub{color:var(--ink-2);font-weight:600;margin:0 2px 16px}
+.pdoc-hero{display:flex;align-items:center;justify-content:space-between;gap:16px;
+  background:var(--sand-100);border:2px solid var(--amber-500);border-radius:16px;padding:16px 20px;margin-bottom:18px}
+.pdoc-hero .k{font-weight:800;color:var(--teal-900);font-size:1.05rem}
+.pdoc-hero .k small{display:block;font-weight:600;color:var(--ink-2);font-size:.82rem}
+.pdoc-hero .v{font-size:2rem;font-weight:900;color:var(--teal-950);white-space:nowrap}
+.pdoc-hero .v small{font-size:.95rem;color:var(--amber-600);font-weight:800}
+.pdoc-hero .v.neg{color:var(--red)}
+.pdoc-sec{font-size:1.08rem;font-weight:900;color:var(--teal-900);margin:18px 2px 8px;
+  display:flex;align-items:center;gap:9px}
+.pdoc-sec::after{content:"";flex:1;height:2px;background:var(--sand-200);border-radius:2px}
+.pdoc-table{width:100%;border-collapse:collapse;font-size:1.02rem}
+.pdoc-table td{padding:10px 12px;border-bottom:1px dashed var(--line);vertical-align:middle}
+.pdoc-table tr:last-child td{border-bottom:none}
+.pdoc-table .lbl{color:var(--ink-2);font-weight:600}
+.pdoc-table .val{text-align:end;font-weight:900;color:var(--teal-950);white-space:nowrap;width:1%}
+.pdoc-table .val small{color:var(--ink-3);font-weight:700;font-size:.8em}
+.pdoc-table tr.hl td{background:var(--teal-50)}
+.pdoc-table tr.hl .lbl{color:var(--teal-900);font-weight:800}
+.pdoc-table tr.grand td{background:var(--teal-900);color:#fff;font-size:1.18rem}
+.pdoc-table tr.grand .lbl{color:#d8f0e8;font-weight:800}
+.pdoc-table tr.grand .val{color:#fff}
+.pdoc-table tr.grand .val small{color:var(--amber-500)}
+.pdoc-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px}
+.pdoc-card{border:1.5px solid var(--line);border-radius:14px;padding:13px 16px;background:var(--sand-50)}
+.pdoc-card .k{font-size:.86rem;font-weight:700;color:var(--ink-2)}
+.pdoc-card .v{font-size:1.35rem;font-weight:900;color:var(--teal-950)}
+.pdoc-card .v small{font-size:.8rem;color:var(--amber-600);font-weight:800}
+.pdoc-foot{margin-top:22px;padding-top:12px;border-top:2px dashed var(--line);
+  display:flex;justify-content:space-between;gap:14px;color:var(--ink-3);font-size:.85rem;font-weight:600}
+.pdoc-foot b{color:var(--teal-800)}
+
+/* الوصل: عرض حراري 80mm، وكيبان مزيان حتى في A4 */
+.pdoc-receipt{width:72mm;max-width:100%;margin:0 auto;font-size:.95rem}
+.pdoc-receipt .pdoc-head{flex-direction:column;text-align:center;gap:7px;padding:16px 12px}
+.pdoc-receipt .pdoc-logo{width:52px;height:52px}
+.pdoc-receipt .pdoc-head-meta{margin:0;text-align:center;font-size:.85rem}
+.pdoc-receipt .pdoc-table{font-size:.95rem}
+.pdoc-receipt .pdoc-table td{padding:7px 4px}
+.pdoc-receipt .pdoc-table th{padding:6px 4px;text-align:start;color:var(--ink-3);font-size:.8rem;
+  border-bottom:2px solid var(--line);font-weight:800}
+.pdoc-receipt .pdoc-table th.val,.pdoc-receipt .pdoc-table td.val{text-align:end}
+.pdoc-receipt .pdoc-table td.qty{text-align:center;font-weight:800;white-space:nowrap;width:1%}
+.pdoc-receipt .pdoc-foot{flex-direction:column;align-items:center;text-align:center;gap:3px}
+
+@page{size:A4;margin:12mm}
+@page receipt{size:80mm auto;margin:4mm}
 @media print{
-  body{background:#fff}
-  .topbar,.bottom-nav,.view,.toast-root,#sheetRoot,.fab{display:none!important}
-  .print-root{display:block;padding:10mm}
-  .qr-label{border:1px solid #ddd}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{background:#fff!important}
+  .topbar,.bottom-nav,.view,.toast-root,#sheetRoot,.fab,.splash,.lock-screen{display:none!important}
+  .print-root{display:block}
+  .pdoc{page-break-inside:avoid}
+  .pdoc-receipt{page:receipt}
+  .print-labels{gap:4mm}
+  .print-labels .qr-label{border:1px solid #d8cba3;border-radius:3mm;padding:3mm;break-inside:avoid;page-break-inside:avoid}
+  .print-labels.size-s{grid-template-columns:repeat(4,1fr)}
+  .print-labels.size-m{grid-template-columns:repeat(3,1fr)}
+  .print-labels.size-l{grid-template-columns:repeat(2,1fr)}
+  .print-labels.size-s .qr-label svg{max-width:26mm}
+  .print-labels.size-m .qr-label svg{max-width:36mm}
+  .print-labels.size-l .qr-label svg{max-width:52mm}
+  .print-labels .ql-name{font-size:10.5pt}
+  .print-labels .ql-price{font-size:13pt}
+  .print-labels .ql-code{font-size:8pt}
 }
 
 /* تفاصيل */

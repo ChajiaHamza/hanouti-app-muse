@@ -1082,7 +1082,7 @@ function openReceipt(saleId) {
   openSheet('الوصل', `
     <div class="receipt">
       <div class="receipt-head">
-        <img class="receipt-logo" src="icons/icon-192.png" alt="">
+        <img class="receipt-logo" src="icons/icon.svg" alt="">
         <div style="font-weight:900;font-size:1.2rem">${esc(S.settings.shopName)}</div>
         <div class="tiny">وصل بيع #<span class="num">${s.no}</span> · ${fmtDate(s.date)} · ${fmtTime(s.date)}</div>
         ${c ? `<div class="small muted">الزبون: ${esc(c.name)}</div>` : ''}
@@ -1104,7 +1104,7 @@ function openReceipt(saleId) {
         : `<button class="btn btn-primary" id="rcDone">${icon('check')} صافي</button>`}
     </div>
   `, (root) => {
-    $('#rcPrint',root).onclick = () => printHtml(`<div class="receipt" style="max-width:420px;margin:0 auto">${$('.receipt',root).innerHTML}</div>`);
+    $('#rcPrint',root).onclick = () => printHtml(receiptPrintHtml(s));
     const done = $('#rcDone',root); if (done) done.onclick = closeSheet;
   });
 }
@@ -1124,6 +1124,70 @@ function receiptText(s) {
 function printHtml(html) {
   $('#printRoot').innerHTML = html;
   setTimeout(() => window.print(), 60);
+}
+/* وثائق مطبوعة مصممة: ترويسة بالشعار، جداول واضحة، مجاميع مبرزة */
+const pMoneyCell = (n, cls='') => `<td class="val ${cls}"><span class="num">${fmt(n)}</span> <small>درهم</small></td>`;
+function printHeader(metaHtml) {
+  return `<div class="pdoc-head">
+    <img class="pdoc-logo" src="icons/icon.svg" alt="">
+    <div class="pdoc-brand">${esc(S.settings.shopName)}<small>حانوتي — حانوتك في جيبك</small></div>
+    <div class="pdoc-head-meta">${metaHtml}</div></div>`;
+}
+function dayClosePrintHtml() {
+  const d = dayCloseData(), st = d.st, net = d.cashIn - d.cashOut;
+  const row = (lbl, v, cls='', trCls='') =>
+    `<tr class="${trCls}"><td class="lbl">${lbl}</td>${pMoneyCell(v, cls)}</tr>`;
+  return `<div class="pdoc" dir="rtl">
+    ${printHeader(`<b>إقفال اليوم</b><br>${dayName(Date.now())} ${fmtDateShort(Date.now())} · ${fmtTime(Date.now())}`)}
+    <div class="pdoc-title">ملخص الصندوق</div>
+    <p class="pdoc-sub">شنو دخل وشنو خرج اليوم في ${esc(S.settings.shopName)} — في صفحة وحدة.</p>
+    <div class="pdoc-hero"><span class="k">الصافي النقدي اليوم<small>اللي تخلّص في الصندوق ناقص المصاريف والتخليصات</small></span>
+      <span class="v ${net<0?'neg':''}"><span class="num">${fmt(net)}</span> <small>درهم</small></span></div>
+    <div class="pdoc-sec">حركة اليوم</div>
+    <table class="pdoc-table">
+      <tr><td class="lbl">عمليات البيع اليوم</td><td class="val"><span class="num">${st.count}</span> <small>عملية</small></td></tr>
+      ${row('مجموع المبيعات', st.revenue)}
+      ${row('تخلّص في الصندوق (نقداً + دفعات كريدي)', d.cashIn, 'pos', 'hl')}
+      ${row('كريدي جديد اليوم (باقي عند الزبناء)', d.creditNew)}
+      ${row('المصاريف اليوم', st.expenses, 'neg')}
+      ${row('تخليص الموردين + شراء مخلّص اليوم', d.supplierPaidToday + d.purchasesToday, 'neg')}
+      ${row('الصافي النقدي اليوم', net, '', 'grand')}
+      ${profitHidden() ? '' : row('الربح ديال اليوم', st.profit, st.profit>=0?'pos':'neg', 'hl')}
+    </table>
+    <div class="pdoc-sec">الأرصدة دابا</div>
+    <div class="pdoc-cards">
+      <div class="pdoc-card"><div class="k">باقي عند الزبناء (كريدي)</div>
+        <div class="v"><span class="num">${fmt(totalOutstanding())}</span> <small>درهم</small></div></div>
+      <div class="pdoc-card"><div class="k">عليك للموردين</div>
+        <div class="v"><span class="num">${fmt(totalSupplierDebt())}</span> <small>درهم</small></div></div>
+      <div class="pdoc-card"><div class="k">منتوجات قربات تسالي</div>
+        <div class="v"><span class="num">${lowStock().length}</span> <small>منتوج</small></div></div>
+      <div class="pdoc-card"><div class="k">منتوجات قربات صلاحيتها</div>
+        <div class="v"><span class="num">${expiringSoon().length}</span> <small>منتوج</small></div></div>
+    </div>
+    <div class="pdoc-foot"><span>تطبع بـ<b>حانوتي</b> — المعلومات كتبقى عندك في تلفونك</span>
+      <span class="num">${fmtDateShort(Date.now())}</span></div>
+  </div>`;
+}
+function receiptPrintHtml(s) {
+  const c = s.customerId ? customerById(s.customerId) : null;
+  const lines = s.items.map(l => { const q = l.qty - (l.returnedQty||0); return `<tr>
+      <td class="lbl" style="color:var(--ink);font-weight:700">${esc(l.name)}</td>
+      <td class="qty num">×${fmt(q)}</td>${pMoneyCell(l.sell*q)}</tr>`; }).join('');
+  return `<div class="pdoc pdoc-receipt" dir="rtl">
+    ${printHeader(`وصل بيع <b>#${s.no}</b><br>${fmtDate(s.date)} · ${fmtTime(s.date)}${c ? `<br>الزبون: ${esc(c.name)}` : ''}`)}
+    <table class="pdoc-table" style="margin-top:14px">
+      <tr><th>المنتوج</th><th class="qty">الكمية</th><th class="val">المجموع</th></tr>
+      ${lines}
+      ${s.discount > 0 ? `<tr><td class="lbl" colspan="2">قبل التخفيض</td>${pMoneyCell(saleSubtotal(s))}</tr>
+      <tr><td class="lbl" colspan="2">التخفيض</td><td class="val neg">− <span class="num">${fmt(s.discount)}</span> <small>درهم</small></td></tr>` : ''}
+      <tr class="grand"><td class="lbl" colspan="2">المجموع</td>${pMoneyCell(saleNet(s))}</tr>
+      <tr><td class="lbl" colspan="2">تخلّص</td>${pMoneyCell(Math.min(s.paid, saleNet(s)))}</tr>
+      ${saleOutstanding(s)>0 ? `<tr class="hl"><td class="lbl" colspan="2">باقي (كريدي)</td>${pMoneyCell(saleOutstanding(s), 'amber')}</tr>` : ''}
+    </table>
+    <div class="pdoc-foot"><span>شكراً على ثقتكم — <b>${esc(S.settings.shopName)}</b></span>
+      <span>وصل #<span class="num">${s.no}</span> · تطبع بحانوتي</span></div>
+  </div>`;
 }
 
 /* ---------- الزبناء والكريدي ---------- */
@@ -1772,10 +1836,7 @@ function openDayClose() {
       <a class="btn btn-primary" target="_blank" rel="noopener"
         href="https://wa.me/?text=${encodeURIComponent(dayCloseText())}">${icon('whatsapp')} صيفط واتساب</a>
     </div>`, (root) => {
-    $('#dcPrint',root).onclick = () => printHtml(
-      `<div style="max-width:420px;margin:0 auto;font-family:Cairo,sans-serif" dir="rtl">
-       <h2>إقفال اليوم — ${esc(S.settings.shopName)}</h2>
-       <pre style="white-space:pre-wrap;font-family:inherit">${esc(dayCloseText())}</pre></div>`);
+    $('#dcPrint',root).onclick = () => printHtml(dayClosePrintHtml());
   });
 }
 
@@ -1923,7 +1984,7 @@ function viewLabels(el) {
     const id=b.dataset.labelDec; UI.labelSel[id]=Math.max(0,(UI.labelSel[id]||0)-1); viewLabels(el);});
   const pb = $('#printLabels',el);
   if (pb) pb.onclick = () => printHtml(
-    `<div class="label-sheet size-${size}">${selected.flatMap(p=>Array(UI.labelSel[p.id]).fill(labelHtml(p))).join('')}</div>`);
+    `<div class="label-sheet print-labels size-${size}">${selected.flatMap(p=>Array(UI.labelSel[p.id]).fill(labelHtml(p))).join('')}</div>`);
 }
 
 /* ---------- الاشتراكات ---------- */
