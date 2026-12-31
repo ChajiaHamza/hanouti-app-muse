@@ -78,6 +78,26 @@ const fmt = (n) => {
 };
 const money = (n, cls='') => `<bdi class="money-unit ${cls}"><span class="num">${fmt(n)}</span> <span class="cur">د.م.</span></bdi>`;
 const moneyTxt = (n) => `${fmt(n)} درهم`;
+/* أرقام متحركة بحال NumberFlow بلا مكتبات: كتعدّ من القيمة القديمة للجديدة */
+const animMoney = (n, key) => `<bdi class="money-unit"><span class="num" data-anim="${key}" data-val="${round2(n)}">${fmt(n)}</span> <span class="cur">د.م.</span></bdi>`;
+const animNum = (n, key) => `<span class="num" data-anim="${key}" data-val="${round2(n)}">${fmt(n)}</span>`;
+const _animPrev = {};
+const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+function animateNumbers(root = document) {
+  root.querySelectorAll('[data-anim]').forEach(el => {
+    const key = el.dataset.anim, to = Number(el.dataset.val) || 0;
+    const from = _animPrev[key] ?? 0; _animPrev[key] = to;
+    if (reducedMotion() || from === to || !window.requestAnimationFrame) { el.textContent = fmt(to); return; }
+    const t0 = performance.now(), dur = 650;
+    const step = (t) => {
+      if (!el.isConnected) return;
+      const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      el.textContent = fmt(from + (to - from) * e);
+      if (p < 1) requestAnimationFrame(step); else el.textContent = fmt(to);
+    };
+    requestAnimationFrame(step);
+  });
+}
 /* إخفاء الربح وثمن الشراء على البائع: مفتاح واحد كيتحكم في كل الشاشات */
 const profitHidden = () => !!(typeof S !== 'undefined' && S && S.settings && S.settings.hideProfit);
 const pMoney = (n, cls='') => profitHidden() ? '••••••' : money(n, cls);
@@ -994,6 +1014,7 @@ function render() {
     more:viewMore, purchase:viewPurchase, adjust:viewAdjust, reports:viewReports,
     archive:viewArchive, labels:viewLabels, plans:viewPlans, settings:viewSettings};
   (views[UI.route] || viewHome)($('#view'));
+  animateNumbers($('#view'));
   bindSelectableCards($('#view'));
   persistCart();
   if (restoreScrollY !== null) {
@@ -1029,13 +1050,13 @@ function viewHome(el) {
 
     <div class="card hero-card">
       <div class="hero-label">مبيعات اليوم (${st.count} عملية)</div>
-      <div class="hero-amount">${money(st.revenue)}</div>
+      <div class="hero-amount">${animMoney(st.revenue,'homeRev')}</div>
       <div class="hero-row">
         <div class="hero-stat"><div class="k">الربح ديال اليوم</div>
-          <div class="v">${hide ? '••••••' : money(st.profit)}
+          <div class="v">${hide ? '••••••' : animMoney(st.profit,'homeProfit')}
             <button class="eye-btn" id="eyeBtn" aria-label="إظهار أو إخفاء الربح">${icon(hide?'eyeOff':'eye')}</button></div></div>
         <div class="hero-stat"><div class="k">تخلّص في الصندوق</div>
-          <div class="v">${money(st.collected)}</div></div>
+          <div class="v">${animMoney(st.collected,'homeCollected')}</div></div>
       </div>
     </div>
 
@@ -1049,22 +1070,22 @@ function viewHome(el) {
 
     <div class="grid-2" style="margin-top:14px">
       <div class="stat-card"><div class="stat-ic amber">${icon('clock')}</div>
-        <div class="stat-k">باقي عند الزبناء (كريدي)</div><div class="stat-v">${money(owed)}</div></div>
+        <div class="stat-k">باقي عند الزبناء (كريدي)</div><div class="stat-v">${animMoney(owed,'homeOwed')}</div></div>
       <div class="stat-card"><div class="stat-ic ${low.length?'red':'green'}">${icon('alert')}</div>
-        <div class="stat-k">منتوجات قربات تسالي</div><div class="stat-v"><span class="num">${low.length}</span></div></div>
+        <div class="stat-k">منتوجات قربات تسالي</div><div class="stat-v">${animNum(low.length,'homeLow')}</div></div>
       <div class="stat-card"><div class="stat-ic teal">${icon('boxes')}</div>
         <div class="stat-k">قيمة المخزون (بالشراء)</div>
         <div class="stat-v">${pMoney(round2(activeProducts().reduce((a,p)=>a+p.qty*p.buy,0)))}</div></div>
       <div class="stat-card"><div class="stat-ic green">${icon('trend')}</div>
         <div class="stat-k">ربح آخر 7 أيام</div>
-        <div class="stat-v">${hide ? '••••••' : money(periodStats(today-6*DAY, today+DAY).profit)}</div></div>
+        <div class="stat-v">${hide ? '••••••' : animMoney(periodStats(today-6*DAY, today+DAY).profit,'homeProfit7')}</div></div>
       <button class="stat-card" data-go="purchase" style="text-align:start;font:inherit;cursor:pointer">
         <div class="stat-ic ${supplierDebt>0?'amber':'green'}">${icon('truck')}</div>
-        <div class="stat-k">عليك للموردين دابا</div><div class="stat-v">${money(supplierDebt)}</div></button>
+        <div class="stat-k">عليك للموردين دابا</div><div class="stat-v">${animMoney(supplierDebt,'homeSupplier')}</div></button>
       <button class="stat-card" data-go="products" style="text-align:start;font:inherit;cursor:pointer">
         <div class="stat-ic ${expiring.length?'red':'green'}">${icon('calendar')}</div>
         <div class="stat-k">قربات تسالي صلاحيتها</div>
-        <div class="stat-v"><span class="num">${expiring.length}</span></div></button>
+        <div class="stat-v">${animNum(expiring.length,'homeExpiring')}</div></button>
     </div>
     <button class="btn btn-ghost btn-block" id="dayCloseBtn" style="margin-top:14px">${icon('receipt')} ملخص اليوم</button>
 
@@ -2639,10 +2660,10 @@ function viewReports(el) {
     <div style="height:16px"></div>
     <div class="card hero-card">
       <div class="hero-label">المداخيل (${label})</div>
-      <div class="hero-amount">${money(st.revenue)}</div>
+      <div class="hero-amount">${animMoney(st.revenue,'repRev')}</div>
       <div class="hero-row">
-        <div class="hero-stat"><div class="k">تخلّص فعلاً</div><div class="v">${money(st.collected)}</div></div>
-        <div class="hero-stat"><div class="k">باقي كريدي عند الزبناء</div><div class="v">${money(totalOutstanding())}</div></div>
+        <div class="hero-stat"><div class="k">تخلّص فعلاً</div><div class="v">${animMoney(st.collected,'repCollected')}</div></div>
+        <div class="hero-stat"><div class="k">باقي كريدي عند الزبناء</div><div class="v">${animMoney(totalOutstanding(),'repOwed')}</div></div>
       </div>
     </div>
     <div class="grid-2" style="margin-top:14px">
@@ -2665,7 +2686,7 @@ function viewReports(el) {
       <div class="kv"><span class="k">شراء مخلّص (خلّصتيه نهار الشراء)</span>
         <span class="v neg">${money(st.purchasesPaid)}</span></div>
       <div class="total-line grand"><span>الصافي النقدي (اللي بقى في الصندوق)</span>
-        <span class="${st.netCash>=0?'pos':'neg'}">${money(st.netCash)}</span></div>
+        <span class="${st.netCash>=0?'pos':'neg'}">${animMoney(st.netCash,'repNet')}</span></div>
       <div class="kv"><span class="k">مجموع عليك للموردين دابا (كل الديون)</span>
         <span class="v ${totalSupplierDebt()>0?'amber':''}">${money(totalSupplierDebt())}</span></div>
       <div class="tiny">الصافي النقدي = اللي تخلّص − المصاريف − تخليص ديون الموردين − الشراء المخلّص،
@@ -2696,6 +2717,7 @@ function viewReports(el) {
   const rf = $('#repFrom',el), rt = $('#repTo',el);
   if (rf) rf.onchange = () => { UI.reportFrom = rf.value; syncRouteHash(); viewReports(el); };
   if (rt) rt.onchange = () => { UI.reportTo = rt.value; syncRouteHash(); viewReports(el); };
+  animateNumbers(el);
   bindSelectableCards(el);
   $('#addExpense',el).onclick = () => openExpenseForm();
   $('#repDayClose',el).onclick = () => openDayClose(UI.reportPeriod);

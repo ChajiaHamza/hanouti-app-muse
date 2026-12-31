@@ -269,7 +269,6 @@ button.row-item:active{transform:scale(.985);border-color:var(--amber-500);
 .sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
 .sheet-title{font-size:1.25rem;font-weight:900;color:var(--teal-950)}
 .sheet-close{width:36px;height:36px;border-radius:11px;background:var(--sand-200);display:grid;place-items:center;color:var(--ink-2)}
-@keyframes slideUp{from{transform:translateY(46px);opacity:.4}to{transform:none;opacity:1}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @keyframes popIn{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
 
@@ -555,10 +554,19 @@ button.row-item:active{transform:scale(.985);border-color:var(--amber-500);
 .splash-bar span{display:block;height:100%;width:45%;border-radius:99px;background:var(--amber-500);
   animation:splashSlide 1.1s ease-in-out infinite alternate}
 @keyframes splashSlide{from{transform:translateX(120%)}to{transform:translateX(-160%)}}
-.view{animation:viewIn .26s ease both}
-@keyframes viewIn{from{opacity:0}to{opacity:1}}
+.view{animation:viewIn .3s cubic-bezier(.2,.8,.25,1) both}
+@keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* حركات خفيفة بحال المكتبات العصرية، بكود أصلي بلا مكتبات */
+.btn{transition:transform .16s cubic-bezier(.34,1.56,.64,1),opacity .15s,box-shadow .15s}
+.btn:active{transform:scale(.97)}
+.quick-btn,.row-item,.stat-card,.hero-stat,.plan-card,.picker-btn,.seg button,.chip{transition:transform .18s cubic-bezier(.34,1.56,.64,1),border-color .15s,box-shadow .15s,background .15s}
+.quick-btn:active{transform:scale(.94)}
+button.row-item:active{transform:scale(.982)}
+.sheet{animation:slideUp .34s cubic-bezier(.32,1.25,.4,1)}
+@keyframes slideUp{from{transform:translateY(70px);opacity:.3}to{transform:none;opacity:1}}
+.hero-amount .num,.stat-v .num,.hero-stat .v .num{font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion: reduce){
-  .view,.splash img,.scan-line,.splash-bar span{animation:none}
+  .view,.splash img,.scan-line,.splash-bar span,.sheet,.sheet-backdrop,.toast{animation:none}
   *{transition:none!important}
 }
 .install-banner{display:flex;align-items:center;gap:12px;background:linear-gradient(150deg,var(--teal-900),var(--teal-700));

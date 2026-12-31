@@ -778,6 +778,11 @@ const cssOk=[
   ['held card + nav badge styles', css.includes('.held-card{padding:16px}') && css.includes('.nav-badge.held-badge')],
   ['recovery code selectable amber dashed', /\.recovery-code\{[^}]*var\(--amber-500\)[^}]*user-select:text/.test(css)],
   ['recovery ack checkbox teal accent', css.includes('.recovery-ack input{') && css.includes('accent-color:var(--teal-800)')],
+  ['spring press feedback', css.includes('cubic-bezier(.34,1.56,.64,1)') && css.includes('.btn:active{transform:scale(.97)')],
+  ['sheet spring slideUp', css.includes('.sheet{animation:slideUp .34s cubic-bezier(.32,1.25,.4,1)}')],
+  ['view smooth transition', /\.view\{animation:viewIn \.3s/.test(css)],
+  ['animated numbers tabular', css.includes('font-variant-numeric:tabular-nums')],
+  ['reduced motion kills sheet/view anim', /prefers-reduced-motion[\s\S]*\.sheet[\s\S]*animation:none/.test(css)],
 ];
 cssOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' css: '+n));
 if(cssOk.some(([,c])=>!c)) process.exitCode=1;
