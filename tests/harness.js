@@ -751,6 +751,15 @@ const tests=`
     ok('droguerie categories', shopCategories().includes('صباغة')&&shopCategories().includes('كهرباء'));
     S.settings.shopType='electronics';
     ok('electronics categories', shopCategories().includes('هواتف')&&shopCategories().includes('حواسيب'));
+    S.settings.shopType='pharmacy';
+    ok('pharmacy type exists with cats', shopCategories().includes('أدوية')&&shopCategories().includes('حفاظات'));
+    ok('pharmacy units start علبة', shopUnits()[0]==='علبة'&&shopUnits().includes('شريط'));
+    S.settings.shopType='produce';
+    ok('produce type exists with cats', shopCategories().includes('خضر')&&shopCategories().includes('فواكه'));
+    ok('produce units start كيلو', shopUnits()[0]==='كيلو'&&shopUnits().includes('ربطة'));
+    S.settings.shopType='clothing';
+    ok('clothing units زوج not كيلو', shopUnits().includes('زوج')&&!shopUnits().includes('كيلو'));
+    ok('every shop type has units', SHOP_TYPES.every(t=>Array.isArray(t.units)&&t.units.length>0));
     ok('unknown shop type falls back general', shopTypeById('nope').id==='general');
     const bad=normalizeState({...blankState(),settings:{...blankState().settings,shopType:'evil'}});
     ok('import sanitizes shop type', bad.settings.shopType==='general');
