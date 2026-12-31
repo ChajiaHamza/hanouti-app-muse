@@ -264,7 +264,7 @@ button.row-item:active{transform:scale(.985);border-color:var(--amber-500);
 .nav-item svg{width:24px;height:24px}
 .nav-item.active{color:var(--teal-900)}
 .nav-item.active::before{content:"";position:absolute;top:0;width:34px;height:3.5px;border-radius:0 0 4px 4px;background:var(--amber-500)}
-.nav-center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:9px;gap:3px;font-size:.74rem;font-weight:800;color:var(--teal-950)}
+.nav-center{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:9px;gap:3px;font-size:.74rem;font-weight:800;color:var(--teal-950)}
 .nav-center .scan-fab{width:58px;height:58px;border-radius:20px;margin-top:-30px;display:grid;place-items:center;color:#fff;
   background:linear-gradient(160deg,var(--amber-500),var(--amber-600));box-shadow:0 12px 26px rgba(185,130,46,.5);
   border:4px solid var(--sand-100);transition:transform .12s}
@@ -601,6 +601,15 @@ svg.ic{stroke-width:1.8;vertical-align:middle}
 .pick-item.out{opacity:.8}
 
 #rcSize button{font-size:.85rem;padding:9px 4px}
+
+/* السلات المعلّقة */
+.nav-badge.held-badge{top:-26px;inset-inline-end:calc(50% - 40px);background:var(--amber-500)}
+.held-card{padding:16px}
+.held-top{display:flex;align-items:flex-start;gap:10px}
+.held-name{flex:1;min-width:0;font-weight:900;color:var(--teal-950);line-height:1.4;overflow-wrap:break-word}
+.held-total{flex:none;font-weight:900;color:var(--teal-950)}
+.held-items{font-size:.85rem;color:var(--ink-2);line-height:1.7;margin-top:6px;overflow-wrap:break-word}
+.held-actions{display:flex;gap:10px;margin-top:12px}
 
 </style>
 </head>
@@ -2996,6 +3005,7 @@ const ICONS = {
   sparkle:'<path d="M12 3.5 13.8 10 20.5 12 13.8 14 12 20.5 10.2 14 3.5 12 10.2 10 12 3.5Z"/>',
   info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8h.01"/>',
   minus:'<path d="M5 12h14"/>',
+  pause:'<path d="M9 5v14M15 5v14"/>',
   share:'<circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="m8.3 10.8 6.8-3.9M8.3 13.2l6.8 3.9"/>',
   refresh:'<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20.5 3.5v4h-4"/>',
   logout:'<path d="M14 4h-7a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 7 20h7"/><path d="M10.5 12H21M17.5 8.5 21 12l-3.5 3.5"/>',
@@ -3325,7 +3335,7 @@ function blankState() {
     meta: { deviceId: 'dev-' + uid(), seeded: false, onboarded: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'basic', planSince: Date.now() },
     settings: { shopName: 'حانوتي', ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: true, receiptPrintSize: 'thermal80', lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null, securityResetNeeded: false },
     products: [], customers: [], sales: [], purchases: [], adjustments: [],
-    payments: [], expenses: [], returns: [], supplierPayments: []
+    payments: [], expenses: [], returns: [], supplierPayments: [], heldCarts: []
   };
 }
 /* تنقية أي حالة جاية من التخزين ولا من ملف نسخة: كنكمّلو الناقص وكنحيّدو الخطر */
@@ -3335,7 +3345,7 @@ function normalizeState(state) {
   const out = Object.assign(base, state);
   out.meta = Object.assign(base.meta, state.meta);
   out.settings = Object.assign(base.settings, state.settings || {});
-  for (const k of ['products','customers','sales','purchases','adjustments','payments','expenses','returns','supplierPayments'])
+  for (const k of ['products','customers','sales','purchases','adjustments','payments','expenses','returns','supplierPayments','heldCarts'])
     if (!Array.isArray(out[k])) out[k] = [];
   if (!Array.isArray(out.meta.usedCodes)) out.meta.usedCodes = [];
   /* الصور غير من الجهاز (data:image) — حتى رابط خارجي ما يدخلش من ملف مستورد */
@@ -3344,6 +3354,17 @@ function normalizeState(state) {
     if (p && p.barcode === undefined) p.barcode = '';
     if (p && p.expiry === undefined) p.expiry = null;
   }
+  /* السلات المعلّقة: تنقية من أي ملف مستورد — غير سطور صالحة بكمية موجبة */
+  out.heldCarts = out.heldCarts
+    .filter(h => h && typeof h === 'object' && Array.isArray(h.items))
+    .map(h => ({...h, name: String(h.name || '').slice(0, 80),
+      discountMode: ['amount','pct'].includes(h.discountMode) ? h.discountMode : 'amount',
+      discountValue: String(h.discountValue ?? ''),
+      items: h.items.filter(l => l && l.productId && Number(l.qty) > 0)
+        .map(l => ({productId: String(l.productId), qty: round2(Number(l.qty)),
+          name: String(l.name || '').slice(0, 120), sell: round2(Number(l.sell) || 0),
+          unit: String(l.unit || '').slice(0, 30)}))}))
+    .filter(h => h.items.length);
   /* ترحيل آمن: المشتريات القديمة كانت مخلّصة كاملة، والمبيعات القديمة بلا تخفيض */
   for (const pu of out.purchases) if (pu && pu.paid === undefined) pu.paid = pu.total || 0;
   for (const sale of out.sales) if (sale) {
@@ -3653,9 +3674,11 @@ const NAV_PARENT = {purchase:'more', adjust:'more', reports:'more', archive:'mor
 function renderNav() {
   const active = NAV_PARENT[UI.route] || UI.route;
   const low = new Set([...lowStock(), ...expiringSoon()].map(p=>p.id)).size;
+  const held = (S.heldCarts || []).length;
   $('#bottomNav').innerHTML = NAV.map(n => n.center
-    ? `<button class="nav-center" data-route="${n.route}" aria-label="${n.label}">
-         <span class="scan-fab">${icon(n.ic)}</span><span>${n.label}</span></button>`
+    ? `<button class="nav-center" data-route="${n.route}" aria-label="${n.label}${held ? ` — ${held} سلة معلّقة` : ''}">
+         <span class="scan-fab">${icon(n.ic)}</span><span>${n.label}</span>
+         ${held ? `<span class="nav-badge held-badge num">${held}</span>` : ''}</button>`
     : `<button class="nav-item ${active===n.route?'active':''}" data-route="${n.route}">
          ${icon(n.ic)}<span>${n.label}</span>
          ${n.route==='products' && low ? `<span class="nav-badge num">${low}</span>` : ''}
@@ -4359,6 +4382,145 @@ const cartDiscount = () => {
 };
 const cartTotal = () => round2(cartSubtotal() - cartDiscount());
 
+/* ---------- السلات المعلّقة ----------
+   بيعة وقفات في النص: كنعلّقو السلة بالاسم والوقت، والمخزون ما كينقصش
+   حتى تكمل البيعة بالصح. كتبقى في الحالة (نسخة احتياطية + نسخ نهارية). */
+const heldCartsList = () => [...(S.heldCarts || [])]
+  .sort((a,b) => ((b.createdAt || 0) - (a.createdAt || 0))
+    || String(b.id || '').localeCompare(String(a.id || '')));
+function heldCartTotals(h) {
+  const subtotal = round2((h.items || []).reduce((a,l) => {
+    const p = productById(l.productId);
+    return a + l.qty * (p && !p.deleted ? p.sell : (l.sell || 0));
+  }, 0));
+  const v = parseFloat(h.discountValue) || 0;
+  const discount = v <= 0 ? 0
+    : round2(Math.min(subtotal, h.discountMode === 'pct' ? subtotal * Math.min(v,100) / 100 : v));
+  return {count: round2((h.items || []).reduce((a,l) => a + l.qty, 0)),
+    lines: (h.items || []).length, subtotal, discount, total: round2(subtotal - discount)};
+}
+function heldCartIssues(h) {
+  const issues = [];
+  for (const l of (h.items || [])) {
+    const p = productById(l.productId);
+    if (!p || p.deleted) issues.push(`«${l.name || 'منتوج'}» ما بقاش في المنتوجات`);
+    else if (p.qty <= 0) issues.push(`«${p.name}» سالات من المخزون`);
+    else if (l.qty > p.qty) issues.push(`بقات غير ${fmt(p.qty)} ${p.unit} من «${p.name}»`);
+    else if (l.sell && p.sell !== l.sell) issues.push(`ثمن «${p.name}» تبدّل من ${fmt(l.sell)} ل ${fmt(p.sell)} د.م.`);
+  }
+  return issues;
+}
+function holdCurrentCart(name='') {
+  if (!UI.cart.length) return null;
+  const items = UI.cart.map(l => { const p = productById(l.productId);
+    return {productId: p.id, qty: l.qty, name: p.name, sell: p.sell, unit: p.unit || ''}; });
+  const rec = newRec({name: String(name || '').trim().slice(0, 80), items,
+    discountMode: UI.discountMode, discountValue: UI.discountValue});
+  if (!Array.isArray(S.heldCarts)) S.heldCarts = [];
+  S.heldCarts.push(rec);
+  UI.cart = []; UI.discountValue = ''; UI.discountMode = 'amount';
+  save(); persistCart();
+  return rec;
+}
+function resumeHeldCart(id, opts={}) {
+  const h = (S.heldCarts || []).find(x => x.id === id);
+  if (!h) return {ok:false, error:'هاد السلة المعلّقة ما بقاتش'};
+  if (UI.cart.length && !opts.replace) return {ok:false, needsConfirm:true, held:h};
+  const warnings = heldCartIssues(h);
+  const cart = [];
+  for (const l of h.items) {
+    const p = productById(l.productId);
+    if (!p || p.deleted || p.qty <= 0) continue;
+    cart.push({productId: p.id, qty: Math.min(l.qty, p.qty)});
+  }
+  /* إلا حتى منتوج ما متاح، السلة كتبقى معلّقة حتى ترجع السلعة */
+  if (!cart.length) return {ok:false, warnings, held:h,
+    error:'حتى منتوج من هاد السلة ما متاح دابا — بقات معلّقة'};
+  S.heldCarts = S.heldCarts.filter(x => x !== h);
+  UI.cart = cart;
+  UI.discountMode = ['amount','pct'].includes(h.discountMode) ? h.discountMode : 'amount';
+  UI.discountValue = h.discountValue ?? '';
+  save(); persistCart();
+  return {ok:true, warnings, held:h};
+}
+function deleteHeldCart(id) {
+  const before = (S.heldCarts || []).length;
+  S.heldCarts = (S.heldCarts || []).filter(x => x.id !== id);
+  if (S.heldCarts.length === before) return false;
+  save();
+  return true;
+}
+function openHoldCartSheet(el) {
+  if (!UI.cart.length) return;
+  const count = UI.cart.reduce((a,l) => a + l.qty, 0);
+  openSheet('علّق السلة', `
+    <p class="muted" style="margin:0 0 14px;line-height:1.8">غادي توقف هاد البيعة دابا وتكملها من بعد.
+      المخزون ما غاديش ينقص حتى تأكد البيعة.</p>
+    <div class="card" style="box-shadow:none;text-align:center;padding:16px">
+      <div class="muted"><span class="num">${fmt(count)}</span> منتوج في السلة</div>
+      <div style="font-size:1.7rem;font-weight:900;color:var(--teal-950)">${money(cartTotal())}</div>
+    </div>
+    <div class="field" style="margin-top:16px"><label>اسم الزبون ولا ملاحظة (اختياري)</label>
+      <input class="input" id="heldName" type="text" maxlength="80" placeholder="مثال: الحاج عمر — غادي يرجع بالفلوس">
+      <div class="hint">باش تعرف كل سلة معلّقة ديال من ملي ترجع ليها.</div></div>
+    <button class="btn btn-amber btn-block" id="confirmHold">${icon('pause')} علّق السلة</button>
+  `, (root) => {
+    $('#heldName', root).focus();
+    $('#confirmHold', root).onclick = () => {
+      const rec = holdCurrentCart($('#heldName', root).value);
+      closeSheet();
+      renderCart(el); renderHeldCarts(el); renderNav();
+      toast(rec && rec.name ? `تعلّقات سلة «${rec.name}»` : 'تعلّقات السلة — غادي تلقاها لتحت');
+    };
+  });
+}
+function renderHeldCarts(el) {
+  const box = $('#heldBox', el); if (!box) return;
+  const list = heldCartsList();
+  if (!list.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `
+    <div class="section-title">${icon('clock')} السلات المعلّقة
+      <span class="badge amber"><span class="num">${list.length}</span></span></div>
+    <div class="list">${list.map(h => { const t = heldCartTotals(h); const issues = heldCartIssues(h); return `
+      <div class="stat-card held-card">
+        <div class="held-top">
+          <div class="held-name">${h.name ? esc(h.name) : 'سلة بلا اسم'}</div>
+          <div class="held-total">${money(t.total)}</div>
+        </div>
+        <div class="row-sub">${relDay(h.createdAt)} · ${fmtTime(h.createdAt)} ·
+          <span class="num">${fmt(t.count)}</span> منتوج${t.discount > 0 ? ` · تخفيض ${money(t.discount)}` : ''}</div>
+        <div class="held-items">${h.items.map(l => `${esc(l.name || productById(l.productId)?.name || 'منتوج')} ×<span class="num">${fmt(l.qty)}</span>`).join('، ')}</div>
+        ${issues.length ? `<div class="warn-box" style="margin:10px 0 0">${icon('alert')}<span>${issues.map(esc).join(' · ')}</span></div>` : ''}
+        <div class="held-actions">
+          <button class="btn btn-primary btn-sm" data-resume-held="${h.id}" style="flex:1">${icon('undo')} كمّل هاد السلة</button>
+          <button class="btn btn-ghost btn-sm" data-delete-held="${h.id}">${icon('trash')} حذف</button>
+        </div>
+      </div>`; }).join('')}</div>`;
+  bindSelectableCards(box);
+  $$('[data-resume-held]', box).forEach(b => b.onclick = async () => {
+    if (UI.cart.length) {
+      const ok = await confirmDialog({title:'عندك سلة خدامة دابا',
+        body:'إلا كمّلتي السلة المعلّقة، السلة اللي خدامة دابا غادي تتبدل بيها. علّق الحالية أولاً إلا بغيتي تحتافظ بيها.',
+        confirmText:'بدّلها بالمعلّقة'});
+      if (!ok) return;
+    }
+    const r = resumeHeldCart(b.dataset.resumeHeld, {replace:true});
+    if (!r.ok) { toast(r.error || 'ما قدرناش نرجعو هاد السلة', 'error'); renderHeldCarts(el); return; }
+    renderCart(el); renderHeldCarts(el); renderNav();
+    $('#cartBox', el)?.scrollIntoView({behavior:'smooth', block:'start'});
+    toast(r.warnings.length ? r.warnings.join(' · ') : 'رجعات السلة — كمّل البيعة', r.warnings.length ? 'error' : 'ok');
+  });
+  $$('[data-delete-held]', box).forEach(b => b.onclick = async () => {
+    const h = (S.heldCarts || []).find(x => x.id === b.dataset.deleteHeld);
+    const ok = await confirmDialog({title:'حذف السلة المعلّقة؟', danger:true, confirmText:'أييه، حذف',
+      body:`غادي تحذف ${h && h.name ? `سلة «${esc(h.name)}»` : 'هاد السلة المعلّقة'} نهائياً، والمخزون ما غاديش يتبدل.`});
+    if (!ok) return;
+    deleteHeldCart(b.dataset.deleteHeld);
+    renderHeldCarts(el); renderNav();
+    toast('تحذفات السلة المعلّقة');
+  });
+}
+
 function viewSell(el) {
   el.innerHTML = `
     <div class="page-head"><div><div class="page-title">بيع / سكان</div>
@@ -4372,9 +4534,11 @@ function viewSell(el) {
     <div class="search-bar">${icon('search')}
       <input id="sellQ" type="search" placeholder="اسم المنتوج ولا الكود HNT-…" autocomplete="off"></div>
     <div id="sellResults" style="margin-top:12px"></div>
-    <div id="cartBox"></div>`;
+    <div id="cartBox"></div>
+    <div id="heldBox"></div>`;
   renderSellResults(el, '');
   renderCart(el);
+  renderHeldCarts(el);
   const q = $('#sellQ', el);
   q.oninput = () => renderSellResults(el, q.value);
   q.onkeydown = (e) => {
@@ -4443,7 +4607,8 @@ function renderCart(el) {
       <div class="total-line"><span>التخفيض</span><span class="neg">− ${money(discount)}</span></div>` : ''}
       <div class="total-line"><span>الربح في هاد البيعة</span><span class="${profit>=0?'pos':'neg'}">${pMoney(profit)}</span></div>
       <div class="total-line grand"><span>المجموع</span><span>${money(total)}</span></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
+      <button class="btn btn-ghost btn-block" id="holdCart" style="margin-top:14px">${icon('pause')} علّق السلة — كمّلها من بعد</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
         <button class="btn btn-primary" id="payCash">${icon('cash')} نقداً</button>
         <button class="btn btn-amber" id="payCredit">${icon('wallet')} كريدي</button>
       </div>
@@ -4464,6 +4629,7 @@ function renderCart(el) {
   dv.onchange = () => { UI.discountValue = dv.value; renderCart(el); };
   $$('#discountMode button', box).forEach(b => b.onclick = () => {
     UI.discountMode = b.dataset.dmode; renderCart(el); });
+  $('#holdCart', box).onclick = () => openHoldCartSheet(el);
   $('#payCash', box).onclick = () => checkout('cash');
   $('#payCredit', box).onclick = () => checkout('credit');
 }
@@ -4603,7 +4769,7 @@ function openReceipt(saleId) {
   openSheet('الوصل', `
     <div class="receipt">
       <div class="receipt-head">
-        <img class="receipt-logo" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4KPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9IiMwODRkNDciLz4KPGNpcmNsZSBjeD0iMjU2IiBjeT0iMjU2IiByPSIxNjgiIGZpbGw9IiNmYWYzZTMiLz4KPHBhdGggZD0iTTEyOCAxOTYgMTUyIDExNmgyMDhsMjQgODBhNDIgNDIgMCAwIDEtODQgMCA0MiA0MiAwIDAgMS04NCAwIDQyIDQyIDAgMCAxLTg4IDBaIiBmaWxsPSIjZDk5YTM1Ii8+CjxwYXRoIGQ9Ik0xOTYgMTE2aDQwbDYgODBhNDIgNDIgMCAwIDEtMjYgMGwtMjAtODBaIiBmaWxsPSIjMGI2YjYyIi8+CjxwYXRoIGQ9Ik0yNzYgMTE2aDQwbDIwIDgwYTQyIDQyIDAgMCAxLTI2IDBsLTM0LTgwWiIgZmlsbD0iIzBiNmI2MiIvPgo8cmVjdCB4PSIxODYiIHk9IjI2OCIgd2lkdGg9IjE0MCIgaGVpZ2h0PSIxMDQiIHJ4PSIxMCIgZmlsbD0iI2I1NzYyYSIvPgo8cGF0aCBkPSJNMTg2IDMwMGgxNDBNMjU2IDI2OHYxMDQiIHN0cm9rZT0iIzhhNTUxOCIgc3Ryb2tlLXdpZHRoPSIxMCIvPgo8cmVjdCB4PSIyODIiIHk9IjMyMiIgd2lkdGg9IjM0IiBoZWlnaHQ9IjM0IiByeD0iNSIgZmlsbD0iI2ZhZjNlMyIvPgo8cGF0aCBkPSJNMjkwIDMzMGg4djhoLTh6TTMwMiAzNDJoOHY4aC04eiIgZmlsbD0iIzA4NGQ0NyIvPgo8L3N2Zz4K" alt="">
+        <img class="receipt-logo" src="icons/icon.svg" alt="">
         <div style="font-weight:900;font-size:1.2rem">${esc(S.settings.shopName)}</div>
         <div class="tiny">وصل بيع #<span class="num">${s.no}</span> · ${fmtDate(s.date)} · ${fmtTime(s.date)}</div>
         ${c ? `<div class="small muted">الزبون: ${esc(c.name)}</div>` : ''}
@@ -4674,7 +4840,7 @@ function printHtml(html, kind) {
 const pMoneyCell = (n, cls='') => `<td class="val ${cls}"><bdi class="money-unit"><span class="num">${fmt(n)}</span> <small>درهم</small></bdi></td>`;
 function printHeader(metaHtml) {
   return `<div class="pdoc-head">
-    <img class="pdoc-logo" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4KPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9IiMwODRkNDciLz4KPGNpcmNsZSBjeD0iMjU2IiBjeT0iMjU2IiByPSIxNjgiIGZpbGw9IiNmYWYzZTMiLz4KPHBhdGggZD0iTTEyOCAxOTYgMTUyIDExNmgyMDhsMjQgODBhNDIgNDIgMCAwIDEtODQgMCA0MiA0MiAwIDAgMS04NCAwIDQyIDQyIDAgMCAxLTg4IDBaIiBmaWxsPSIjZDk5YTM1Ii8+CjxwYXRoIGQ9Ik0xOTYgMTE2aDQwbDYgODBhNDIgNDIgMCAwIDEtMjYgMGwtMjAtODBaIiBmaWxsPSIjMGI2YjYyIi8+CjxwYXRoIGQ9Ik0yNzYgMTE2aDQwbDIwIDgwYTQyIDQyIDAgMCAxLTI2IDBsLTM0LTgwWiIgZmlsbD0iIzBiNmI2MiIvPgo8cmVjdCB4PSIxODYiIHk9IjI2OCIgd2lkdGg9IjE0MCIgaGVpZ2h0PSIxMDQiIHJ4PSIxMCIgZmlsbD0iI2I1NzYyYSIvPgo8cGF0aCBkPSJNMTg2IDMwMGgxNDBNMjU2IDI2OHYxMDQiIHN0cm9rZT0iIzhhNTUxOCIgc3Ryb2tlLXdpZHRoPSIxMCIvPgo8cmVjdCB4PSIyODIiIHk9IjMyMiIgd2lkdGg9IjM0IiBoZWlnaHQ9IjM0IiByeD0iNSIgZmlsbD0iI2ZhZjNlMyIvPgo8cGF0aCBkPSJNMjkwIDMzMGg4djhoLTh6TTMwMiAzNDJoOHY4aC04eiIgZmlsbD0iIzA4NGQ0NyIvPgo8L3N2Zz4K" alt="">
+    <img class="pdoc-logo" src="icons/icon.svg" alt="">
     <div class="pdoc-brand">${esc(S.settings.shopName)}<small>حانوتي — حانوتك في جيبك</small></div>
     <div class="pdoc-head-meta">${metaHtml}</div></div>`;
 }

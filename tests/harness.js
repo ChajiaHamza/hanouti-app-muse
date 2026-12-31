@@ -385,6 +385,58 @@ const tests=`
     UI.reportFrom=''; UI.reportTo='';
     Object.assign(S,keep);
   }
+  // السلات المعلّقة: تعليق/استرجاع/حذف/حفظ/فحص المخزون
+  {
+    S.heldCarts=[];
+    const hp=S.products[0], hp2=S.products[1];
+    hp.qty=10; hp.deleted=false; hp2.qty=5; hp2.deleted=false;
+    UI.cart=[{productId:hp.id,qty:2},{productId:hp2.id,qty:1}];
+    UI.discountMode='pct'; UI.discountValue='10';
+    const sub=round2(2*hp.sell+hp2.sell);
+    const held=holdCurrentCart('الحاج عمر');
+    ok('hold creates named cart', !!held&&held.name==='الحاج عمر'&&S.heldCarts.length===1);
+    ok('hold clears current cart+discount', UI.cart.length===0&&UI.discountValue==='');
+    ok('hold does not deduct stock', hp.qty===10&&hp2.qty===5);
+    const ht=heldCartTotals(held);
+    ok('held totals count/discount/total', ht.count===3&&ht.subtotal===sub&&
+      ht.discount===round2(sub*0.1)&&ht.total===round2(sub-round2(sub*0.1)));
+    ok('held persists via normalize (backup import)', (()=>{const n=normalizeState(JSON.parse(JSON.stringify(S)));
+      return n.heldCarts.length===1&&n.heldCarts[0].name==='الحاج عمر'&&
+        n.heldCarts[0].items.length===2&&n.heldCarts[0].discountMode==='pct';})());
+    ok('held in snapshot copy (daily/internal)', snapshotCopy(S).state.heldCarts.length===1);
+    ok('hold empty cart rejected', holdCurrentCart('خاوية')===null&&S.heldCarts.length===1);
+    // الاسترجاع ما كيبدلش سلة خدامة بلا تأكيد
+    UI.cart=[{productId:hp.id,qty:1}];
+    let rr=resumeHeldCart(held.id);
+    ok('resume needs confirm when cart busy', rr.ok===false&&rr.needsConfirm===true&&S.heldCarts.length===1);
+    UI.cart=[];
+    // فحص المخزون: كمية نقصات + منتوج تحذف + ثمن تبدّل
+    hp.qty=1; hp2.deleted=true;
+    ok('held issues warn stock/deleted', heldCartIssues(held).length>=2);
+    rr=resumeHeldCart(held.id);
+    ok('resume caps qty, drops deleted, warns', rr.ok===true&&rr.warnings.length>=2&&
+      UI.cart.length===1&&UI.cart[0].qty===1&&S.heldCarts.length===0);
+    ok('resume restores discount', UI.discountMode==='pct'&&UI.discountValue==='10');
+    hp2.deleted=false;
+    // إلا حتى منتوج ما متاح: كتبقى معلّقة
+    UI.cart=[{productId:hp2.id,qty:1}]; UI.discountValue='';
+    const held2=holdCurrentCart('');
+    hp2.qty=0;
+    rr=resumeHeldCart(held2.id);
+    ok('resume unavailable keeps held', rr.ok===false&&S.heldCarts.length===1&&UI.cart.length===0);
+    ok('delete held cart', deleteHeldCart(held2.id)===true&&S.heldCarts.length===0);
+    ok('delete missing held false', deleteHeldCart('nope')===false);
+    // تنقية الاستيراد
+    const san=normalizeState({...S,heldCarts:[
+      {name:'x',discountMode:'bad',items:[{productId:hp.id,qty:2,name:hp.name,sell:hp.sell},
+        {productId:'',qty:1},{productId:hp.id,qty:0}]},
+      {items:[]},null,'junk']});
+    ok('held sanitize on import', san.heldCarts.length===1&&san.heldCarts[0].items.length===1&&
+      san.heldCarts[0].discountMode==='amount');
+    const elSell=makeElStub(); viewSell(elSell);
+    ok('sell view has held box', elSell.innerHTML.includes('heldBox'));
+    UI.cart=[]; UI.discountValue=''; UI.discountMode='amount'; S.heldCarts=[];
+  }
   const failed=T.filter(t=>!t[1]);
   T.forEach(t=>console.log((t[1]?'PASS':'FAIL')+' '+t[0]));
   console.log(T.length+' assertions, '+failed.length+' failed');
@@ -411,6 +463,7 @@ const cssOk=[
   ['label print name/code fit', /\.print-labels \.ql-name\{font-size:9\.5pt;min-height:2\.7em/.test(css) && /\.print-labels \.ql-code\{font-size:7pt;white-space:nowrap/.test(css)],
   ['labels print button clears bottom nav', css.includes('.labels-print-btn{margin-top:18px;margin-bottom:28px}')],
   ['row/quick amber press frame', /button\.row-item:active,\.quick-btn:active\{[^}]*var\(--amber-500\)/.test(css)],
+  ['held card + nav badge styles', css.includes('.held-card{padding:16px}') && css.includes('.nav-badge.held-badge')],
 ];
 cssOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' css: '+n));
 if(cssOk.some(([,c])=>!c)) process.exitCode=1;
