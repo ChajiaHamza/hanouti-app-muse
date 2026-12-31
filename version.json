@@ -1,6 +1,6 @@
 {
-  "webVersion": 53,
+  "webVersion": 54,
   "apkVersion": 54,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "سكان الكاميرا في APK (ZXing QR+EAN) + الثيم فاتح/داكن/حسب التيليفون + تذكير أسبوعي بالنسخة الاحتياطية"
+  "notes": "تصدير النسخة الاحتياطية: النجاح كيتسجّل غير بعد تأكيد الحفظ، مع المسار الحقيقي"
 }
