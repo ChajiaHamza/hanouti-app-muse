@@ -743,6 +743,21 @@ const tests=`
       elRec.innerHTML.includes('id="recoveryCodeBtn"')&&elRec.innerHTML.includes('دير كود استرجاع'));
     S=keepS2;
   }
+  // شنو كتبيع؟ أنواع المحلات وأصنافها
+  {
+    ok('shop types cover droguerie+electronics', SHOP_TYPES.some(t=>t.id==='droguerie')&&SHOP_TYPES.some(t=>t.id==='electronics'));
+    ok('default shop type general', blankState().settings.shopType==='general');
+    const keep=S; S=blankState(); S.settings.shopType='droguerie';
+    ok('droguerie categories', shopCategories().includes('صباغة')&&shopCategories().includes('كهرباء'));
+    S.settings.shopType='electronics';
+    ok('electronics categories', shopCategories().includes('هواتف')&&shopCategories().includes('حواسيب'));
+    ok('unknown shop type falls back general', shopTypeById('nope').id==='general');
+    const bad=normalizeState({...blankState(),settings:{...blankState().settings,shopType:'evil'}});
+    ok('import sanitizes shop type', bad.settings.shopType==='general');
+    const elSet=makeElStub(); viewSettings(elSet);
+    ok('settings shows شنو كتبيع list', elSet.innerHTML.includes('شنو كتبيع؟')&&elSet.innerHTML.includes('id="setShopType"')&&elSet.innerHTML.includes('دروگري'));
+    S=keep;
+  }
   const failed=T.filter(t=>!t[1]);
   T.forEach(t=>console.log((t[1]?'PASS':'FAIL')+' '+t[0]));
   console.log(T.length+' assertions, '+failed.length+' failed');

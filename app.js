@@ -120,6 +120,30 @@ const norm = (s) => String(s||'').toLowerCase().replace(/[أإآ]/g,'ا').replac
 const initials = (name) => (String(name||'؟').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('') || '؟');
 const avatarCls = (name) => 'c' + (1 + ([...String(name)].reduce((a,c)=>a+c.charCodeAt(0),0) % 4));
 
+
+/* ---------- شنو كتبيع؟ أنواع المحلات وأصنافها ----------
+   التاجر كيختار نوع المحل في الإعداد الأول ولا من الإعدادات،
+   والأصناف المقترحة في فورم المنتوج كتبدل على حساب النوع.
+   «حانوت عام» كيجمع الأصناف الكبار كاملين. */
+const SHOP_TYPES = [
+  {id:'general', label:'حانوت عام (شامل)', cats:['مواد غذائية','مشروبات','نظافة','إلكترونيات','دروگري','ملابس','تجميل وعطور','أواني منزلية','مكتبة ووراقة','قطع غيار','أخرى']},
+  {id:'grocery', label:'مواد غذائية', cats:['مواد غذائية','ألبان','مشروبات','حلويات','خبز وحلويات','خضر وفواكه','لحوم','مجمدات','نظافة','أخرى']},
+  {id:'droguerie', label:'دروگري (صباغة ومواد البناء)', cats:['صباغة','مواد البناء','كهرباء','سباكة (بلومبري)','حديد وأدوات','خشب','زجاج وألمنيوم','نظافة','أخرى']},
+  {id:'electronics', label:'إلكترونيات وهواتف', cats:['هواتف','إكسسوارات الهاتف','حواسيب','تلفزات','أجهزة منزلية كهربائية','صوتيات','كابلات وشواحن','قطع غيار إلكترونية','أخرى']},
+  {id:'clothing', label:'ملابس وأحذية', cats:['ملابس رجالية','ملابس نسائية','ملابس أطفال','أحذية','حقائب','إكسسوارات','ملابس تقليدية','أخرى']},
+  {id:'beauty', label:'تجميل وعطور', cats:['عطور','ماكياج','عناية بالبشرة','عناية بالشعر','نظافة شخصية','إكسسوارات تجميل','أخرى']},
+  {id:'household', label:'أواني منزلية وأثاث', cats:['أواني المطبخ','أثاث','ديكور','أغطية ومفروشات','إضاءة','تنظيم وتخزين','أخرى']},
+  {id:'stationery', label:'مكتبة ووراقة', cats:['دفاتر وورق','أقلام','كتب','لوازم مدرسية','لوازم مكتب','طباعة ونسخ','هدايا','أخرى']},
+  {id:'auto', label:'قطع غيار سيارات', cats:['قطع محرك','فرامل','إطارات وبطاريات','زيوت وسوائل','كهرباء سيارات','إكسسوارات سيارات','أخرى']},
+  {id:'agriculture', label:'فلاحة', cats:['بذور','أسمدة','مبيدات','أعلاف','أدوات فلاحية','سقي','أخرى']},
+  {id:'toys', label:'ألعاب وأطفال', cats:['ألعاب','ألعاب تعليمية','لوازم أطفال','دراجات','أخرى']},
+  {id:'other', label:'أخرى', cats:['أخرى']},
+];
+const shopTypeById = (id) => SHOP_TYPES.find(t => t.id === id) || SHOP_TYPES[0];
+const shopCategories = () => shopTypeById(typeof S !== 'undefined' && S && S.settings ? S.settings.shopType : 'general').cats;
+const shopTypeOptions = (selected) => SHOP_TYPES.map(t =>
+  `<option value="${t.id}" ${t.id === (selected || 'general') ? 'selected' : ''}>${esc(t.label)}</option>`).join('');
+
 /* ---------- قاعدة البيانات: IndexedDB مع بديل localStorage ----------
    القراءة والكتابة موحّدة: إلا طاحت كتابة IndexedDB كنحطو القيمة في
    مفتاح بديل مميّز (hanouti-fallback:) وكنقراوه هو الأول ملي كاين،
@@ -290,6 +314,7 @@ function preserveDeviceSettings(restored, current) {
   rs.securityResetNeeded = !!cs.securityResetNeeded;
   if (current.meta?.onboarded || (cs.shopName && cs.shopName !== 'حانوتي')) {
     rs.shopName = cs.shopName || rs.shopName;
+    rs.shopType = shopTypeById(cs.shopType).id;
     rs.ownerName = cs.ownerName || '';
   }
   if (restored.meta && current.meta) {
@@ -461,7 +486,7 @@ function blankState() {
   return {
     version: 1,
     meta: { deviceId: 'dev-' + uid(), seeded: false, onboarded: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'basic', planSince: Date.now() },
-    settings: { shopName: 'حانوتي', ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, recoveryHash: null, recoverySalt: null, recoveryFails: 0, recoveryLockedUntil: 0, recoveryAckPending: false, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: true, receiptPrintSize: 'thermal80', lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null, securityResetNeeded: false },
+    settings: { shopName: 'حانوتي', shopType: 'general', ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, recoveryHash: null, recoverySalt: null, recoveryFails: 0, recoveryLockedUntil: 0, recoveryAckPending: false, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: true, receiptPrintSize: 'thermal80', lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null, securityResetNeeded: false },
     products: [], customers: [], sales: [], purchases: [], adjustments: [],
     payments: [], expenses: [], returns: [], supplierPayments: [], heldCarts: []
   };
@@ -542,6 +567,7 @@ function normalizeState(state) {
   }
   if (!['basic','pro','business'].includes(out.meta.plan)) out.meta.plan = 'basic';
   if (!['thermal58','thermal80','a4'].includes(out.settings.receiptPrintSize)) out.settings.receiptPrintSize = 'thermal80';
+  if (!SHOP_TYPES.some(t => t.id === out.settings.shopType)) out.settings.shopType = 'general';
   for (const f of ['shopName','ownerName','accountEmail','accountPhone','currency'])
     out.settings[f] = String(out.settings[f] ?? '').slice(0, 120);
   /* السلات المعلّقة: تنقية من أي ملف مستورد — غير سطور صالحة بكمية موجبة */
@@ -1376,9 +1402,8 @@ function openQuickStockIn(p, onDone) {
 
 function openProductForm(existing=null, opts={}) {
   if (!existing) { const lim = canAddProduct(); if (!lim.ok) { planLimitDialog(lim.error); return; } }
-  const p = existing || {name: opts.prefillName || '', category:'مواد غذائية', buy:'', sell:'', qty:'', threshold:5, unit:'قطعة', photo:null, barcode:'', expiry:null};
-  const cats = [...new Set(['مواد غذائية','ألبان','نظافة','مشروبات','حلويات','أخرى',
-    ...activeProducts().map(x=>x.category)])];
+  const p = existing || {name: opts.prefillName || '', category: shopCategories()[0], buy:'', sell:'', qty:'', threshold:5, unit:'قطعة', photo:null, barcode:'', expiry:null};
+  const cats = [...new Set([...shopCategories(), ...activeProducts().map(x=>x.category)])];
   let photo = p.photo;
   openSheet(existing ? 'تعديل المنتوج' : 'منتوج جديد', `
     <div class="field"><label>تصويرة المنتوج</label>
@@ -1391,13 +1416,13 @@ function openProductForm(existing=null, opts={}) {
         </div>
       </div></div>
     <div class="field"><label>الاسم *</label>
-      <input class="input" id="fName" value="${esc(p.name)}" placeholder="مثال: زيت عافية 5 لتر"></div>
+      <input class="input" id="fName" value="${esc(p.name)}" placeholder="مثال: اسم المنتوج"></div>
     <div class="field-row">
       <div class="field"><label>الصنف</label>
         <input class="input" id="fCat" value="${esc(p.category)}" list="catList">
         <datalist id="catList">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
       <div class="field"><label>الوحدة</label>
-        <select class="input" id="fUnit">${['قطعة','كيلو','لتر','علبة','بلاطو','كرتونة','غرام']
+        <select class="input" id="fUnit">${['قطعة','كيلو','لتر','علبة','بلاطو','كرتونة','غرام','زوج','طقم','متر','رول','كيس','قارورة','حبة']
           .map(u=>`<option ${p.unit===u?'selected':''}>${u}</option>`).join('')}</select></div>
     </div>
     <div class="field-row">
@@ -3281,6 +3306,9 @@ function viewSettings(el) {
       <div class="field"><label>اسم الحانوت</label><input class="input" id="setShop" value="${esc(S.settings.shopName)}"></div>
       <div class="field"><label>اسمك (كيبان كبائع في الوصولات)</label>
         <input class="input" id="setOwner" value="${esc(S.settings.ownerName)}" placeholder="مثال: الحاج محمد"></div>
+      <div class="field"><label>شنو كتبيع؟</label>
+        <select class="input" id="setShopType">${shopTypeOptions(S.settings.shopType)}</select>
+        <div class="hint">نوع المحل كيبدّل أصناف المنتوجات المقترحة ملي كتزيد منتوج جديد.</div></div>
       <button class="btn btn-primary btn-block" id="saveSettings">${icon('check')} حفظ</button>
     </div>
 
@@ -3418,6 +3446,7 @@ function viewSettings(el) {
   $('#saveSettings',el).onclick = () => {
     S.settings.shopName = $('#setShop',el).value.trim() || 'حانوتي';
     S.settings.ownerName = $('#setOwner',el).value.trim();
+    S.settings.shopType = shopTypeById($('#setShopType',el).value).id;
     save(); render(); toast('تحفظات الإعدادات');
   };
 
@@ -3449,7 +3478,7 @@ function viewSettings(el) {
     const ok = await confirmDialog({title:'مسح كلشي؟', danger:true, confirmText:'أييه، مسح كلشي',
       body:'غادي يتمسحو المنتوجات، الزبناء، المبيعات وكل السجلات من هاد الجهاز. إلا ما عندكش نسخة احتياطية، ما غاديش تقدر ترجعهم.'});
     if (!ok) return;
-    const keep = {shopName:S.settings.shopName, ownerName:S.settings.ownerName, accountEmail:S.settings.accountEmail, accountPhone:S.settings.accountPhone, accountPassHash:S.settings.accountPassHash, accountPassSalt:S.settings.accountPassSalt,
+    const keep = {shopName:S.settings.shopName, shopType:S.settings.shopType, ownerName:S.settings.ownerName, accountEmail:S.settings.accountEmail, accountPhone:S.settings.accountPhone, accountPassHash:S.settings.accountPassHash, accountPassSalt:S.settings.accountPassSalt,
       recoveryHash:S.settings.recoveryHash, recoverySalt:S.settings.recoverySalt, recoveryFails:S.settings.recoveryFails, recoveryLockedUntil:S.settings.recoveryLockedUntil, recoveryAckPending:S.settings.recoveryAckPending,
       pinHash:S.settings.pinHash, pinSalt:S.settings.pinSalt, authSession:S.settings.authSession, plan:S.meta.plan};
     S = blankState();
@@ -3952,6 +3981,9 @@ function openOnboarding() {
         placeholder="مثال: حانوت النور"></div>
     <div class="field"><label>اسمك (كيبان كبائع وفي رسائل واتساب)</label>
       <input class="input" id="obOwner" value="${esc(S.settings.ownerName)}" placeholder="مثال: حمزة"></div>
+    <div class="field"><label>شنو كتبيع؟</label>
+      <select class="input" id="obShopType">${shopTypeOptions(S.settings.shopType)}</select>
+      <div class="hint">اختار نوع المحل باش نقترحو عليك أصناف المنتوجات المناسبة ليه.</div></div>
     <div class="field"><label>قفل PIN من 4 أرقام (اختياري)</label>
       <input class="input num" id="obPin" type="password" inputmode="numeric" maxlength="4"
         placeholder="خليه خاوي إلا ما بغيتيش القفل دابا" ${S.settings.pinHash ? 'disabled' : ''}>
@@ -3980,6 +4012,7 @@ function openOnboarding() {
     $('#obSave',root).onclick = async () => {
       const shop = $('#obShop',root).value.trim();
       const owner = $('#obOwner',root).value.trim();
+      const shopType = shopTypeById($('#obShopType',root).value).id;
       const pin = $('#obPin',root).value;
       if (pin && !/^\d{4}$/.test(pin)) return toast('رمز PIN خاصو يكون 4 أرقام ولا خليه خاوي', 'error');
       if (startMode === 'empty' && S.meta.seeded) {
@@ -3992,6 +4025,7 @@ function openOnboarding() {
         Object.assign(S.settings, keep); S.meta.plan = keep.plan; S.meta.seeded = true;
       }
       S.settings.shopName = shop || 'حانوتي';
+      S.settings.shopType = shopType;
       S.settings.ownerName = owner;
       if (pin) {
         S.settings.pinSalt = randomSalt();
