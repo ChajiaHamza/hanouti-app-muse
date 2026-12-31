@@ -1,6 +1,6 @@
 {
-  "webVersion": 48,
-  "apkVersion": 50,
+  "webVersion": 49,
+  "apkVersion": 51,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "إصلاح زر التحديث التلقائي، اللغات وحدة تحت لاخرة، وزر منتوج/زبون جديد"
+  "notes": "إصلاح ترجمة الفرنسية والإنجليزية: جمل كاملة فقط وبيانات التاجر ما كتتمسش"
 }

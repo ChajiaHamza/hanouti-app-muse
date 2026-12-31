@@ -773,21 +773,23 @@ const tests=`
   {
     const subLine='الشهر الأول تجربة مجانية · الخلاص السنوي = 10 شهور عوض 12 · وقّف في أي وقت';
     const privacy='الفحص كيجيب غير رقم آخر نسخة من الموقع الرسمي — معلومات الحانوت والزبناء ما كتخرجش من تلفونك.';
-    LANG='fr'; _i18nRx=null;
+    LANG='fr';
     ok('FR subscription line translated', !/[\u0600-\u06FF]/.test(translateText(subLine)) && translateText(subLine).includes('essai gratuit'));
-    ok('FR more-menu plan composite translated', !/[\u0600-\u06FF]/.test(translateText('الخطة الحالية: الأساسية — 99 درهم/شهر')));
+    ok('FR plan label fragment translated', translateText('الخطة الحالية:')==='Formule actuelle :' || !/[\u0600-\u06FF]/.test(translateText('الخطة الحالية:')));
+    ok('FR user product name untouched', translateText('منتوج تجريبي V50')==='منتوج تجريبي V50');
+    ok('FR mixed sentence untouched (no substring)', translateText('الزبناء gCredit والمنتوجات')==='الزبناء gCredit والمنتوجات');
     ok('FR plan names translated', translateText('الاحترافية')==='Professionnelle' && translateText('الأعمال')==='Entreprise');
     ok('FR update privacy note translated', !/[\u0600-\u06FF]/.test(translateText(privacy)));
     ok('FR no-download message translated', !/[\u0600-\u06FF]/.test(translateText('النسخة الجديدة موجودة، ولكن رابط التنزيل المباشر ما زال ما تنشرش — تواصل معنا باش توصلك النسخة الجديدة')));
-    LANG='en'; _i18nRx=null;
+    LANG='en';
     ok('EN subscription line translated', translateText(subLine).includes('free trial'));
-    ok('EN more-menu plan composite translated', !/[\u0600-\u06FF]/.test(translateText('الخطة الحالية: الاحترافية — 199 درهم/شهر')));
-    LANG='ar'; _i18nRx=null;
+    ok('EN user name untouched', translateText('يوسف الرامي')==='يوسف الرامي');
+    LANG='ar';
     ok('AR untouched', translateText(subLine)===subLine);
-    ok('manifest empty apkUrl stays empty', parseUpdateManifest({webVersion:48,apkVersion:50,apkUrl:''}).apkUrl==='');
-    ok('manifest missing apkUrl stays empty', parseUpdateManifest({webVersion:48,apkVersion:50}).apkUrl==='');
-    ok('manifest foreign apkUrl rejected', parseUpdateManifest({webVersion:48,apkVersion:50,apkUrl:'https://evil.example/x.apk'}).apkUrl==='');
-    ok('manifest official apkUrl kept', parseUpdateManifest({webVersion:48,apkVersion:50,apkUrl:UPDATE_BASE+'hanouti.apk'}).apkUrl===UPDATE_BASE+'hanouti.apk');
+    ok('manifest empty apkUrl stays empty', parseUpdateManifest({webVersion:49,apkVersion:51,apkUrl:''}).apkUrl==='');
+    ok('manifest missing apkUrl stays empty', parseUpdateManifest({webVersion:49,apkVersion:51}).apkUrl==='');
+    ok('manifest foreign apkUrl rejected', parseUpdateManifest({webVersion:49,apkVersion:51,apkUrl:'https://evil.example/x.apk'}).apkUrl==='');
+    ok('manifest official apkUrl kept', parseUpdateManifest({webVersion:49,apkVersion:51,apkUrl:UPDATE_BASE+'download/'}).apkUrl===UPDATE_BASE+'download/');
   }
   const failed=T.filter(t=>!t[1]);
   T.forEach(t=>console.log((t[1]?'PASS':'FAIL')+' '+t[0]));
@@ -865,10 +867,12 @@ if(syncOk.some(([,c])=>!c)) process.exitCode=1;
 
 const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8'));
 const updOk=[
- ['version.json web 48 apk 50', ver.webVersion===48&&ver.apkVersion===50],
- ['app version matches manifest', appSrc.includes('APP_VERSION = {web: 48, apk: 50}')],
- ['sw cache v48', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v48'")],
- ['no fake apkUrl (empty until APK really hosted)', ver.apkUrl==='' && !appSrc.includes('hanouti.apk')],
+ ['version.json web 49 apk 51', ver.webVersion===49&&ver.apkVersion===51],
+ ['app version matches manifest', appSrc.includes('APP_VERSION = {web: 49, apk: 51}')],
+ ['sw cache v49', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v49'")],
+ ['apkUrl download page', ver.apkUrl==='https://chajiahamza.github.io/hanouti-app-muse/download/'],
+ ['no substring i18n regex', !appSrc.includes('i18nRegex') && !appSrc.includes('_i18nRx')],
+ ['user data marked no-i18n', appSrc.includes('row-title" data-no-i18n') && appSrc.includes('[data-no-i18n],.row-title')],
  ['applyUpdate guards missing apkUrl', appSrc.includes('if (!url)') && appSrc.includes('رابط التنزيل المباشر ما زال ما تنشرش')],
  ['update in More + auto check on open', appSrc.includes("item('update'")&&appSrc.includes('setTimeout(maybeAutoUpdateCheck')],
  ['trilingual persisted RTL/LTR', appSrc.includes("localStorage.setItem(LANG_KEY")&&appSrc.includes("LANG === 'ar' ? 'rtl' : 'ltr'")],
