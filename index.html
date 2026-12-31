@@ -3202,11 +3202,22 @@ function rehydratePhotos(state, store) {
 function preserveDeviceSettings(restored, current) {
   if (!restored || !current) return restored;
   const cs = current.settings || {}, rs = restored.settings;
+  /* إعدادات وأمان هاد الجهاز ما كيتبدلوش بملف جاي من برا:
+     PIN (مع عدّاد المحاولات والقفل المؤقت)، الحساب والجلسة، إخفاء الربح،
+     الخطة، واسم الحانوت إلا كان الجهاز مهيّأ أصلاً (جهاز جديد كياخد اسم النسخة) */
   rs.pinHash = cs.pinHash ?? null; rs.pinSalt = cs.pinSalt ?? null;
-  rs.pinFails = 0; rs.pinLockedUntil = 0;
+  rs.pinFails = cs.pinFails || 0; rs.pinLockedUntil = cs.pinLockedUntil || 0;
   rs.accountEmail = cs.accountEmail || ''; rs.accountPhone = cs.accountPhone || '';
   rs.accountPassHash = cs.accountPassHash ?? null; rs.accountPassSalt = cs.accountPassSalt ?? null;
   rs.authSession = cs.authSession ?? null; rs.lastBackupAt = cs.lastBackupAt ?? null;
+  rs.hideProfit = cs.hideProfit ?? true;
+  rs.currency = cs.currency || rs.currency;
+  rs.receiptPrintSize = cs.receiptPrintSize || rs.receiptPrintSize;
+  rs.securityResetNeeded = !!cs.securityResetNeeded;
+  if (current.meta?.onboarded || (cs.shopName && cs.shopName !== 'حانوتي')) {
+    rs.shopName = cs.shopName || rs.shopName;
+    rs.ownerName = cs.ownerName || '';
+  }
   if (restored.meta && current.meta) {
     restored.meta.deviceId = current.meta.deviceId;
     restored.meta.plan = current.meta.plan;
@@ -5971,21 +5982,65 @@ async function legacyHashPin(pin, salt) {
   }
   return hashPin(pin, salt);
 }
+const pinLockRemainingSec = () =>
+  Math.max(0, Math.ceil(((S?.settings?.pinLockedUntil || 0) - Date.now()) / 1000));
+const pinLockMessage = () => {
+  const sec = pinLockRemainingSec();
+  return sec > 0 ? `محاولات كثيرة غلط — تسنّى ${sec} ثانية وعاود المحاولة` : '';
+};
+/* التحقق من الرمز في بلاصة وحدة: عدّاد المحاولات والقفل المؤقت هنا،
+   باش شاشة القفل وإظهار الربح وتبديل/تحييد الرمز كلهم محميين بنفس الحد */
 async function verifyPin(pin) {
-  const stored = S.settings.pinHash || '';
+  if (!S?.settings?.pinHash) return false;
+  if (pinLockRemainingSec() > 0) return false;
+  const stored = S.settings.pinHash;
+  let ok = false;
   if (stored.startsWith('pbkdf2$')) {
     const iterations = parseInt(stored.split('$')[1], 10) || PIN_ITERATIONS;
-    return (await hashPin(pin, S.settings.pinSalt, iterations)) === stored;
+    ok = (await hashPin(pin, S.settings.pinSalt, iterations)) === stored;
+  } else if ((await legacyHashPin(pin, S.settings.pinSalt)) === stored) {
+    /* رمز قديم بصيغة SHA-256: كنقبلوه مرة وحدة وكنرقّيوه لـ PBKDF2 */
+    S.settings.pinSalt = randomSalt();
+    S.settings.pinHash = await hashPin(pin, S.settings.pinSalt); S.settings.securityResetNeeded = false;
+    ok = true;
   }
-  /* رمز قديم بصيغة SHA-256: كنقبلوه مرة وحدة وكنرقّيوه لـ PBKDF2 */
-  if ((await legacyHashPin(pin, S.settings.pinSalt)) !== stored) return false;
-  S.settings.pinSalt = randomSalt();
-  S.settings.pinHash = await hashPin(pin, S.settings.pinSalt); S.settings.securityResetNeeded = false;
-  return true;
+  if (ok) {
+    S.settings.pinFails = 0; S.settings.pinLockedUntil = 0;
+  } else {
+    S.settings.pinFails = (S.settings.pinFails || 0) + 1;
+    if (S.settings.pinFails >= 5) {
+      const waitSec = Math.min(30 * Math.pow(2, S.settings.pinFails - 5), 900);
+      S.settings.pinLockedUntil = Date.now() + waitSec * 1000;
+    }
+  }
+  save();
+  return ok;
+}
+/* شنو خاص يوقع ملي التاجر يبغي يبيّن الربح: تخبية، رمز، ولا تنبيه بلا رمز */
+function profitRevealAction() {
+  if (!S.settings.hideProfit) return 'hide';
+  return S.settings.pinHash ? 'pin' : 'warn-no-pin';
 }
 async function toggleHideProfit() {
-  if (!S.settings.hideProfit) { S.settings.hideProfit = true; save(); render(); toast('تخبّى الربح وثمن الشراء'); return; }
-  if (!S.settings.pinHash) { S.settings.hideProfit = false; save(); render(); return; }
+  const action = profitRevealAction();
+  if (action === 'hide') { S.settings.hideProfit = true; save(); render(); toast('تخبّى الربح وثمن الشراء'); return; }
+  if (action === 'warn-no-pin') {
+    /* بلا رمز PIN، أي واحد شد التلفون غادي يشوف الربح وثمن الشراء:
+       كننبّهو التاجر قبل ما يبان، وكنعرضو عليه يفعّل القفل */
+    openSheet('إظهار الربح', `
+      <div class="warn-box" style="margin-top:0">${icon('alert')}<span>ما عندكش رمز PIN مفعّل. إلا بيّنتي الربح دابا، أي واحد شد التلفون يقدر يشوف الربح وثمن الشراء بلا ما يسوّلك حتى واحد.</span></div>
+      <button class="btn btn-primary btn-block" id="profitSetupPin">${icon('lock')} فعّل رمز PIN قبل ما يبان الربح</button>
+      <div style="height:10px"></div>
+      <button class="btn btn-ghost btn-block" id="profitShowNoPin">${icon('eye')} إظهار الربح بلا رمز</button>
+    `, (root) => {
+      $('#profitSetupPin',root).onclick = () => openPinSetup();
+      $('#profitShowNoPin',root).onclick = () => {
+        S.settings.hideProfit = false; save(); closeSheet(); render();
+        toast('بان الربح — فعّل رمز PIN من الإعدادات باش تحميه');
+      };
+    });
+    return;
+  }
   openSheet('إظهار الربح', `
     <p class="muted small" style="line-height:1.8;margin-top:0">دخّل رمز PIN ديالك باش يبان الربح وثمن الشراء.</p>
     <div class="field"><label>رمز PIN (4 أرقام)</label>
@@ -5993,9 +6048,11 @@ async function toggleHideProfit() {
     <button class="btn btn-primary btn-block" id="profitPinGo">${icon('eye')} إظهار الربح</button>
   `, (root) => {
     $('#profitPinGo',root).onclick = async () => {
+      const locked = pinLockMessage();
+      if (locked) return toast(locked, 'error');
       if (await verifyPin($('#profitPin',root).value.trim())) {
         S.settings.hideProfit = false; save(); closeSheet(); render();
-      } else toast('الرمز غلط', 'error');
+      } else toast(pinLockMessage() || 'الرمز غلط', 'error');
     };
   });
 }
@@ -6180,12 +6237,7 @@ function viewSettings(el) {
   };
   $('#changePass',el).onclick = () => openAccountPassword();
   $('#setPin',el).onclick = () => openPinSetup();
-  $('#removePin',el).onclick = async () => {
-    const ok = await confirmDialog({title:'تحييد القفل؟', danger:true, confirmText:'أييه، حيّدو',
-      body:'أي واحد يقدر يفتح التطبيق ويشوف الفلوس والزبناء.'});
-    if (!ok) return;
-    S.settings.pinHash = null; S.settings.pinSalt = null; S.settings.pinFails = 0; S.settings.pinLockedUntil = 0; save(); render(); toast('تحيّد القفل');
-  };
+  $('#removePin',el).onclick = () => openPinRemove();
   $$('[data-csv]',el).forEach(b => b.onclick = () => planFeature('csv') ? exportCsv(b.dataset.csv) : planFeatureDialog('تصدير Excel (CSV)'));
   $('#reopenSetup',el).onclick = () => openOnboarding();
   $('#signOut',el).onclick = async () => {
@@ -6237,22 +6289,61 @@ function openAccountPassword() {
     };
   });
 }
+/* تبديل الرمز ولا تحييدو كيطلب الرمز الحالي أولاً:
+   اللي شد التلفون مفتوح ما يقدرش يحيّد القفل ولا يبدلو بلا ما يعرف الرمز */
+async function changePin(currentPin, newPin) {
+  if (S.settings.pinHash && !(await verifyPin(currentPin)))
+    return {error: pinLockMessage() || 'الرمز الحالي غلط'};
+  if (!/^\d{4}$/.test(newPin || '')) return {error: 'الرمز خاصو يكون 4 أرقام'};
+  S.settings.pinSalt = randomSalt();
+  S.settings.pinHash = await hashPin(newPin, S.settings.pinSalt);
+  S.settings.securityResetNeeded = false;
+  S.settings.pinFails = 0; S.settings.pinLockedUntil = 0;
+  save();
+  return {ok: true};
+}
+async function removePin(currentPin) {
+  if (!S.settings.pinHash) return {error: 'القفل ما مفعّلش'};
+  if (!(await verifyPin(currentPin)))
+    return {error: pinLockMessage() || 'الرمز الحالي غلط'};
+  S.settings.pinHash = null; S.settings.pinSalt = null;
+  S.settings.pinFails = 0; S.settings.pinLockedUntil = 0;
+  save();
+  return {ok: true};
+}
 function openPinSetup() {
+  const has = !!S.settings.pinHash;
   openSheet('قفل التطبيق', `
+    ${has ? `<div class="field"><label>الرمز الحالي *</label>
+      <input class="input num" id="pinCur" type="password" inputmode="numeric" maxlength="4" placeholder="••••"></div>` : ''}
     <div class="field"><label>رمز جديد من 4 أرقام *</label>
       <input class="input num" id="pin1" type="password" inputmode="numeric" maxlength="4" placeholder="••••"></div>
-    <div class="field"><label>عاود الرمز *</label>
+    <div class="field"><label>عاود الرمز الجديد *</label>
       <input class="input num" id="pin2" type="password" inputmode="numeric" maxlength="4" placeholder="••••"></div>
     <div class="warn-box">${icon('alert')}<span>إلا نسيتي الرمز، ما غاديش تقدر تدخل للتطبيق — خليه في بالك ولا كتبو في بلاصة آمنة.</span></div>
-    <button class="btn btn-primary btn-block" id="savePin">${icon('lock')} فعّل القفل</button>
+    <button class="btn btn-primary btn-block" id="savePin">${icon('lock')} ${has ? 'بدّل الرمز' : 'فعّل القفل'}</button>
   `, (root) => {
     $('#savePin',root).onclick = async () => {
       const p1 = $('#pin1',root).value, p2 = $('#pin2',root).value;
       if (!/^\d{4}$/.test(p1)) return toast('الرمز خاصو يكون 4 أرقام', 'error');
       if (p1 !== p2) return toast('الرمزين ما متطابقينش', 'error');
-      S.settings.pinSalt = randomSalt();
-      S.settings.pinHash = await hashPin(p1, S.settings.pinSalt); S.settings.securityResetNeeded = false;
-      save(); closeSheet(); render(); toast('تفعّل قفل التطبيق');
+      const r = await changePin(has ? $('#pinCur',root).value.trim() : null, p1);
+      if (r.error) return toast(r.error, 'error');
+      closeSheet(); render(); toast(has ? 'تبدّل رمز القفل' : 'تفعّل قفل التطبيق');
+    };
+  });
+}
+function openPinRemove() {
+  openSheet('تحييد القفل', `
+    <p class="muted small" style="line-height:1.8;margin-top:0">دخّل رمز PIN الحالي باش تحيّد القفل. من بعد، أي واحد يقدر يفتح التطبيق ويشوف الفلوس والزبناء.</p>
+    <div class="field"><label>الرمز الحالي *</label>
+      <input class="input num" id="pinRemoveCur" type="password" inputmode="numeric" maxlength="4" placeholder="••••"></div>
+    <button class="btn btn-danger btn-block" id="pinRemoveGo">${icon('x')} حيّد القفل</button>
+  `, (root) => {
+    $('#pinRemoveGo',root).onclick = async () => {
+      const r = await removePin($('#pinRemoveCur',root).value.trim());
+      if (r.error) return toast(r.error, 'error');
+      closeSheet(); render(); toast('تحيّد القفل');
     };
   });
 }
@@ -6278,6 +6369,19 @@ function downloadFile(name, text) {
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
 }
+/* النسخة المشفّرة ما فيهاش أسرار الجهاز: لا PIN لا كلمة سر الحساب
+   لا الجلسة لا الإيميل/الهاتف — الاسترجاع كيحافظ على ديال هاد الجهاز */
+function backupExportState(state) {
+  const copy = JSON.parse(JSON.stringify(state));
+  if (copy.settings) {
+    delete copy.settings.pinHash; delete copy.settings.pinSalt;
+    delete copy.settings.pinFails; delete copy.settings.pinLockedUntil;
+    delete copy.settings.accountPassHash; delete copy.settings.accountPassSalt;
+    delete copy.settings.authSession;
+    delete copy.settings.accountEmail; delete copy.settings.accountPhone;
+  }
+  return copy;
+}
 function exportBackup() {
   if (!crypto?.subtle) {
     toast('التشفير خاصو رابط آمن (https) — افتح التطبيق من الرابط الرسمي', 'error');
@@ -6297,10 +6401,7 @@ function exportBackup() {
       if (p1.length < 8) return toast('كلمة السر خاصها 8 حروف على الأقل', 'error');
       if (p1 !== p2) return toast('كلمتي السر ما متطابقينش', 'error');
       try {
-        /* ما كنصدّروش رمز القفل ولا عدّادات المحاولات مع النسخة */
-        const stateCopy = JSON.parse(JSON.stringify(S));
-        delete stateCopy.settings.pinHash; delete stateCopy.settings.pinSalt;
-        delete stateCopy.settings.pinFails; delete stateCopy.settings.pinLockedUntil;
+        const stateCopy = backupExportState(S);
         const salt = crypto.getRandomValues(new Uint8Array(16));
         const iv = crypto.getRandomValues(new Uint8Array(12));
         const iterations = 310000;
@@ -6355,11 +6456,9 @@ async function importBackup(file) {
     const ok = await confirmDialog({title:'استرجاع النسخة؟', confirmText:'أييه، رجّعها',
       body:`النسخة فيها <b>${clean.products.length}</b> منتوج، <b>${clean.customers.length}</b> زبون و<b>${clean.sales.length}</b> بيعة. المعلومات اللي في هاد الجهاز دابا غادي تتعوض بيها.${legacy ? '<br><br>هادي نسخة قديمة بلا تشفير — من بعد الاسترجاع دير نسخة جديدة مشفّرة.' : ''}`});
     if (!ok) return;
-    /* كنحتافظو بقفل هاد الجهاز: رمز نسخة أخرى ما يفرضش عليك */
-    clean.settings.pinHash = S.settings.pinHash;
-    clean.settings.pinSalt = S.settings.pinSalt;
-    clean.settings.pinFails = 0; clean.settings.pinLockedUntil = 0;
-    clean.settings.lastBackupAt = S.settings.lastBackupAt;
+    /* ملف جاي من برا ما يبدّلش أمان ولا إعدادات هاد الجهاز:
+       PIN والحساب والجلسة وإخفاء الربح والخطة واسم الحانوت كيبقاو ديال دابا */
+    preserveDeviceSettings(clean, S);
     S = clean;
     UI.cart = []; save(); go('home'); toast('ترجعات النسخة الاحتياطية بنجاح');
   } catch { toast('ما قدرناش نفتحو هاد الملف — تأكد من كلمة السر ولا من الملف', 'error'); }
@@ -6575,17 +6674,12 @@ function showLock() {
     draw();
     if (entered.length === 4) {
       if (await verifyPin(entered)) {
-        S.settings.pinFails = 0; S.settings.pinLockedUntil = 0;
         clearTimeout(lockTimer);
         DB.set('state', S);
         el.hidden = true; el.innerHTML=''; lastActivity = Date.now(); render();
         if (!S.meta.onboarded) setTimeout(openOnboarding, 350);
       } else {
-        S.settings.pinFails = (S.settings.pinFails || 0) + 1;
-        if (S.settings.pinFails >= 5) {
-          const waitSec = Math.min(30 * Math.pow(2, S.settings.pinFails - 5), 900);
-          S.settings.pinLockedUntil = Date.now() + waitSec * 1000;
-        }
+        /* عدّاد المحاولات والقفل المؤقت في verifyPin — هنا غير كنحفظو دابا */
         DB.set('state', S);
         el.classList.add('shake');
         setTimeout(()=>{ el.classList.remove('shake'); entered=''; draw(); refreshLock(); }, 420);

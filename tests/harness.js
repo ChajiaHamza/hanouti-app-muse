@@ -475,6 +475,89 @@ const tests=`
       !elSell2.innerHTML.includes('onmouseover') && !elHome.innerHTML.includes('<svg onload'));
     S=keep;
   }
+  // أمان v38 (مراجعة Instinct): الاستيراد/التصدير/قفل PIN/إظهار الربح
+  {
+    const keepS=S;
+    // 1) استيراد خبيث ما يبدّلش إعدادات وأمان هاد الجهاز
+    const cur=blankState(); cur.meta.onboarded=true; cur.meta.plan='basic';
+    cur.settings.shopName='حانوت حمزة'; cur.settings.ownerName='حمزة';
+    cur.settings.hideProfit=true; cur.settings.pinHash='cur-pin'; cur.settings.pinSalt='cur-salt';
+    cur.settings.pinFails=3;
+    cur.settings.accountEmail='me@test.ma'; cur.settings.accountPhone='0612345678';
+    cur.settings.accountPassHash='cur-pass'; cur.settings.accountPassSalt='cur-psalt';
+    cur.settings.authSession={method:'email',identifier:'me@test.ma',at:1};
+    const evilRaw=blankState(); evilRaw.meta.plan='business'; evilRaw.meta.onboarded=true;
+    evilRaw.settings.shopName='حانوت المهاجم'; evilRaw.settings.ownerName='مهاجم';
+    evilRaw.settings.hideProfit=false; evilRaw.settings.pinHash='evil-pin'; evilRaw.settings.pinSalt='evil-salt';
+    evilRaw.settings.accountEmail='evil@test.ma'; evilRaw.settings.accountPhone='0699999999';
+    evilRaw.settings.accountPassHash='evil-pass'; evilRaw.settings.accountPassSalt='evil-psalt';
+    evilRaw.settings.authSession={method:'email',identifier:'evil@test.ma',at:2};
+    const imported=normalizeState(JSON.parse(JSON.stringify(evilRaw)));
+    preserveDeviceSettings(imported, cur);
+    ok('malicious import keeps shop/owner', imported.settings.shopName==='حانوت حمزة'&&imported.settings.ownerName==='حمزة');
+    ok('malicious import keeps hideProfit+plan', imported.settings.hideProfit===true&&imported.meta.plan==='basic');
+    ok('malicious import keeps pin+lockout counter', imported.settings.pinHash==='cur-pin'&&imported.settings.pinSalt==='cur-salt'&&imported.settings.pinFails===3);
+    ok('malicious import keeps account+session', imported.settings.accountEmail==='me@test.ma'&&
+      imported.settings.accountPassHash==='cur-pass'&&imported.settings.authSession.identifier==='me@test.ma');
+    // جهاز جديد (ما مهيّأش): اسم الحانوت كيجي من النسخة، ولكن الخطة وإخفاء الربح ديال الجهاز
+    const fresh=blankState();
+    const imported2=normalizeState(JSON.parse(JSON.stringify(evilRaw)));
+    preserveDeviceSettings(imported2, fresh);
+    ok('fresh device takes shop name from backup', imported2.settings.shopName==='حانوت المهاجم');
+    ok('fresh device keeps own plan+hideProfit', imported2.meta.plan==='basic'&&imported2.settings.hideProfit===true);
+    // 2) التصدير المشفّر بلا أسرار الحساب ولا إيميل/هاتف ولا جلسة
+    const exp=backupExportState(cur);
+    const expJson=JSON.stringify(exp);
+    ok('encrypted export strips account hash/salt/session', !('accountPassHash' in exp.settings)&&
+      !('accountPassSalt' in exp.settings)&&!('authSession' in exp.settings)&&
+      !expJson.includes('cur-pass')&&!expJson.includes('cur-psalt'));
+    ok('encrypted export strips email/phone/pin', !('accountEmail' in exp.settings)&&
+      !('accountPhone' in exp.settings)&&!('pinHash' in exp.settings)&&
+      !expJson.includes('me@test.ma')&&!expJson.includes('0612345678')&&!expJson.includes('cur-pin'));
+    ok('export copy does not mutate live state', cur.settings.accountPassHash==='cur-pass'&&cur.settings.pinHash==='cur-pin');
+    // 3) قفل المحاولات في verifyPin (كيخدم شاشة القفل وحوار إظهار الربح بجوج)
+    S=blankState(); S.settings.pinSalt='test-salt';
+    S.settings.pinHash=await hashPin('1234','test-salt',1000);
+    S.settings.hideProfit=true;
+    ok('profit reveal asks pin when set', profitRevealAction()==='pin');
+    await toggleHideProfit();
+    ok('profit dialog does not reveal before pin', S.settings.hideProfit===true);
+    for(let i=0;i<4;i++) await verifyPin('0000');
+    ok('pin fails counted, no lock before 5', S.settings.pinFails===4&&pinLockRemainingSec()===0);
+    ok('5th wrong pin locks', (await verifyPin('0000'))===false&&S.settings.pinFails===5&&pinLockRemainingSec()>0);
+    ok('lockout message shown', pinLockMessage().includes('تسنّى'));
+    ok('correct pin refused while locked (profit path too)', (await verifyPin('1234'))===false&&S.settings.hideProfit===true);
+    S.settings.pinFails=0; S.settings.pinLockedUntil=0;
+    ok('correct pin ok after lockout, counter reset', (await verifyPin('1234'))===true&&S.settings.pinFails===0);
+    // 4) تبديل/تحييد الرمز كيطلب الرمز الحالي
+    const hashBefore=S.settings.pinHash;
+    let pr=await changePin('9999','5678');
+    ok('change pin wrong current rejected', !!pr.error&&S.settings.pinHash===hashBefore);
+    pr=await removePin('9999');
+    ok('remove pin wrong current rejected', !!pr.error&&S.settings.pinHash===hashBefore);
+    S.settings.pinFails=0; S.settings.pinLockedUntil=0;
+    pr=await changePin('1234','5678');
+    ok('change pin with current ok', pr.ok===true&&S.settings.pinHash!==hashBefore);
+    ok('old pin no longer works', (await verifyPin('1234'))===false);
+    ok('new pin works', (await verifyPin('5678'))===true);
+    pr=await removePin('1234');
+    ok('remove pin with old pin rejected', !!pr.error&&!!S.settings.pinHash);
+    S.settings.pinFails=0; S.settings.pinLockedUntil=0;
+    pr=await removePin('5678');
+    ok('remove pin with current ok', pr.ok===true&&S.settings.pinHash===null);
+    pr=await removePin('5678');
+    ok('remove pin when none set rejected', !!pr.error);
+    // 5) بلا PIN: العين ما كتبيّنش الربح نيشان، كتنبّه وتعرض تفعيل القفل
+    S.settings.hideProfit=true;
+    ok('no-pin profit reveal warns first', profitRevealAction()==='warn-no-pin');
+    await toggleHideProfit();
+    ok('no-pin eye does not reveal profit directly', S.settings.hideProfit===true);
+    S.settings.hideProfit=false;
+    ok('profit visible action is hide', profitRevealAction()==='hide');
+    await toggleHideProfit();
+    ok('eye hides profit again', S.settings.hideProfit===true);
+    S=keepS;
+  }
   const failed=T.filter(t=>!t[1]);
   T.forEach(t=>console.log((t[1]?'PASS':'FAIL')+' '+t[0]));
   console.log(T.length+' assertions, '+failed.length+' failed');
