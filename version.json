@@ -1,6 +1,6 @@
 {
-  "webVersion": 51,
-  "apkVersion": 53,
+  "webVersion": 52,
+  "apkVersion": 52,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "ترجمة باقي الشاشات، الفترة الخاصة لخطة الأعمال، ونصوص التطبيق ما كتتنسخش"
+  "notes": "إصلاح بقايا الترجمة الفرنسية/الإنجليزية: بطاقات البيع، الصلاحية والحد في الرئيسية، فقرة الحساب، ورسالة الفترة الخاصة"
 }

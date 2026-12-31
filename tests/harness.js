@@ -878,9 +878,9 @@ if(syncOk.some(([,c])=>!c)) process.exitCode=1;
 
 const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8'));
 const updOk=[
- ['version.json web 51 apk 53', ver.webVersion===51&&ver.apkVersion===53],
- ['app version matches manifest', appSrc.includes('APP_VERSION = {web: 51, apk: 53}')],
- ['sw cache v51', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v51'")],
+ ['version.json web 52 apk 52 (apk hold until download page updated)', ver.webVersion===52&&ver.apkVersion===52],
+ ['app version web52 apk54', appSrc.includes('APP_VERSION = {web: 52, apk: 54}')],
+ ['sw cache v52', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v52'")],
  ['apkUrl download page', ver.apkUrl==='https://chajiahamza.github.io/hanouti-app-muse/download/'],
  ['no substring i18n regex', !appSrc.includes('i18nRegex') && !appSrc.includes('_i18nRx')],
  ['user data marked no-i18n', appSrc.includes('row-title" data-no-i18n') && appSrc.includes('[data-no-i18n],.row-title')],
@@ -891,6 +891,7 @@ const updOk=[
  ['composite t()/tn() at composition', appSrc.includes("tn(st.count,'عملية','عمليات')") && appSrc.includes("t('تسكير النهار')") && !appSrc.includes('${summaryInfo(UI.reportPeriod).title}</button>')],
  ['printHtml native Print plugin hook', appSrc.includes('Capacitor.Plugins.Print') && appSrc.includes('nativePrint.print()')],
  ['backup/CSV native Files save', appSrc.includes('Capacitor.Plugins.Files') && appSrc.includes('nativeSaveFile(name, text')],
+ ['i18n leftovers seq443 composed with t()', appSrc.includes("${t('بقات')} ${fmt(p.qty)}") && appSrc.includes("${t('الصلاحية:')}") && appSrc.includes("${t('الحد')}") && appSrc.includes("t('كاينة غير في خطة الأعمال") && appSrc.includes('"الصلاحية:":{"fr"')],
 ];
 updOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' update/i18n: '+n));
 if(updOk.some(([,c])=>!c)) process.exitCode=1;
