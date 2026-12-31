@@ -710,6 +710,32 @@ const tests=`
     applyDeviceSecurity(stripped2,sec2);
     ok('device security restores recovery + counter', stripped2.settings.recoveryHash==='rec-h'&&
       stripped2.settings.recoveryFails===3&&stripped2.settings.recoveryLockedUntil===999);
+    // v42: تأكيد الحفظ معلّق ومحفوظ — reload ما كيتخطاهش
+    S=blankState();
+    ok('blank state ack not pending', S.settings.recoveryAckPending===false);
+    rr=await Auth.email('pend@test.ma','pendpassword1');
+    ok('signup leaves ack pending', rr.ok&&S.settings.recoveryAckPending===true);
+    ok('gate blocks app while ack pending', recoveryGateAction()==='pending');
+    ok('pending flag in device security', deviceSecurityOf(S).recoveryAckPending===true);
+    ok('snapshot strips pending flag', snapshotCopy(S).state.settings.recoveryAckPending===false);
+    ok('export strips pending flag', !('recoveryAckPending' in backupExportState(S).settings));
+    const restoredPend=normalizeState(JSON.parse(JSON.stringify(blankState())));
+    preserveDeviceSettings(restoredPend,S);
+    ok('restore/import keeps pending flag', restoredPend.settings.recoveryAckPending===true);
+    const strippedPend=normalizeState(JSON.parse(JSON.stringify(snapshotCopy(S).state)));
+    applyDeviceSecurity(strippedPend,deviceSecurityOf(S));
+    ok('device security restores pending flag', strippedPend.settings.recoveryAckPending===true);
+    confirmRecoverySaved();
+    ok('confirm clears pending + gate opens', S.settings.recoveryAckPending===false&&
+      recoveryGateAction()==='app');
+    const code3=await issueRecoveryCode();
+    ok('reissue sets pending again, code not stored', S.settings.recoveryAckPending===true&&
+      !JSON.stringify(S.settings).includes(normalizeRecoveryCode(code3)));
+    S.settings.pinHash='x';
+    ok('gate locks before pending when pin set', recoveryGateAction()==='lock');
+    S.settings.pinHash=null; Auth.signOut();
+    ok('gate auth before pending when signed out', recoveryGateAction()==='auth');
+    ok('pending screen function exists', typeof showRecoveryAckPending==='function');
     // واجهة الإعدادات فيها سطر الكود وزر الإنشاء
     S=blankState(); S.settings.accountPassHash='x';
     const elRec=makeElStub(); viewSettings(elRec);

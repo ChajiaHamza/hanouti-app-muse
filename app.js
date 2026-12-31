@@ -228,6 +228,7 @@ function snapshotCopy(state) {
     copy.settings.accountPassHash = null; copy.settings.accountPassSalt = null;
     copy.settings.recoveryHash = null; copy.settings.recoverySalt = null;
     copy.settings.recoveryFails = 0; copy.settings.recoveryLockedUntil = 0;
+    copy.settings.recoveryAckPending = false;
     copy.settings.authSession = null;
   }
   for (const p of (copy.products || [])) {
@@ -261,6 +262,7 @@ function preserveDeviceSettings(restored, current) {
   rs.accountPassHash = cs.accountPassHash ?? null; rs.accountPassSalt = cs.accountPassSalt ?? null;
   rs.recoveryHash = cs.recoveryHash ?? null; rs.recoverySalt = cs.recoverySalt ?? null;
   rs.recoveryFails = cs.recoveryFails || 0; rs.recoveryLockedUntil = cs.recoveryLockedUntil || 0;
+  rs.recoveryAckPending = !!cs.recoveryAckPending;
   rs.authSession = cs.authSession ?? null; rs.lastBackupAt = cs.lastBackupAt ?? null;
   rs.hideProfit = cs.hideProfit ?? true;
   rs.currency = cs.currency || rs.currency;
@@ -290,6 +292,7 @@ function deviceSecurityOf(state) {
     accountPassHash: st.accountPassHash ?? null, accountPassSalt: st.accountPassSalt ?? null,
     recoveryHash: st.recoveryHash ?? null, recoverySalt: st.recoverySalt ?? null,
     recoveryFails: st.recoveryFails || 0, recoveryLockedUntil: st.recoveryLockedUntil || 0,
+    recoveryAckPending: !!st.recoveryAckPending,
     authSession: st.authSession ?? null, lastBackupAt: st.lastBackupAt ?? null,
     deviceId: state?.meta?.deviceId || null,
     plan: state?.meta?.plan || null, planSince: state?.meta?.planSince || null
@@ -305,6 +308,7 @@ function applyDeviceSecurity(state, sec) {
   rs.accountPassHash = sec.accountPassHash ?? null; rs.accountPassSalt = sec.accountPassSalt ?? null;
   rs.recoveryHash = sec.recoveryHash ?? null; rs.recoverySalt = sec.recoverySalt ?? null;
   rs.recoveryFails = sec.recoveryFails || 0; rs.recoveryLockedUntil = sec.recoveryLockedUntil || 0;
+  rs.recoveryAckPending = !!sec.recoveryAckPending;
   rs.authSession = sec.authSession ?? null;
   if (sec.lastBackupAt) rs.lastBackupAt = sec.lastBackupAt;
   if (sec.deviceId) state.meta.deviceId = sec.deviceId;
@@ -437,7 +441,7 @@ function blankState() {
   return {
     version: 1,
     meta: { deviceId: 'dev-' + uid(), seeded: false, onboarded: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'basic', planSince: Date.now() },
-    settings: { shopName: 'حانوتي', ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, recoveryHash: null, recoverySalt: null, recoveryFails: 0, recoveryLockedUntil: 0, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: true, receiptPrintSize: 'thermal80', lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null, securityResetNeeded: false },
+    settings: { shopName: 'حانوتي', ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, recoveryHash: null, recoverySalt: null, recoveryFails: 0, recoveryLockedUntil: 0, recoveryAckPending: false, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: true, receiptPrintSize: 'thermal80', lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null, securityResetNeeded: false },
     products: [], customers: [], sales: [], purchases: [], adjustments: [],
     payments: [], expenses: [], returns: [], supplierPayments: [], heldCarts: []
   };
@@ -449,6 +453,7 @@ function normalizeState(state) {
   const out = Object.assign(base, state);
   out.meta = Object.assign(base.meta, state.meta);
   out.settings = Object.assign(base.settings, state.settings || {});
+  out.settings.recoveryAckPending = !!out.settings.recoveryAckPending;
   for (const k of ['products','customers','sales','purchases','adjustments','payments','expenses','returns','supplierPayments','heldCarts'])
     if (!Array.isArray(out[k])) out[k] = [];
   if (!Array.isArray(out.meta.usedCodes)) out.meta.usedCodes = [];
@@ -793,23 +798,26 @@ function toast(msg, type='ok') {
   $('#toastRoot').appendChild(el);
   setTimeout(() => { el.style.opacity='0'; el.style.transition='opacity .3s'; setTimeout(()=>el.remove(), 320); }, 2900);
 }
-let sheetCleanup = null;
-function openSheet(title, bodyHtml, onMount) {
-  closeSheet();
+let sheetCleanup = null, sheetLocked = false;
+function openSheet(title, bodyHtml, onMount, opts = {}) {
+  closeSheet(true);
+  sheetLocked = !!opts.locked;
   const root = $('#sheetRoot');
   root.innerHTML = `<div class="sheet-backdrop" id="sheetBackdrop">
     <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
       <div class="sheet-grip"></div>
       <div class="sheet-head"><div class="sheet-title">${esc(title)}</div>
-      <button class="sheet-close" id="sheetClose" aria-label="سد">${icon('x')}</button></div>
+      ${sheetLocked ? '' : `<button class="sheet-close" id="sheetClose" aria-label="سد">${icon('x')}</button>`}</div>
       <div id="sheetBody">${bodyHtml}</div>
     </div></div>`;
   document.body.style.overflow = 'hidden';
-  $('#sheetClose').onclick = closeSheet;
+  const closeBtn = $('#sheetClose'); if (closeBtn) closeBtn.onclick = () => closeSheet();
   $('#sheetBackdrop').addEventListener('click', (e) => { if (e.target.id === 'sheetBackdrop') closeSheet(); });
   if (onMount) sheetCleanup = onMount($('#sheetBody')) || null;
 }
-function closeSheet() {
+function closeSheet(force = false) {
+  if (sheetLocked && !force) return;
+  sheetLocked = false;
   if (sheetCleanup) { try { sheetCleanup(); } catch{} sheetCleanup = null; }
   $('#sheetRoot').innerHTML = '';
   document.body.style.overflow = '';
@@ -3110,8 +3118,24 @@ async function issueRecoveryCode() {
   S.settings.recoverySalt = randomSalt();
   S.settings.recoveryHash = await hashPin(normalizeRecoveryCode(code), S.settings.recoverySalt);
   S.settings.recoveryFails = 0; S.settings.recoveryLockedUntil = 0;
-  save();
+  /* تأكيد الحفظ معلّق حتى يأكدو التاجر: كيتحفظ نيشان (بلا debounce)
+     باش reload ولا سد التطبيق ما يتخطاش التأكيد. الكود بنصو ما كيتحفظش —
+     غير علم «باقي ما تأكدش» في أمان الجهاز، وعند الرجوع كتتعاود الشاشة. */
+  S.settings.recoveryAckPending = true;
+  await DB.set('state', S);
+  await persistDeviceSecurity();
   return code;
+}
+function confirmRecoverySaved() {
+  S.settings.recoveryAckPending = false;
+  save(); persistDeviceSecurity();
+}
+/* بوابة الدخول: التأكيد المعلّق كيحبس الدخول للتطبيق حتى يتأكد الحفظ */
+function recoveryGateAction() {
+  if (!Auth.current()) return 'auth';
+  if (S.settings.pinHash) return 'lock';
+  if (S.settings.recoveryAckPending) return 'pending';
+  return 'app';
 }
 const recoveryLockRemainingSec = () =>
   Math.max(0, Math.ceil(((S?.settings?.recoveryLockedUntil || 0) - Date.now()) / 1000));
@@ -3404,7 +3428,7 @@ function viewSettings(el) {
       body:'غادي يتمسحو المنتوجات، الزبناء، المبيعات وكل السجلات من هاد الجهاز. إلا ما عندكش نسخة احتياطية، ما غاديش تقدر ترجعهم.'});
     if (!ok) return;
     const keep = {shopName:S.settings.shopName, ownerName:S.settings.ownerName, accountEmail:S.settings.accountEmail, accountPhone:S.settings.accountPhone, accountPassHash:S.settings.accountPassHash, accountPassSalt:S.settings.accountPassSalt,
-      recoveryHash:S.settings.recoveryHash, recoverySalt:S.settings.recoverySalt, recoveryFails:S.settings.recoveryFails, recoveryLockedUntil:S.settings.recoveryLockedUntil,
+      recoveryHash:S.settings.recoveryHash, recoverySalt:S.settings.recoverySalt, recoveryFails:S.settings.recoveryFails, recoveryLockedUntil:S.settings.recoveryLockedUntil, recoveryAckPending:S.settings.recoveryAckPending,
       pinHash:S.settings.pinHash, pinSalt:S.settings.pinSalt, authSession:S.settings.authSession, plan:S.meta.plan};
     S = blankState();
     Object.assign(S.settings, keep); S.meta.plan = keep.plan; S.meta.seeded = true; S.meta.onboarded = true;
@@ -3440,8 +3464,8 @@ function showRecoveryCodeSheet(code, title = 'كود الاسترجاع ديال
     ${recoveryCodeHtml(code)}
     <button class="btn btn-primary btn-block" id="recoveryDone" style="margin-top:14px">${icon('check')} ساليت — حفظت الكود</button>
   `, (root) => {
-    bindRecoveryCode(root, code, $('#recoveryDone', root), () => { closeSheet(); render(); });
-  });
+    bindRecoveryCode(root, code, $('#recoveryDone', root), () => { confirmRecoverySaved(); closeSheet(true); render(); });
+  }, {locked: true});
 }
 /* إنشاء/تبديل الكود من الإعدادات كيطلب كلمة سر الحساب الحالية:
    اللي شد التلفون مفتوح ما يقدرش يولّد كود جديد بلا ما يعرفها */
@@ -3594,6 +3618,7 @@ function backupExportState(state) {
     delete copy.settings.accountPassHash; delete copy.settings.accountPassSalt;
     delete copy.settings.recoveryHash; delete copy.settings.recoverySalt;
     delete copy.settings.recoveryFails; delete copy.settings.recoveryLockedUntil;
+    delete copy.settings.recoveryAckPending;
     delete copy.settings.authSession;
     delete copy.settings.accountEmail; delete copy.settings.accountPhone;
   }
@@ -3736,11 +3761,55 @@ function authSessionLabel() {
   return '<span class="badge grey">ما مسجلش</span>';
 }
 function afterAuth() {
+  const gate = recoveryGateAction();
+  if (gate === 'pending') { showRecoveryAckPending(); return; }
   $('#authScreen').hidden = true;
   $('#authScreen').innerHTML = '';
-  if (S.settings.pinHash) { showLock(); return; }
+  if (gate === 'lock') { showLock(); return; }
   render();
   if (!S.meta.onboarded) setTimeout(openOnboarding, 350);
+}
+/* الرجوع بعد reload والتأكيد باقي معلّق: الكود ما كيتعاودش يبان
+   (غير الـhash محفوظ)، فالتاجر يا يؤكد بلي حفظو، يا يولّد كود جديد
+   بكلمة سر الحساب ويحفظو دابا. ما كاين دخول للتطبيق قبل وحدة منهم. */
+function showRecoveryAckPending() {
+  const el = $('#authScreen');
+  el.hidden = false;
+  el.innerHTML = `
+    <div class="auth-card">
+      <img src="icons/icon-512.png" alt="" class="auth-logo">
+      <div class="auth-title">كود الاسترجاع</div>
+      <div class="auth-sub">باقي خاصك تأكد حفظ الكود قبل ما تدخل</div>
+      <div id="authBody"></div>
+    </div>`;
+  const body = $('#authBody', el);
+  body.innerHTML = `
+    <div class="warn-box">${icon('alert')}<span>تولّد ليك كود استرجاع وباقي ما أكدتيش بلي حفظتيه برا التلفون. الكود كيبان مرة وحدة وما نقدروش نعاودو نبيّنوه ليك.</span></div>
+    <label class="recovery-ack"><input type="checkbox" id="pendingAckCheck"><span>حفظت الكود في بلاصة آمنة برا التلفون</span></label>
+    <button class="btn btn-primary btn-block" id="pendingAckDone" style="margin-top:14px" disabled>${icon('check')} أكدت الحفظ — دخول</button>
+    <div class="auth-or"><span>ولا</span></div>
+    <p class="muted small" style="line-height:1.8;text-align:start">إلا ما حفظتيش الكود، دخّل كلمة سر الحساب وولّد كود جديد — القديم غادي يوقف نيشان.</p>
+    <div class="field"><label>كلمة سر الحساب *</label>
+      <input class="input" id="pendingPass" type="password" autocomplete="current-password"></div>
+    <div class="tiny" id="pendingErr" style="color:var(--red);min-height:1.4em;margin-bottom:8px"></div>
+    <button class="btn btn-ghost btn-block" id="pendingRegen">${icon('shield')} ما حفظتوش — ولّد كود جديد</button>`;
+  const done = $('#pendingAckDone', body);
+  $('#pendingAckCheck', body).onchange = (e) => { done.disabled = !e.target.checked; };
+  done.onclick = () => { confirmRecoverySaved(); afterAuth(); };
+  $('#pendingRegen', body).onclick = async () => {
+    const cur = $('#pendingPass', body).value;
+    if (!S.settings.accountPassHash ||
+        (await hashPin(cur, S.settings.accountPassSalt)) !== S.settings.accountPassHash) {
+      $('#pendingErr', body).textContent = 'كلمة سر الحساب غلط'; return;
+    }
+    const code = await issueRecoveryCode();
+    body.innerHTML = `
+      <div class="info-box">${icon('shield')}<span>الكود القديم وقف. هادا كود الاسترجاع الجديد ديالك:</span></div>
+      ${recoveryCodeHtml(code)}
+      <button class="btn btn-primary btn-block" id="pendingNewDone" style="margin-top:14px">${icon('check')} حفظت الكود — دخول</button>`;
+    bindRecoveryCode(body, code, $('#pendingNewDone', body),
+      () => { confirmRecoverySaved(); afterAuth(); });
+  };
 }
 function showAuth() {
   const el = $('#authScreen');
@@ -3770,7 +3839,7 @@ function showAuth() {
       <div class="info-box">${icon('shield')}<span>${intro}</span></div>
       ${recoveryCodeHtml(code)}
       <button class="btn btn-primary btn-block" id="authRecoveryDone" style="margin-top:14px">${icon('check')} حفظت الكود — دخول</button>`;
-    bindRecoveryCode(body, code, $('#authRecoveryDone', body), () => afterAuth());
+    bindRecoveryCode(body, code, $('#authRecoveryDone', body), () => { confirmRecoverySaved(); afterAuth(); });
   };
   /* «نسيت كلمة السر؟»: بالكود إلا كان، وبصراحة إلا ما كانش —
      الحساب محلي فما كاين حتى رابط إيميل نقدرو نصيفطوه دابا */
@@ -3895,7 +3964,7 @@ function openOnboarding() {
         const keep = {accountEmail:S.settings.accountEmail, accountPhone:S.settings.accountPhone,
           accountPassHash:S.settings.accountPassHash, accountPassSalt:S.settings.accountPassSalt,
           recoveryHash:S.settings.recoveryHash, recoverySalt:S.settings.recoverySalt,
-          recoveryFails:S.settings.recoveryFails, recoveryLockedUntil:S.settings.recoveryLockedUntil,
+          recoveryFails:S.settings.recoveryFails, recoveryLockedUntil:S.settings.recoveryLockedUntil, recoveryAckPending:S.settings.recoveryAckPending,
           authSession:S.settings.authSession, plan:S.meta.plan};
         S = blankState();
         Object.assign(S.settings, keep); S.meta.plan = keep.plan; S.meta.seeded = true;
@@ -3950,7 +4019,9 @@ function showLock() {
       if (await verifyPin(entered)) {
         clearTimeout(lockTimer);
         DB.set('state', S);
-        el.hidden = true; el.innerHTML=''; lastActivity = Date.now(); render();
+        el.hidden = true; el.innerHTML=''; lastActivity = Date.now();
+        if (S.settings.recoveryAckPending) { closeSheet(true); showRecoveryAckPending(); return; }
+        render();
         if (!S.meta.onboarded) setTimeout(openOnboarding, 350);
       } else {
         /* عدّاد المحاولات والقفل المؤقت في verifyPin — هنا غير كنحفظو دابا */
@@ -4050,8 +4121,10 @@ async function init() {
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(()=>{});
   }
-  if (!Auth.current()) showAuth();
-  else if (S.settings.pinHash) showLock();
+  const gate = recoveryGateAction();
+  if (gate === 'auth') showAuth();
+  else if (gate === 'lock') showLock();
+  else if (gate === 'pending') showRecoveryAckPending();
   else { render(); if (!S.meta.onboarded) setTimeout(openOnboarding, 900); }
   setTimeout(() => $('#splash')?.classList.add('hide'), 650);
 }
