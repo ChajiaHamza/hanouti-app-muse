@@ -988,7 +988,7 @@ function toggleSelectedCard(card, siblings) {
   if (!was) { card.classList.add('selected'); card.setAttribute('aria-pressed', 'true'); }
   return !was;
 }
-const SELECTABLE_CARD = '.stat-card, .hero-stat, .plan-card, .card';
+const SELECTABLE_CARD = '.stat-card, .hero-stat, .plan-card';
 function selectableCardFrom(target) {
   if (!target || !target.closest) return null;
   if (target.closest('button, a, input, select, textarea, label, [contenteditable]')) return null;
@@ -2652,7 +2652,7 @@ function viewLabels(el) {
     <div class="section-title">${icon('qr')} معاينة (${selected.reduce((a,p)=>a+UI.labelSel[p.id],0)} ملصق)</div>
     ${selected.length
       ? `<div class="label-sheet size-${size}">${selected.map(p=>`<div class="qr-label-wrap">${labelHtml(p)}<span class="label-count num">×${UI.labelSel[p.id]}</span></div>`).join('')}</div>
-         <button class="btn btn-primary btn-block" id="printLabels" style="margin-top:18px">${icon('printer')} طبع الملصقات</button>`
+         <button class="btn btn-primary btn-block labels-print-btn" id="printLabels">${icon('printer')} طبع الملصقات</button>`
       : `<div class="card">${emptyState('qr','ما اخترتي حتى منتوج','علّم على المنتوجات اللي بغيتي تطبع ليهم الملصقات.')}</div>`}`;
   $$('#labelSize button',el).forEach(b=>b.onclick=()=>{UI.labelSize=b.dataset.lsize; viewLabels(el);});
   $$('[data-label-check]',el).forEach(cb=>cb.onchange=()=>{

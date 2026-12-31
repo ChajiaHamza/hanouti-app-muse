@@ -302,6 +302,7 @@ const tests=`
     ok('select after period re-render', fresh[0].classList.contains('selected'));
     pickSelectableCard(fresh[1]);
     ok('select moves after re-render', fresh[1].classList.contains('selected')&&!fresh[0].classList.contains('selected'));
+    ok('selectable set narrowed (no generic .card)', SELECTABLE_CARD==='.stat-card, .hero-stat, .plan-card');
   }
   // صافي نقدي موحّد: نفس أرقام فيديو حمزة (ملخص الفترة vs الفلوس والتقارير)
   {
@@ -395,12 +396,20 @@ vm.runInContext(src+tests,sandbox);
 const css=fs.readFileSync(path.join(__dirname,'..','styles.css'),'utf8');
 const cssOk=[
   ['no tap highlight', css.includes('-webkit-tap-highlight-color:transparent')],
-  ['ui text not selectable', /body\{[^}]*user-select:none/.test(css)],
-  ['inputs stay selectable', /input,textarea,select,\[contenteditable\]\{[^}]*user-select:text/.test(css)],
+  ['body text copyable (no global block)', !/body\{[^}]*user-select:none/.test(css)],
+  ['chrome not selectable (buttons/nav/stat/hero/plan)', /button:not\(\.row-item\),\.btn,\.bottom-nav,\.topbar,\.stat-card,\.hero-card,\.hero-stat,\.plan-card[^}]*user-select:none[^}]*-webkit-touch-callout:none/.test(css)],
+  ['row content copyable (name/phone/amount)', /\.row-item \.row-title,\.row-item \.row-sub,\.row-item \.row-amount\{[^}]*user-select:text/.test(css)],
+  ['inputs stay selectable', /input,textarea,select,\[contenteditable\][^}]*user-select:text/.test(css)],
   ['selection in app colors', css.includes('::selection{background:var(--teal-800)')],
   ['selected stat card frame+lift', /\.stat-card\.selected\{[^}]*inset 0 0 0 2px var\(--amber-500\)[^}]*translateY\(-3px\)/.test(css)],
   ['selected hero stat frame+lift', /\.hero-stat\.selected\{[^}]*translateY\(-3px\)/.test(css)],
-  ['selected card frame+lift app-wide', /\.card\.selected,\.plan-card\.selected\{[^}]*inset 0 0 0 2px var\(--amber-500\)[^}]*translateY\(-3px\)/.test(css)],
+  ['selected plan card frame+lift', /\.plan-card\.selected\{[^}]*inset 0 0 0 2px var\(--amber-500\)[^}]*translateY\(-3px\)/.test(css)],
+  ['generic info card not selectable', !css.includes('.card.selected') && !css.includes('.card[data-selectable]')],
+  ['label name full wrap no ellipsis clamp', /\.qr-label \.ql-name\{[^}]*min-height:2\.7em[^}]*overflow-wrap:break-word/.test(css) && !/\.qr-label \.ql-name\{[^}]*line-clamp/.test(css)],
+  ['label code one line nowrap', /\.qr-label \.ql-code\{[^}]*letter-spacing:0;white-space:nowrap/.test(css)],
+  ['label cards equal height flex', /\.qr-label\{flex:1;display:flex;flex-direction:column[^}]*height:100%/.test(css) && css.includes('.label-sheet{display:grid;gap:12px;align-items:stretch;padding:12px 6px 4px}')],
+  ['label print name/code fit', /\.print-labels \.ql-name\{font-size:9\.5pt;min-height:2\.7em/.test(css) && /\.print-labels \.ql-code\{font-size:7pt;white-space:nowrap/.test(css)],
+  ['labels print button clears bottom nav', css.includes('.labels-print-btn{margin-top:18px;margin-bottom:28px}')],
   ['row/quick amber press frame', /button\.row-item:active,\.quick-btn:active\{[^}]*var\(--amber-500\)/.test(css)],
 ];
 cssOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' css: '+n));
