@@ -558,6 +558,72 @@ const tests=`
     ok('eye hides profit again', S.settings.hideProfit===true);
     S=keepS;
   }
+  // v39: بديل localStorage إلا طاحت كتابة IndexedDB كيتقرا بالصح (مراجعة Copilot)
+  {
+    const mkFakeDb=(behavior)=>({ transaction(){ if(behavior.throwTx) throw new Error('tx boom');
+      const tx={}; const store={
+        get(k){ const req={}; Promise.resolve().then(()=>{ if(behavior.getError){ req.onerror&&req.onerror(); }
+          else { req.result=behavior.data[k]; req.onsuccess&&req.onsuccess(); } }); return req; },
+        put(v,k){ if(behavior.putError) Promise.resolve().then(()=>tx.onerror&&tx.onerror());
+          else { behavior.data[k]=v; Promise.resolve().then(()=>tx.oncomplete&&tx.oncomplete()); } }
+      }; tx.objectStore=()=>store; return tx; }});
+    const cleanDbKeys=()=>{ ['hanouti:testk','hanouti-fallback:testk'].forEach(k=>localStorage.removeItem(k)); };
+    cleanDbKeys();
+    // كتابة طاحت -> البديل تكتب، والقراءة كترجع الجديد ماشي القديم ديال IndexedDB
+    const beh={data:{testk:{v:'old'}},putError:true,getError:false};
+    DB._db=mkFakeDb(beh); DB._useLS=false;
+    ok('db fallback set reports ok', (await DB.set('testk',{v:'new'}))===true);
+    ok('db fallback key written', (localStorage.getItem('hanouti-fallback:testk')||'').includes('new'));
+    ok('db get prefers fallback over stale idb', (await DB.get('testk'))?.v==='new' && DB._getError===false);
+    // كتابة نجحات -> البديل تمسح، والقراءة من IndexedDB
+    beh.putError=false;
+    ok('db idb set ok after recovery', (await DB.set('testk',{v:'newer'}))===true);
+    ok('db fallback cleared on idb success', localStorage.getItem('hanouti-fallback:testk')===null);
+    ok('db get reads idb after clear', (await DB.get('testk'))?.v==='newer');
+    // قراءة IndexedDB طاحت وكاين بديل -> البديل، بلا خطأ
+    localStorage.setItem('hanouti-fallback:testk',JSON.stringify({v:'fb'}));
+    beh.getError=true;
+    ok('db get-error falls back to fallback key', (await DB.get('testk'))?.v==='fb' && DB._getError===false);
+    // قراءة طاحت وبلا بديل -> خطأ معلّم، ماشي «خاوي»
+    localStorage.removeItem('hanouti-fallback:testk');
+    ok('db get-error without fallback flags error', (await DB.get('testk'))===null && DB._getError===true);
+    beh.getError=false;
+    // المفتاح القديم hanouti: ما يغلبش على IndexedDB خدامة (نسخة قديمة)
+    localStorage.setItem('hanouti:testk',JSON.stringify({v:'legacy'}));
+    ok('db legacy ls key ignored when idb works', (await DB.get('testk'))?.v==='newer');
+    // transaction كتطيح نيشان (throw) -> البديل حتى هي
+    DB._db=mkFakeDb({data:{},throwTx:true});
+    ok('db sync tx throw writes fallback', (await DB.set('testk',{v:'thrown'}))===true &&
+      (localStorage.getItem('hanouti-fallback:testk')||'').includes('thrown'));
+    // وضع localStorage الكامل: كتابة/قراءة موحّدة وكتمسح بديل قديم
+    DB._db=null; DB._useLS=true;
+    ok('db ls-mode set ok', (await DB.set('testk',{v:'ls'}))===true);
+    ok('db ls-mode clears stale fallback', localStorage.getItem('hanouti-fallback:testk')===null);
+    ok('db ls-mode get roundtrip', (await DB.get('testk'))?.v==='ls' && DB._getError===false);
+    DB._db=null; DB._useLS=false; cleanDbKeys();
+  }
+  // v39: CSV بلا حقن صيغ، والأرقام كتبقى أرقام (مراجعة Copilot)
+  const AP=String.fromCharCode(39);
+  ok('csv formula = neutralized', csvCell('=2+5')==='"'+AP+'=2+5"');
+  ok('csv formula + neutralized', csvCell('+2+5')==='"'+AP+'+2+5"');
+  ok('csv formula - neutralized', csvCell('-2+5')==='"'+AP+'-2+5"');
+  ok('csv formula @ neutralized', csvCell('@SUM(A1:A9)')==='"'+AP+'@SUM(A1:A9)"');
+  ok('csv formula after space neutralized', csvCell(' =cmd')==='"'+AP+' =cmd"');
+  ok('csv formula after tab neutralized', csvCell(String.fromCharCode(9)+'@SUM(A1)')==='"'+AP+String.fromCharCode(9)+'@SUM(A1)"');
+  ok('csv formula after CR neutralized', csvCell(String.fromCharCode(13)+'-HYPERLINK(1)')==='"'+AP+String.fromCharCode(13)+'-HYPERLINK(1)"');
+  ok('csv imported-backup hyperlink name safe',
+    csvCell('=HYPERLINK("http://evil.example","click")')==='"'+AP+'=HYPERLINK(""http://evil.example"",""click"")"');
+  ok('csv imported-backup phone-like +212 safe', csvCell('+212612345678')==='"'+AP+'+212612345678"');
+  ok('csv genuine negative number stays numeric', csvCell(-5)==='"-5"' && csvCell(0)==='"0"' && csvCell(12.5)==='"12.5"');
+  ok('csv normal text untouched', csvCell('زيت الزيتون')==='"زيت الزيتون"' && csvCell('HNT-123')==='"HNT-123"' &&
+    csvCell('')==='""' && csvCell(null)==='""' && csvCell('••••')==='"••••"');
+  // v39: إفصاح صريح — PIN كيقفل الواجهة غير، والبيانات المحلية ما مشفّراش
+  {
+    const elSet=makeElStub(); viewSettings(elSet);
+    ok('settings disclosure pin locks ui only', elSet.innerHTML.includes('كيقفل غير واجهة التطبيق'));
+    ok('settings disclosure local data not encrypted', elSet.innerHTML.includes('ما مشفّراش') &&
+      elSet.innerHTML.includes('خلي تلفونك مقفل'));
+  }
   const failed=T.filter(t=>!t[1]);
   T.forEach(t=>console.log((t[1]?'PASS':'FAIL')+' '+t[0]));
   console.log(T.length+' assertions, '+failed.length+' failed');
@@ -594,3 +660,27 @@ const cssOk=[
 ];
 cssOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' css: '+n));
 if(cssOk.some(([,c])=>!c)) process.exitCode=1;
+
+// index.html المنشور خاصو يطابق app.js/styles.css: التحويلة الوحيدة هي
+// تضمين الخطوط (url fonts/ -> data:) وأيقونات PNG (icons/icon-192/512.png
+// -> data:) كـ base64، وvendor/qrcode.js كيتنسخ كيفما هو. إلا تبدل
+// app.js ولا styles.css بلا ما يتزامن index.html، هاد الاختبار كيطيح.
+const idxHtml=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const appSrc=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
+const qrSrc=fs.readFileSync(path.join(__dirname,'..','vendor','qrcode.js'),'utf8');
+const scripts=[...idxHtml.matchAll(/<script>\n([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+const styles=[...idxHtml.matchAll(/<style>\n([\s\S]*?)<\/style>/g)].map(m=>m[1]);
+const normApp=s=>s.replace(/data:image\/png;base64,[A-Za-z0-9+/=]+/g,'ICON')
+  .replace(/icons\/icon-(192|512)\.png/g,'ICON').replace(/\n+$/,'');
+const normCss=s=>s.replace(/url\("data:[^"]+"\)/g,'url("FONT")')
+  .replace(/url\("fonts\/[^"]+"\)/g,'url("FONT")').replace(/\n+$/,'');
+const syncOk=[
+  ['index embeds exactly 2 scripts + 1 style', scripts.length===2 && styles.length===1],
+  ['index script[0] == vendor/qrcode.js', (scripts[0]||'').replace(/\n+$/,'')===qrSrc.replace(/\n+$/,'')],
+  ['index script[1] == app.js (icons inlined)', normApp(scripts[1]||'')===normApp(appSrc)],
+  ['index style == styles.css (fonts inlined)', normCss(styles[0]||'')===normCss(css)],
+  ['index app script really inlines icons', (scripts[1]||'').includes('data:image/png;base64,')],
+  ['index style really inlines fonts', (styles[0]||'').includes('data:font/woff2;base64,')],
+];
+syncOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' sync: '+n));
+if(syncOk.some(([,c])=>!c)) process.exitCode=1;

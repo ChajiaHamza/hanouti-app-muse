@@ -3085,9 +3085,22 @@ const norm = (s) => String(s||'').toLowerCase().replace(/[أإآ]/g,'ا').replac
 const initials = (name) => (String(name||'؟').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('') || '؟');
 const avatarCls = (name) => 'c' + (1 + ([...String(name)].reduce((a,c)=>a+c.charCodeAt(0),0) % 4));
 
-/* ---------- قاعدة البيانات: IndexedDB مع بديل localStorage ---------- */
+/* ---------- قاعدة البيانات: IndexedDB مع بديل localStorage ----------
+   القراءة والكتابة موحّدة: إلا طاحت كتابة IndexedDB كنحطو القيمة في
+   مفتاح بديل مميّز (hanouti-fallback:) وكنقراوه هو الأول ملي كاين،
+   حيت هو آخر ما تكتب. ملي كتنجح كتابة IndexedDB كنمسحو البديل.
+   المفتاح القديم hanouti: كيبقى غير لوضع localStorage الكامل
+   (ملي IndexedDB ما كايناش أصلاً)، وما كنقراوهش فوق IndexedDB خدامة
+   باش نسخة قديمة ما تغلبش على بيانات أحدث. */
 const DB = {
   _db: null, _useLS: false, _getError: false,
+  _lsKey(key) { return 'hanouti:' + key; },
+  _fbKey(key) { return 'hanouti-fallback:' + key; },
+  /* undefined = ما كاين والو/ما تقراش، باش نفرّقو على قيمة null محفوظة */
+  _readLS(k) {
+    try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : undefined; }
+    catch { return undefined; }
+  },
   open() {
     return new Promise((resolve) => {
       if (!('indexedDB' in window)) { this._useLS = true; return resolve(); }
@@ -3103,41 +3116,61 @@ const DB = {
        الثانية ما خاصهاش تولّي ديمو وتمسح الحانوت */
     this._getError = false;
     if (this._useLS || !this._db) {
-      try { const v = localStorage.getItem('hanouti:' + key); return Promise.resolve(v ? JSON.parse(v) : null); }
+      /* البديل أولاً حتى هنا: يمكن تكون آخر كتابة طاحت من IndexedDB
+         قبل ما يتبدل الوضع، وهي الأحدث */
+      const fb = this._readLS(this._fbKey(key));
+      if (fb !== undefined) return Promise.resolve(fb);
+      try { const v = localStorage.getItem(this._lsKey(key)); return Promise.resolve(v ? JSON.parse(v) : null); }
       catch { this._getError = true; return Promise.resolve(null); }
     }
+    /* كاين بديل؟ هو آخر كتابة، كيسبق IndexedDB */
+    const fb = this._readLS(this._fbKey(key));
+    if (fb !== undefined) return Promise.resolve(fb);
     return new Promise((resolve) => {
       let settled = false;
       const done = (v, err) => { if (settled) return; settled = true; this._getError = !!err; resolve(v); };
+      const fail = () => {
+        /* قراءة IndexedDB طاحت: جرّب البديل قبل ما نعلنو الخطأ */
+        const fb2 = this._readLS(this._fbKey(key));
+        if (fb2 !== undefined) done(fb2, false);
+        else done(null, true);
+      };
       try {
         const tx = this._db.transaction('kv', 'readonly');
         const req = tx.objectStore('kv').get(key);
         req.onsuccess = () => done(req.result ?? null, false);
-        req.onerror = () => done(null, true);
-        tx.onerror = () => done(null, true);
-        tx.onabort = () => done(null, true);
-      } catch { done(null, true); }
+        req.onerror = fail;
+        tx.onerror = fail;
+        tx.onabort = fail;
+      } catch { fail(); }
     });
   },
   set(key, val) {
     if (this._useLS || !this._db) {
-      try { localStorage.setItem('hanouti:' + key, JSON.stringify(val)); return Promise.resolve(true); }
+      try {
+        localStorage.setItem(this._lsKey(key), JSON.stringify(val));
+        try { localStorage.removeItem(this._fbKey(key)); } catch {}
+        return Promise.resolve(true);
+      }
       catch(e) { console.warn(e); return Promise.resolve(false); }
     }
     return new Promise((resolve) => {
       let settled = false;
       const done = (v) => { if (!settled) { settled = true; resolve(v); } };
+      const fail = () => {
+        try { localStorage.setItem(this._fbKey(key), JSON.stringify(val)); done(true); }
+        catch { done(false); }
+      };
       try {
         const tx = this._db.transaction('kv', 'readwrite');
         tx.objectStore('kv').put(val, key);
-        tx.oncomplete = () => done(true);
-        const fail = () => {
-          try { localStorage.setItem('hanouti:' + key, JSON.stringify(val)); done(true); }
-          catch { done(false); }
+        tx.oncomplete = () => {
+          try { localStorage.removeItem(this._fbKey(key)); } catch {}
+          done(true);
         };
         tx.onerror = fail;
         tx.onabort = fail;
-      } catch { done(false); }
+      } catch { fail(); }
     });
   }
 };
@@ -5740,7 +5773,15 @@ function openDayClose(key='today') {
 }
 
 /* ---------- تصدير CSV (يتحل في Excel) ---------- */
-const csvCell = (v) => '"' + String(v ?? '').replace(/"/g,'""') + '"';
+/* حماية من حقن الصيغ: نص كيبدا بـ = + - @ (ولو بعد مسافات/طاب) يقدر
+   يتنفذ كصيغة في Excel، خصوصاً إلا جاي من نسخة مستوردة. كنسبقوه
+   بعلامة اقتباس مفردة باش يبقى نص. الأرقام الحقيقية كتبقى أرقام. */
+const csvCell = (v) => {
+  if (typeof v === 'number') return '"' + String(v) + '"';
+  let s = String(v ?? '');
+  if (/^[\s\t\r]*[=+\-@]/.test(s)) s = "'" + s;
+  return '"' + s.replace(/"/g,'""') + '"';
+};
 function downloadCsv(name, rows) {
   const text = '\uFEFF' + rows.map(r => r.map(csvCell).join(';')).join('\r\n');
   const blob = new Blob([text], {type:'text/csv;charset=utf-8'});
@@ -6072,7 +6113,7 @@ async function fullDeviceReset() {
       setTimeout(resolve, 3000);
     } catch { resolve(); }
   });
-  try { Object.keys(localStorage).filter(k=>k.startsWith('hanouti:')).forEach(k=>localStorage.removeItem(k)); } catch {}
+  try { Object.keys(localStorage).filter(k=>k.startsWith('hanouti:')||k.startsWith('hanouti-fallback:')).forEach(k=>localStorage.removeItem(k)); } catch {}
   try { sessionStorage.clear(); } catch {}
   try { if (window.caches) { const keys = await caches.keys(); await Promise.all(keys.map(k=>caches.delete(k))); } } catch {}
   try {
@@ -6125,6 +6166,8 @@ function viewSettings(el) {
       </div>
       <div class="info-box" style="margin:16px 0 0">${icon('shield')}
         <span>المنتوجات، الزبناء، أرقام الهواتف والفلوس — كلشي كيتخزن غير في هاد الجهاز (IndexedDB). ما كاين حتى خادم كيوصلو والو. إلا بغيتي المزامنة بين الهواتف من بعد، غادي تكون اختيارية ومشفّرة.</span></div>
+      <div class="info-box" style="margin:12px 0 0">${icon('lock')}
+        <span>باش تكون الصورة واضحة: رمز PIN كيقفل غير واجهة التطبيق، والمعلومات المحفوظة في هاد الجهاز ما مشفّراش. اللي وصل للتلفون ولا لملف المتصفح ديالك يقدر يقراها. خلي تلفونك مقفل ديما برمز ولا بصمة، والنسخة الاحتياطية المشفّرة بكلمة سر هي النسخة المحمية بالصح.</span></div>
     </div>
 
     <div class="section-title">${icon('download')} النسخ الاحتياطي</div>
@@ -6782,7 +6825,6 @@ async function init() {
   setTimeout(() => $('#splash')?.classList.add('hide'), 650);
 }
 document.addEventListener('DOMContentLoaded', init);
-
 </script>
 </body>
 </html>
