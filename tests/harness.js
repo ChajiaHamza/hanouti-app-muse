@@ -176,13 +176,14 @@ const tests=`
   ok('basic customer under limit ok', canAddCustomer().ok===true);
   ok('basic no fullReports/csv/held', !planFeature('fullReports') && !planFeature('csv') && !planFeature('heldCarts'));
   S.meta.plan='pro';
-  ok('pro under 500/100 ok + features', canAddProduct().ok===true && canAddCustomer().ok===true && planFeature('fullReports') && planFeature('csv') && planFeature('heldCarts'));
+  ok('pro under 500/100 ok + features', canAddProduct().ok===true && canAddCustomer().ok===true && planFeature('fullReports') && planFeature('csv') && planFeature('heldCarts') && !planFeature('customPeriod'));
   S.products=Array.from({length:500},(_,i)=>({id:'p'+i,deleted:false}));
   ok('pro product limit 500 blocks', canAddProduct().ok===false && canAddProduct().error.includes('500'));
   S.customers=Array.from({length:100},(_,i)=>({id:'c'+i,deleted:false}));
   ok('pro customer limit 100 blocks', canAddCustomer().ok===false && canAddCustomer().error.includes('100'));
   S.meta.plan='business';
   ok('business unlimited', canAddProduct().ok===true);
+  S.meta.plan='business'; ok('business custom period only plan3', planFeature('customPeriod') && planFeature('fullReports'));
   S.products=savedProducts; S.customers=savedCustomers; S.meta.plan=savedPlan;
   // جدول الخطط صادق: اللي ما خدامش قريباً
   const soonFeats=PLANS.flatMap(pl=>pl.feats.filter(f=>f[1]==='soon').map(f=>f[0]));
@@ -792,8 +793,10 @@ const tests=`
     ok('FR expiry composite', t('الصلاحية في')==='Expire dans' && tn(2,'نهار','أيام')==='jours' && tn(1,'نهار','أيام')==='jour');
     ok('FR plans/purchase/settings composites', t('اختيار')==='Choisir' && t('ترقية')==='Passer à' && t('خلّص المورد')==='Payer le fournisseur' && t('بلا مورد')==='Sans fournisseur' && t('قبل آخر رجوع')==='avant le dernier retour' && t('آخر مرة قلبنا')==='Dernier contrôle');
     ok('FR day-close fixed label', t('تسكير النهار')==='Clôture du jour');
+    ok('FR remaining screens', t('بيعة')==='Vente' && t('البائع')==='Vendeur' && t('كريدي')==='Crédit' && t('شحال نقص')==='Combien manque-t-il' && t('تالف')==='Endommagé' && t('قطعة')==='Pièce' && t('معاينة')==='Aperçu' && tn(6,'ملصق','ملصقات')==='étiquettes' && t('الأساسية')==='Essentielle' && receiptThanks()==='Merci de votre confiance');
     LANG='en';
     ok('EN composite t() singular/plural', t('مبيعات اليوم')==="Today's sales" && tn(1,'عملية بيع','عمليات بيع')==='sale' && tn(0,'منتوج','منتوجات')==='products' && t('تسكير النهار')==='Day closing');
+    ok('EN remaining screens', t('بيعة')==='Sale' && t('البائع')==='Seller' && t('معاينة')==='Preview' && tn(1,'ملصق','ملصقات')==='label' && t('الأساسية')==='Basic' && receiptThanks()==='Thank you for your trust');
     LANG='ar';
     ok('manifest empty apkUrl stays empty', parseUpdateManifest({webVersion:49,apkVersion:51,apkUrl:''}).apkUrl==='');
     ok('manifest missing apkUrl stays empty', parseUpdateManifest({webVersion:49,apkVersion:51}).apkUrl==='');
@@ -811,9 +814,8 @@ vm.runInContext(src+tests,sandbox);
 const css=fs.readFileSync(path.join(__dirname,'..','styles.css'),'utf8');
 const cssOk=[
   ['no tap highlight', css.includes('-webkit-tap-highlight-color:transparent')],
-  ['body text copyable (no global block)', !/body\{[^}]*user-select:none/.test(css)],
-  ['chrome not selectable (buttons/nav/stat/hero/plan)', /button:not\(\.row-item\),\.btn,\.bottom-nav,\.topbar,\.stat-card,\.hero-stat,\.plan-card[^}]*user-select:none[^}]*-webkit-touch-callout:none/.test(css)],
-  ['row content copyable (name/phone/amount)', /\.row-item \.row-title,\.row-item \.row-sub,\.row-item \.row-amount,\.hero-amount,\.hero-label\{[^}]*user-select:text/.test(css)],
+  ['app text non-selectable (not a website)', /body,body \*\{[^}]*user-select:none[^}]*-webkit-touch-callout:none/.test(css)],
+  
   ['inputs stay selectable', /input,textarea,select,\[contenteditable\][^}]*user-select:text/.test(css)],
   ['selection in app colors', css.includes('::selection{background:var(--teal-800)')],
   ['selected stat card frame+lift', /\.stat-card\.selected\{[^}]*inset 0 0 0 2px var\(--amber-500\)[^}]*translateY\(-3px\)/.test(css)],
@@ -831,9 +833,9 @@ const cssOk=[
   ['receipt item name max two lines', /\.receipt-item-name\{[^}]*-webkit-line-clamp:2/.test(css)],
   ['receipt 58 smaller type overrides base', css.indexOf('.pdoc-receipt-58 .pdoc-table{font-size:.78rem}') > css.indexOf('.pdoc-receipt .pdoc-table{font-size:1.08rem}')],
   ['receipt A4 fuller larger type', css.includes('.pdoc-receipt-a4 .pdoc-table{font-size:1.18rem') && css.includes('.pdoc-receipt-a4 .pdoc-logo{width:74px')],
-  ['dashboard big amount copyable', /\.hero-amount,\.hero-label\{[^}]*user-select:text/.test(css) && !/\.hero-card[^}]*user-select:none/.test(css)],
+  ['dashboard amount non-selectable like app', !/\.hero-amount[^}]*user-select:text/.test(css)],
   ['held card + nav badge styles', css.includes('.held-card{padding:16px}') && css.includes('.nav-badge.held-badge')],
-  ['recovery code selectable amber dashed', /\.recovery-code\{[^}]*var\(--amber-500\)[^}]*user-select:text/.test(css)],
+  ['recovery code amber dashed non-selectable', /\.recovery-code\{[^}]*var\(--amber-500\)/.test(css) && !/\.recovery-code\{[^}]*user-select:text/.test(css)],
   ['recovery ack checkbox teal accent', css.includes('.recovery-ack input{') && css.includes('accent-color:var(--teal-800)')],
   ['spring press feedback', css.includes('cubic-bezier(.34,1.56,.64,1)') && css.includes('.btn:active{transform:scale(.97)')],
   ['sheet spring slideUp', css.includes('.sheet{animation:slideUp .34s cubic-bezier(.32,1.25,.4,1)}')],
@@ -876,9 +878,9 @@ if(syncOk.some(([,c])=>!c)) process.exitCode=1;
 
 const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8'));
 const updOk=[
- ['version.json web 50 apk 52', ver.webVersion===50&&ver.apkVersion===52],
- ['app version matches manifest', appSrc.includes('APP_VERSION = {web: 50, apk: 52}')],
- ['sw cache v50', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v50'")],
+ ['version.json web 51 apk 53', ver.webVersion===51&&ver.apkVersion===53],
+ ['app version matches manifest', appSrc.includes('APP_VERSION = {web: 51, apk: 53}')],
+ ['sw cache v51', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v51'")],
  ['apkUrl download page', ver.apkUrl==='https://chajiahamza.github.io/hanouti-app-muse/download/'],
  ['no substring i18n regex', !appSrc.includes('i18nRegex') && !appSrc.includes('_i18nRx')],
  ['user data marked no-i18n', appSrc.includes('row-title" data-no-i18n') && appSrc.includes('[data-no-i18n],.row-title')],

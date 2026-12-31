@@ -25,14 +25,10 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-/* بلا تحديد أزرق عند الضغط على الواجهة (أزرار، تنقّل، بطاقات الأرقام/الخطط):
-   هادو ما كيتحددوش وما كيطلعش عليهم بحث Google بالضغط المطوّل.
-   أما المحتوى (صفوف الزبناء/المنتوجات/الأرشيف، الأسماء، الهواتف، المبالغ،
-   نص البطاقات العادية والخانات) كيبقى قابل للتحديد والنسخ،
-   وإلا تحدد شي نص، اللون ديال التطبيق ماشي الأزرق. */
-button:not(.row-item),.btn,.bottom-nav,.topbar,.stat-card,.hero-stat,.plan-card,.quick-btn,.chip,.splash{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-input,textarea,select,[contenteditable],.row-item .row-title,.row-item .row-sub,.row-item .row-amount,.hero-amount,.hero-label{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
-.row-item{-webkit-touch-callout:default}
+/* التطبيق ماشي موقع: النصوص ما كتتحددش وما كتتنسخش بالضغط المطوّل،
+   غير بلايص الكتابة كيبقاو قابلين للتحديد باش التاجر يكتب ويصحح. */
+body,body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 ::selection{background:var(--teal-800);color:#fff}
 input::selection,textarea::selection{background:var(--teal-800);color:#fff}
 button:focus-visible,[role="button"]:focus-visible,a:focus-visible{
@@ -637,7 +633,7 @@ button.row-item:active{transform:scale(.982)}
 .recovery-code{direction:ltr;text-align:center;font-family:ui-monospace,Menlo,monospace;
   font-size:1.35rem;font-weight:800;letter-spacing:.08em;color:var(--amber-600);
   background:var(--amber-100);border:1.5px dashed var(--amber-500);border-radius:14px;
-  padding:16px 10px;margin-bottom:12px;user-select:text;-webkit-user-select:text;word-break:break-all}
+  padding:16px 10px;margin-bottom:12px;word-break:break-all}
 .recovery-ack{display:flex;gap:10px;align-items:flex-start;text-align:start;font-weight:700;
   color:var(--teal-950);line-height:1.7;margin-bottom:4px;cursor:pointer}
 .recovery-ack input{width:20px;height:20px;flex:none;margin-top:3px;accent-color:var(--teal-800)}
