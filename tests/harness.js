@@ -764,7 +764,9 @@ const tests=`
     const bad=normalizeState({...blankState(),settings:{...blankState().settings,shopType:'evil'}});
     ok('import sanitizes shop type', bad.settings.shopType==='general');
     const elSet=makeElStub(); viewSettings(elSet);
-    ok('settings shows شنو كتبيع list', elSet.innerHTML.includes('شنو كتبيع؟')&&elSet.innerHTML.includes('id="setShopType"')&&elSet.innerHTML.includes('دروگري'));
+    ok('settings shows شنو كتبيع custom trigger (no native select)', elSet.innerHTML.includes('شنو كتبيع؟')&&elSet.innerHTML.includes('id="setShopType"')&&elSet.innerHTML.includes('type-trigger')&&!elSet.innerHTML.includes('<select class="input" id="setShopType"'));
+    ok('every shop type has icon+desc+tint', SHOP_TYPES.every(t=>t.icon&&ICONS[t.icon]&&t.desc&&t.tint));
+    ok('shop type trigger shows selected', shopTypeTrigger('x','droguerie').includes('دروگري')&&shopTypeTrigger('x','droguerie').includes('data-value="droguerie"'));
     S=keep;
   }
   const failed=T.filter(t=>!t[1]);
