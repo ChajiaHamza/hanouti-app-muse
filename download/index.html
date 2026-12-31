@@ -44,7 +44,7 @@ h1 .dot{color:var(--amber)}
 .scroll{position:absolute;bottom:20px;z-index:2;color:#cfe7dd;font-weight:800;font-size:.9rem;animation:bob 1.8s ease-in-out infinite;text-decoration:none}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(7px)}}
 /* ===== Features ===== */
-.feats{max-width:980px;margin:0 auto;padding:0 18px;position:relative;z-index:4;display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.feats{max-width:980px;margin:0 auto;padding:0 18px;position:relative;z-index:4;display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
 .feat{background:#fff;border:1.5px solid var(--line);border-radius:20px;padding:20px 14px;text-align:center;box-shadow:0 14px 34px rgba(8,77,71,.10);font-weight:900;color:var(--teal900);-webkit-tap-highlight-color:transparent;transition:transform .18s cubic-bezier(.2,1.4,.3,1),box-shadow .18s,border-color .18s}
 .feat span{display:block;font-size:1.9rem;margin-bottom:6px}
 /* ===== Changelog ===== */
@@ -75,9 +75,11 @@ footer{text-align:center;padding:26px 20px 54px;color:var(--ink2);font-weight:70
 @media (max-width:379px){
 .feats{gap:8px}
 .feat{padding:8px 8px}
+.feat span{font-size:1.2rem}
+.feat b{font-size:.73rem}
 }
 .feat span{font-size:1.3rem;margin:0;line-height:1}
-.feat b{font-size:.8rem;line-height:1.3}
+.feat b{font-size:.76rem;line-height:1.25}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rel{opacity:1;transform:none}}
 </style>
@@ -116,6 +118,7 @@ footer{text-align:center;padding:26px 20px 54px;color:var(--ink2);font-weight:70
   <div class="feat"><span>📒</span><b data-i="f3">الكريدي والزبناء</b></div>
   <div class="feat"><span>💰</span><b data-i="f4">الفلوس والتقارير</b></div>
   <div class="feat"><span>🔒</span><b data-i="f5">خصوصية وأمان</b></div>
+  <div class="feat"><span>🧾</span><b data-i="f6">وصل وملصقات</b></div>
 </section>
 
 <main id="new">
@@ -129,9 +132,9 @@ footer{text-align:center;padding:26px 20px 54px;color:var(--ink2);font-weight:70
 </footer>
 <script>
 const I={
-ar:{name:"حانوتي",tag:"حانوتك كامل في جيبك: المنتوجات، البيع بالسكان، الكريدي والفلوس — يخدم حتى بلا أنترنت.",dl:"حمّل التطبيق",web:"أو جرّب نسخة الويب مباشرة ←",scroll:"كل ما هو جديد",f1:"المنتوجات والمخزون",f2:"البيع بالسكان",f3:"الكريدي والزبناء",f4:"الفلوس والتقارير",f5:"خصوصية وأمان",new:"كل ما هو جديد",newsub:"آخر التحديثات اللي وصلات للتطبيق، من الأحدث للأقدم.",foot:"حانوتي — صُنع للتجار المغاربة 🇲🇦",prep:"كنجهّزو التحميل…",done:"نزل التطبيق! افتح الملف وثبّتو ✅",err:"وقع مشكل في التحميل، عاود جرّب."},
-fr:{name:"Hanouti",tag:"Votre boutique entière dans la poche : produits, vente par scan, crédit et argent — même sans internet.",dl:"Télécharger l'app",web:"Ou essayer la version web →",scroll:"Toutes les nouveautés",f1:"Produits & stock",f2:"Vente par scan",f3:"Crédit & clients",f4:"Argent & rapports",f5:"Confidentialité",new:"Toutes les nouveautés",newsub:"Les dernières mises à jour de l'application, de la plus récente à la plus ancienne.",foot:"Hanouti — fait pour les commerçants marocains 🇲🇦",prep:"Préparation du téléchargement…",done:"Téléchargé ! Ouvrez le fichier et installez ✅",err:"Problème de téléchargement, réessayez."},
-en:{name:"Hanouti",tag:"Your whole shop in your pocket: products, scan-to-sell, credit and money — works even offline.",dl:"Download the app",web:"Or try the web version →",scroll:"What's new",f1:"Products & stock",f2:"Scan to sell",f3:"Credit & customers",f4:"Money & reports",f5:"Privacy & security",new:"What's new",newsub:"The latest updates that reached the app, newest first.",foot:"Hanouti — made for Moroccan traders 🇲🇦",prep:"Preparing your download…",done:"Downloaded! Open the file and install ✅",err:"Download problem, please try again."}};
+ar:{name:"حانوتي",tag:"حانوتك كامل في جيبك: المنتوجات، البيع بالسكان، الكريدي والفلوس — يخدم حتى بلا أنترنت.",dl:"حمّل التطبيق",web:"أو جرّب نسخة الويب مباشرة ←",scroll:"كل ما هو جديد",f1:"المنتوجات والمخزون",f2:"البيع بالسكان",f3:"الكريدي والزبناء",f4:"الفلوس والتقارير",f5:"خصوصية وأمان",f6:"وصل وملصقات",new:"كل ما هو جديد",newsub:"آخر التحديثات اللي وصلات للتطبيق، من الأحدث للأقدم.",foot:"حانوتي — صُنع للتجار المغاربة 🇲🇦",prep:"كنجهّزو التحميل…",done:"نزل التطبيق! افتح الملف وثبّتو ✅",err:"وقع مشكل في التحميل، عاود جرّب."},
+fr:{name:"Hanouti",tag:"Votre boutique entière dans la poche : produits, vente par scan, crédit et argent — même sans internet.",dl:"Télécharger l'app",web:"Ou essayer la version web →",scroll:"Toutes les nouveautés",f1:"Produits & stock",f2:"Vente par scan",f3:"Crédit & clients",f4:"Argent & rapports",f5:"Confidentialité",f6:"Reçus et étiquettes",new:"Toutes les nouveautés",newsub:"Les dernières mises à jour de l'application, de la plus récente à la plus ancienne.",foot:"Hanouti — fait pour les commerçants marocains 🇲🇦",prep:"Préparation du téléchargement…",done:"Téléchargé ! Ouvrez le fichier et installez ✅",err:"Problème de téléchargement, réessayez."},
+en:{name:"Hanouti",tag:"Your whole shop in your pocket: products, scan-to-sell, credit and money — works even offline.",dl:"Download the app",web:"Or try the web version →",scroll:"What's new",f1:"Products & stock",f2:"Scan to sell",f3:"Credit & customers",f4:"Money & reports",f5:"Privacy & security",f6:"Receipts and labels",new:"What's new",newsub:"The latest updates that reached the app, newest first.",foot:"Hanouti — made for Moroccan traders 🇲🇦",prep:"Preparing your download…",done:"Downloaded! Open the file and install ✅",err:"Download problem, please try again."}};
 const REL=[
 {v:"v54 · APK",d:"31 دجنبر 2026",t:{ar:"سكان الكاميرا في التطبيق",fr:"Scan caméra dans l'app",en:"Camera scan in the app"},items:{ar:["السكان بالكاميرا خدام داخل APK حتى بلا BarcodeDetector (ZXing)","كيقرا QR وباركود المصنع EAN وCode128","البحث بالاسم ولا الكود باقي كبديل","الثيم: فاتح / داكن / حسب التيليفون","تذكير أسبوعي بالنسخة الاحتياطية"],fr:["Scan caméra dans l'APK même sans BarcodeDetector (ZXing)","Lit QR, EAN et Code128","Recherche par nom ou code en secours","Thème : clair / sombre / système","Rappel hebdomadaire de sauvegarde"],en:["Camera scan in the APK even without BarcodeDetector (ZXing)","Reads QR, EAN and Code128","Search by name or code as fallback","Theme: light / dark / system","Weekly backup reminder"]}},
 {v:"v52 · APK",d:"31 دجنبر 2026",t:{ar:"الطباعة وترجمة النصوص المركبة",fr:"Impression & textes composés",en:"Printing & composite texts"},items:{ar:["زر الطباعة ولى خدام داخل التطبيق: الوصل وملخص النهار والملصقات","النسخة الاحتياطية وCSV كيتحفظو في التنزيلات من التطبيق","النصوص المركبة بالفرنسية والإنجليزية: المبيعات، الأرشيف، التقارير والخطط","زر تسكير النهار بتسمية ثابتة"],fr:["Impression native dans l'app : reçu, clôture et étiquettes","Sauvegarde et CSV enregistrés dans les téléchargements","Textes composés traduits : ventes, archives, rapports, formules","Bouton de clôture du jour au libellé fixe"],en:["Native printing in the app: receipt, day closing and labels","Backup and CSV saved to Downloads from the app","Composite texts translated: sales, archive, reports, plans","Day-closing button with a fixed label"]}},
