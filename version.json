@@ -1,6 +1,6 @@
 {
-  "webVersion": 55,
+  "webVersion": 56,
   "apkVersion": 55,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "APK v55: الوصل بقياس الورقة المختار 58/80mm + تأكيد حفظ النسخة الاحتياطية قبل النجاح"
+  "notes": "الويب v56: الطباعة بالأبيض بلا أسود (الترويسة وسطر المجموع) — APK v55 باقي هو الحالي"
 }
