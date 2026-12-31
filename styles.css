@@ -597,6 +597,15 @@ button.row-item:active{transform:scale(.985);border-color:var(--amber-500);
 .auth-card .field{text-align:start}
 .auth-card .warn-box,.auth-card .info-box{text-align:start}
 
+/* كود الاسترجاع: كيبان مرة وحدة، خاصو يتحدد ويتنسخ بسهولة (بلا أزرق) */
+.recovery-code{direction:ltr;text-align:center;font-family:ui-monospace,Menlo,monospace;
+  font-size:1.35rem;font-weight:800;letter-spacing:.08em;color:var(--amber-600);
+  background:var(--amber-100);border:1.5px dashed var(--amber-500);border-radius:14px;
+  padding:16px 10px;margin-bottom:12px;user-select:text;-webkit-user-select:text;word-break:break-all}
+.recovery-ack{display:flex;gap:10px;align-items:flex-start;text-align:start;font-weight:700;
+  color:var(--teal-950);line-height:1.7;margin-bottom:4px;cursor:pointer}
+.recovery-ack input{width:20px;height:20px;flex:none;margin-top:3px;accent-color:var(--teal-800)}
+
 /* ===== نظام الأيقونات الموحّد ===== */
 svg.ic{stroke-width:1.8;vertical-align:middle}
 .btn svg,.fab svg{flex:none}

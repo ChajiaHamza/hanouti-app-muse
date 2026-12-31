@@ -624,6 +624,99 @@ const tests=`
     ok('settings disclosure local data not encrypted', elSet.innerHTML.includes('ما مشفّراش') &&
       elSet.innerHTML.includes('خلي تلفونك مقفل'));
   }
+  // v41: «نسيت كلمة السر» بكود الاسترجاع (بلا سيرفر، بلا رابط إيميل وهمي)
+  {
+    const keepS2=S;
+    const codes=Array.from({length:50},()=>generateRecoveryCode());
+    ok('recovery code format XXXX-XXXX-XXXX-XXXX unambiguous',
+      codes.every(c=>/^[A-HJ-KM-NP-Z2-9]{4}(-[A-HJ-KM-NP-Z2-9]{4}){3}$/.test(c)));
+    ok('recovery codes unique-ish (50 distinct)', new Set(codes).size===50);
+    ok('recovery normalize strips case/dashes/spaces',
+      normalizeRecoveryCode(' abcd-efgh jkmn-pqrs ')==='ABCDEFGHJKMNPQRS');
+    // إنشاء حساب كيولّد كود، واللي كيتحفظ هو الـhash غير
+    S=blankState();
+    ok('blank state recovery defaults', S.settings.recoveryHash===null&&
+      S.settings.recoverySalt===null&&S.settings.recoveryFails===0&&S.settings.recoveryLockedUntil===0);
+    let rr=await Auth.email('rec@test.ma','oldpassword1');
+    ok('signup issues recovery code', rr.ok&&rr.created&&
+      /^[A-HJ-KM-NP-Z2-9]{4}(-[A-HJ-KM-NP-Z2-9]{4}){3}$/.test(rr.recoveryCode));
+    const code1=rr.recoveryCode;
+    ok('recovery stored as hash only', !!S.settings.recoveryHash&&!!S.settings.recoverySalt&&
+      !JSON.stringify(S.settings).includes(code1)&&
+      !JSON.stringify(S.settings).includes(normalizeRecoveryCode(code1)));
+    Auth.signOut();
+    rr=await resetPasswordWithRecoveryCode('rec@test.ma','AAAA-AAAA-AAAA-AAAA','newpassword1','newpassword1');
+    ok('wrong recovery code rejected + counter', !!rr.error&&S.settings.recoveryFails===1);
+    rr=await resetPasswordWithRecoveryCode('other@test.ma',code1,'newpassword1','newpassword1');
+    ok('recovery email mismatch rejected + counter', !!rr.error&&S.settings.recoveryFails===2);
+    // غلط في كلمة السر الجديدة ما كيحرقش محاولة ولا الكود
+    rr=await resetPasswordWithRecoveryCode('rec@test.ma',code1,'short','short');
+    ok('recovery short new pass rejected, no fail burned', !!rr.error&&S.settings.recoveryFails===2);
+    rr=await resetPasswordWithRecoveryCode('rec@test.ma',code1,'newpassword1','different1');
+    ok('recovery confirm mismatch rejected, no fail burned', !!rr.error&&S.settings.recoveryFails===2);
+    // الكود الصحيح (حروف صغيرة وبلا شرطات): تبديل + جلسة + كود جديد
+    rr=await resetPasswordWithRecoveryCode('rec@test.ma',
+      normalizeRecoveryCode(code1).toLowerCase(),'newpassword1','newpassword1');
+    ok('recovery reset ok + new code issued', rr.ok===true&&!!rr.recoveryCode&&rr.recoveryCode!==code1);
+    const code2=rr.recoveryCode;
+    ok('recovery reset starts session + resets counter', Auth.current()?.method==='email'&&
+      S.settings.recoveryFails===0&&S.settings.recoveryLockedUntil===0);
+    Auth.signOut();
+    rr=await Auth.email('rec@test.ma','oldpassword1');
+    ok('old password fails after recovery reset', !!rr.error);
+    rr=await Auth.email('rec@test.ma','newpassword1');
+    ok('new password works after recovery reset', rr.ok===true&&!rr.created);
+    // الكود المستعمل مرة وحدة: الثانية كتطيح
+    Auth.signOut();
+    rr=await resetPasswordWithRecoveryCode('rec@test.ma',code1,'anotherpass1','anotherpass1');
+    ok('recovery code one-time use (reuse fails)', !!rr.error);
+    // القفل بعد 5 غلطات: حتى الكود الصحيح كيترفض حتى يسالي القفل
+    S.settings.recoveryFails=4; S.settings.recoveryLockedUntil=0;
+    rr=await resetPasswordWithRecoveryCode('rec@test.ma','BBBB-BBBB-BBBB-BBBB','anotherpass1','anotherpass1');
+    ok('5th wrong recovery code locks', !!rr.error&&S.settings.recoveryFails===5&&recoveryLockRemainingSec()>0);
+    rr=await resetPasswordWithRecoveryCode('rec@test.ma',code2,'anotherpass1','anotherpass1');
+    ok('correct code refused while recovery locked', !!rr.error&&recoveryLockRemainingSec()>0);
+    S.settings.recoveryFails=0; S.settings.recoveryLockedUntil=0;
+    // حساب قديم بلا كود: ما كاين تبديل بالإيميل بوحدو ولا بـPIN
+    S=blankState();
+    S.settings.accountEmail='legacy@test.ma';
+    S.settings.accountPassSalt='legacy-salt';
+    S.settings.accountPassHash=await hashPin('legacypass1','legacy-salt');
+    S.settings.pinSalt='pin-salt'; S.settings.pinHash=await hashPin('1234','pin-salt',1000);
+    rr=await resetPasswordWithRecoveryCode('legacy@test.ma','','newpassword1','newpassword1');
+    ok('no-code account cannot reset with email only', !!rr.error&&rr.noRecoveryCode===true);
+    rr=await resetPasswordWithRecoveryCode('legacy@test.ma','1234','newpassword1','newpassword1');
+    ok('PIN is not accepted as recovery proof', !!rr.error&&rr.noRecoveryCode===true);
+    ok('no-code reset leaves password untouched',
+      (await Auth.email('legacy@test.ma','legacypass1')).ok===true);
+    // أسرار الاسترجاع كتتعامل بحال كلمة سر الحساب في كل بلاصة
+    const secState2=blankState();
+    secState2.settings.recoveryHash='rec-h'; secState2.settings.recoverySalt='rec-s';
+    secState2.settings.recoveryFails=3; secState2.settings.recoveryLockedUntil=999;
+    const snap2=snapshotCopy(secState2);
+    ok('snapshot strips recovery hash/salt/counters', snap2.state.settings.recoveryHash===null&&
+      snap2.state.settings.recoverySalt===null&&snap2.state.settings.recoveryFails===0&&
+      snap2.state.settings.recoveryLockedUntil===0);
+    const exp2=backupExportState(secState2);
+    ok('encrypted export strips recovery secrets', !('recoveryHash' in exp2.settings)&&
+      !('recoverySalt' in exp2.settings)&&!('recoveryFails' in exp2.settings)&&
+      !('recoveryLockedUntil' in exp2.settings)&&!JSON.stringify(exp2).includes('rec-h'));
+    const imported3=normalizeState(JSON.parse(JSON.stringify(blankState())));
+    preserveDeviceSettings(imported3,secState2);
+    ok('restore/import keeps current recovery + counter', imported3.settings.recoveryHash==='rec-h'&&
+      imported3.settings.recoverySalt==='rec-s'&&imported3.settings.recoveryFails===3);
+    const sec2=deviceSecurityOf(secState2);
+    const stripped2=normalizeState(JSON.parse(JSON.stringify(snapshotCopy(secState2).state)));
+    applyDeviceSecurity(stripped2,sec2);
+    ok('device security restores recovery + counter', stripped2.settings.recoveryHash==='rec-h'&&
+      stripped2.settings.recoveryFails===3&&stripped2.settings.recoveryLockedUntil===999);
+    // واجهة الإعدادات فيها سطر الكود وزر الإنشاء
+    S=blankState(); S.settings.accountPassHash='x';
+    const elRec=makeElStub(); viewSettings(elRec);
+    ok('settings shows recovery code row + button', elRec.innerHTML.includes('كود الاسترجاع')&&
+      elRec.innerHTML.includes('id="recoveryCodeBtn"')&&elRec.innerHTML.includes('دير كود استرجاع'));
+    S=keepS2;
+  }
   const failed=T.filter(t=>!t[1]);
   T.forEach(t=>console.log((t[1]?'PASS':'FAIL')+' '+t[0]));
   console.log(T.length+' assertions, '+failed.length+' failed');
@@ -657,6 +750,8 @@ const cssOk=[
   ['receipt A4 fuller larger type', css.includes('.pdoc-receipt-a4 .pdoc-table{font-size:1.18rem') && css.includes('.pdoc-receipt-a4 .pdoc-logo{width:74px')],
   ['dashboard big amount copyable', /\.hero-amount,\.hero-label\{[^}]*user-select:text/.test(css) && !/\.hero-card[^}]*user-select:none/.test(css)],
   ['held card + nav badge styles', css.includes('.held-card{padding:16px}') && css.includes('.nav-badge.held-badge')],
+  ['recovery code selectable amber dashed', /\.recovery-code\{[^}]*var\(--amber-500\)[^}]*user-select:text/.test(css)],
+  ['recovery ack checkbox teal accent', css.includes('.recovery-ack input{') && css.includes('accent-color:var(--teal-800)')],
 ];
 cssOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' css: '+n));
 if(cssOk.some(([,c])=>!c)) process.exitCode=1;

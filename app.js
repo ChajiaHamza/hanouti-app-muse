@@ -226,6 +226,8 @@ function snapshotCopy(state) {
     copy.settings.pinHash = null; copy.settings.pinSalt = null;
     copy.settings.pinFails = 0; copy.settings.pinLockedUntil = 0;
     copy.settings.accountPassHash = null; copy.settings.accountPassSalt = null;
+    copy.settings.recoveryHash = null; copy.settings.recoverySalt = null;
+    copy.settings.recoveryFails = 0; copy.settings.recoveryLockedUntil = 0;
     copy.settings.authSession = null;
   }
   for (const p of (copy.products || [])) {
@@ -257,6 +259,8 @@ function preserveDeviceSettings(restored, current) {
   rs.pinFails = cs.pinFails || 0; rs.pinLockedUntil = cs.pinLockedUntil || 0;
   rs.accountEmail = cs.accountEmail || ''; rs.accountPhone = cs.accountPhone || '';
   rs.accountPassHash = cs.accountPassHash ?? null; rs.accountPassSalt = cs.accountPassSalt ?? null;
+  rs.recoveryHash = cs.recoveryHash ?? null; rs.recoverySalt = cs.recoverySalt ?? null;
+  rs.recoveryFails = cs.recoveryFails || 0; rs.recoveryLockedUntil = cs.recoveryLockedUntil || 0;
   rs.authSession = cs.authSession ?? null; rs.lastBackupAt = cs.lastBackupAt ?? null;
   rs.hideProfit = cs.hideProfit ?? true;
   rs.currency = cs.currency || rs.currency;
@@ -284,6 +288,8 @@ function deviceSecurityOf(state) {
     pinFails: st.pinFails || 0, pinLockedUntil: st.pinLockedUntil || 0,
     accountEmail: st.accountEmail || '', accountPhone: st.accountPhone || '',
     accountPassHash: st.accountPassHash ?? null, accountPassSalt: st.accountPassSalt ?? null,
+    recoveryHash: st.recoveryHash ?? null, recoverySalt: st.recoverySalt ?? null,
+    recoveryFails: st.recoveryFails || 0, recoveryLockedUntil: st.recoveryLockedUntil || 0,
     authSession: st.authSession ?? null, lastBackupAt: st.lastBackupAt ?? null,
     deviceId: state?.meta?.deviceId || null,
     plan: state?.meta?.plan || null, planSince: state?.meta?.planSince || null
@@ -297,6 +303,8 @@ function applyDeviceSecurity(state, sec) {
   if (sec.accountEmail) rs.accountEmail = sec.accountEmail;
   if (sec.accountPhone) rs.accountPhone = sec.accountPhone;
   rs.accountPassHash = sec.accountPassHash ?? null; rs.accountPassSalt = sec.accountPassSalt ?? null;
+  rs.recoveryHash = sec.recoveryHash ?? null; rs.recoverySalt = sec.recoverySalt ?? null;
+  rs.recoveryFails = sec.recoveryFails || 0; rs.recoveryLockedUntil = sec.recoveryLockedUntil || 0;
   rs.authSession = sec.authSession ?? null;
   if (sec.lastBackupAt) rs.lastBackupAt = sec.lastBackupAt;
   if (sec.deviceId) state.meta.deviceId = sec.deviceId;
@@ -429,7 +437,7 @@ function blankState() {
   return {
     version: 1,
     meta: { deviceId: 'dev-' + uid(), seeded: false, onboarded: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'basic', planSince: Date.now() },
-    settings: { shopName: 'حانوتي', ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: true, receiptPrintSize: 'thermal80', lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null, securityResetNeeded: false },
+    settings: { shopName: 'حانوتي', ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, recoveryHash: null, recoverySalt: null, recoveryFails: 0, recoveryLockedUntil: 0, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: true, receiptPrintSize: 'thermal80', lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null, securityResetNeeded: false },
     products: [], customers: [], sales: [], purchases: [], adjustments: [],
     payments: [], expenses: [], returns: [], supplierPayments: [], heldCarts: []
   };
@@ -3072,6 +3080,83 @@ async function verifyPin(pin) {
   save();
   return ok;
 }
+/* ---------- كود الاسترجاع: «نسيت كلمة السر» بلا سيرفر ----------
+   الحساب محلي في هاد الجهاز، فما كاين حتى إيميل يقدر يصيفط رابط
+   تبديل. الحل الصادق: كود استرجاع قوي كيتولّد ملي كيتخلق الحساب
+   (ولا من الإعدادات)، كيبان مرة وحدة، وكيتحفظ غير الـhash ديالو
+   بحال كلمة السر. اللي نسى كلمة السر كيدخّل الإيميل + الكود وكيدير
+   كلمة سر جديدة، والكود المستعمل كيموت وكيتولّد واحد جديد في بلاصتو.
+   رمز PIN ما كيتصلحش دليل هنا: 4 أرقام ساهلين على التجريب. */
+const RECOVERY_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; /* بلا 0/O/1/I/L باش ما يتخلطوش في الكتابة */
+function generateRecoveryCode() {
+  /* رفض القيم اللي فوق حد القسمة باش كل حرف عندو نفس الحظ بالضبط */
+  const limit = Math.floor(256 / RECOVERY_ALPHABET.length) * RECOVERY_ALPHABET.length;
+  let raw = '';
+  while (raw.length < 16) {
+    if (crypto?.getRandomValues) {
+      const b = new Uint8Array(32); crypto.getRandomValues(b);
+      for (const x of b) if (x < limit && raw.length < 16) raw += RECOVERY_ALPHABET[x % RECOVERY_ALPHABET.length];
+    } else {
+      raw += RECOVERY_ALPHABET[Math.floor(Math.random() * RECOVERY_ALPHABET.length)];
+    }
+  }
+  return raw.replace(/(.{4})(?=.)/g, '$1-');
+}
+const normalizeRecoveryCode = (code) => String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+/* كيولّد كود جديد وكيحفظ غير الـhash: الكود القديم (إلا كان) كيموت نيشان.
+   النص الأصلي كيرجع غير هنا باش يبان مرة وحدة، وما كيتحفظ حتى في بلاصة */
+async function issueRecoveryCode() {
+  const code = generateRecoveryCode();
+  S.settings.recoverySalt = randomSalt();
+  S.settings.recoveryHash = await hashPin(normalizeRecoveryCode(code), S.settings.recoverySalt);
+  S.settings.recoveryFails = 0; S.settings.recoveryLockedUntil = 0;
+  save();
+  return code;
+}
+const recoveryLockRemainingSec = () =>
+  Math.max(0, Math.ceil(((S?.settings?.recoveryLockedUntil || 0) - Date.now()) / 1000));
+const recoveryLockMessage = () => {
+  const sec = recoveryLockRemainingSec();
+  return sec > 0 ? `محاولات كثيرة غلط — تسنّى ${sec} ثانية وعاود المحاولة` : '';
+};
+/* تبديل كلمة السر بالكود: نفس حد المحاولات ديال PIN (5 غلطات = قفل
+   مؤقت كيكبر)، والعدّاد كيتحفظ نيشان باش إعادة فتح التطبيق ما تصفّروش */
+async function resetPasswordWithRecoveryCode(email, code, newPassword, confirmPassword) {
+  email = String(email || '').trim().toLowerCase();
+  newPassword = String(newPassword || ''); confirmPassword = String(confirmPassword || '');
+  if (!S.settings.accountPassHash) return {error: 'ما كاين حتى حساب في هاد الجهاز'};
+  if (!S.settings.recoveryHash) return {noRecoveryCode: true,
+    error: 'هاد الحساب ما عندوش كود استرجاع، فما نقدروش نبدّلو كلمة السر من هنا'};
+  const locked = recoveryLockMessage();
+  if (locked) return {error: locked};
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return {error: 'الإيميل ما صحيحش'};
+  /* كلمة السر الجديدة كتتفحص قبل الكود: غلط في الكتابة ما خاصوش يحرق محاولة ولا الكود */
+  if (newPassword.length < 8) return {error: 'كلمة السر الجديدة خاصها 8 حروف على الأقل'};
+  if (newPassword !== confirmPassword) return {error: 'كلمتي السر ما متطابقينش'};
+  const fail = (msg) => {
+    S.settings.recoveryFails = (S.settings.recoveryFails || 0) + 1;
+    if (S.settings.recoveryFails >= 5) {
+      const waitSec = Math.min(30 * Math.pow(2, S.settings.recoveryFails - 5), 900);
+      S.settings.recoveryLockedUntil = Date.now() + waitSec * 1000;
+    }
+    save(); persistDeviceSecurity();
+    return {error: recoveryLockMessage() || msg};
+  };
+  if (S.settings.accountEmail && S.settings.accountEmail.toLowerCase() !== email)
+    return fail('الإيميل ما مطابقش للحساب ديال هاد الجهاز');
+  const normalized = normalizeRecoveryCode(code);
+  if (normalized.length !== 16 ||
+      (await hashPin(normalized, S.settings.recoverySalt)) !== S.settings.recoveryHash)
+    return fail('كود الاسترجاع غلط — تأكد منو وعاود المحاولة');
+  S.settings.accountPassSalt = randomSalt();
+  S.settings.accountPassHash = await hashPin(newPassword, S.settings.accountPassSalt);
+  S.settings.accountEmail = email;
+  /* الكود المستعمل كيموت: كيتولّد واحد جديد خاصو يتحفظ حتى هو */
+  const recoveryCode = await issueRecoveryCode();
+  Auth._start('email', email);
+  save();
+  return {ok: true, recoveryCode};
+}
 /* شنو خاص يوقع ملي التاجر يبغي يبيّن الربح: تخبية، رمز، ولا تنبيه بلا رمز */
 function profitRevealAction() {
   if (!S.settings.hideProfit) return 'hide';
@@ -3165,7 +3250,12 @@ function viewSettings(el) {
         <span class="v">${S.settings.accountPassHash
           ? '<span class="badge green">مديورة</span>' : '<span class="badge amber">ما مديوراش</span>'}</span></div>
       <button class="btn btn-ghost btn-block" id="changePass">${icon('lock')} ${S.settings.accountPassHash?'بدّل كلمة السر':'دير كلمة سر للحساب'}</button>
-      <p class="muted small" style="line-height:1.8;margin-bottom:0">هاد المعلومات ديال حسابك نتا، وكتبقى محفوظة غير في هاد الجهاز دابا. ملي تتفعّل المزامنة بين الهواتف في الخطط الجاية، غادي تولي هي باش تدخل لحسابك من أي تلفون. كلمة السر كتخزن مشفّرة وما كتبان حتى لشي حد.</p>
+      <div class="kv" style="margin-top:14px"><span class="k">كود الاسترجاع (إلا نسيتي كلمة السر)</span>
+        <span class="v">${S.settings.recoveryHash
+          ? '<span class="badge green">مديور</span>' : '<span class="badge amber">ما مديوراش</span>'}</span></div>
+      <button class="btn btn-ghost btn-block" id="recoveryCodeBtn" ${S.settings.accountPassHash?'':'disabled'}>${icon('shield')} ${S.settings.recoveryHash?'بدّل كود الاسترجاع':'دير كود استرجاع'}</button>
+      ${S.settings.accountPassHash ? '' : '<p class="muted small" style="line-height:1.8;margin-bottom:0">دير كلمة سر للحساب أولاً، عاد تقدر دير كود الاسترجاع.</p>'}
+      <p class="muted small" style="line-height:1.8;margin-bottom:0">هاد المعلومات ديال حسابك نتا، وكتبقى محفوظة غير في هاد الجهاز دابا. ملي تتفعّل المزامنة بين الهواتف في الخطط الجاية، غادي تولي هي باش تدخل لحسابك من أي تلفون. كلمة السر وكود الاسترجاع كيتخزنو مشفّرين وما كيبانو حتى لشي حد. إلا نسيتي كلمة السر، الكود هو اللي غادي يرجعك لحسابك في هاد الجهاز — ما كاينش تبديل بالإيميل دابا حيت الحساب محلي. الكود كيبان مرة وحدة ملي كيتولّد، فخليه مكتوب برا التلفون.</p>
     </div>
 
     <div class="section-title">${icon('shield')} الخصوصية والأمان</div>
@@ -3294,6 +3384,7 @@ function viewSettings(el) {
     save(); render(); toast('تحفظ الإيميل والرقم');
   };
   $('#changePass',el).onclick = () => openAccountPassword();
+  $('#recoveryCodeBtn',el).onclick = () => openRecoveryCode();
   $('#setPin',el).onclick = () => openPinSetup();
   $('#removePin',el).onclick = () => openPinRemove();
   $$('[data-csv]',el).forEach(b => b.onclick = () => planFeature('csv') ? exportCsv(b.dataset.csv) : planFeatureDialog('تصدير Excel (CSV)'));
@@ -3313,6 +3404,7 @@ function viewSettings(el) {
       body:'غادي يتمسحو المنتوجات، الزبناء، المبيعات وكل السجلات من هاد الجهاز. إلا ما عندكش نسخة احتياطية، ما غاديش تقدر ترجعهم.'});
     if (!ok) return;
     const keep = {shopName:S.settings.shopName, ownerName:S.settings.ownerName, accountEmail:S.settings.accountEmail, accountPhone:S.settings.accountPhone, accountPassHash:S.settings.accountPassHash, accountPassSalt:S.settings.accountPassSalt,
+      recoveryHash:S.settings.recoveryHash, recoverySalt:S.settings.recoverySalt, recoveryFails:S.settings.recoveryFails, recoveryLockedUntil:S.settings.recoveryLockedUntil,
       pinHash:S.settings.pinHash, pinSalt:S.settings.pinSalt, authSession:S.settings.authSession, plan:S.meta.plan};
     S = blankState();
     Object.assign(S.settings, keep); S.meta.plan = keep.plan; S.meta.seeded = true; S.meta.onboarded = true;
@@ -3320,6 +3412,64 @@ function viewSettings(el) {
   };
 }
 
+/* عرض كود الاسترجاع: كيبان مرة وحدة بنص يقدر يتحدد ويتنسخ،
+   والدخول/الإغلاق كيطلب تأكيد بلي تحفظ برا التلفون */
+function recoveryCodeHtml(code) {
+  return `
+    <div class="recovery-code" dir="ltr">${esc(code)}</div>
+    <button class="btn btn-ghost btn-block recovery-copy" type="button">${icon('share')} نسخ الكود</button>
+    <div class="warn-box" style="margin-top:14px">${icon('alert')}<span>هاد الكود كيبان <b>غير دابا مرة وحدة</b> وما غاديش يتعاود يبان. كتبو في ورقة ولا صوّرو وخليه <b>برا التلفون</b> في بلاصة آمنة — إلا نسيتي كلمة السر، هو بوحدو اللي غادي يرجعك لحسابك. ما تشاركوش مع حتى واحد: اللي عندو الكود يقدر يبدّل كلمة السر ديالك.</span></div>
+    <label class="recovery-ack"><input type="checkbox" class="recovery-ack-check"><span>حفظت الكود في بلاصة آمنة برا التلفون</span></label>`;
+}
+function bindRecoveryCode(root, code, ackBtn, onAck) {
+  const copyBtn = $('.recovery-copy', root);
+  if (copyBtn) copyBtn.onclick = async () => {
+    try { await navigator.clipboard.writeText(code); toast('تنسخ الكود — خليه في بلاصة آمنة برا التلفون'); }
+    catch { toast('ما قدرناش ننسخوه — بقى ضاغط على الكود ونسخو بيدك', 'error'); }
+  };
+  if (ackBtn) {
+    const check = $('.recovery-ack-check', root);
+    ackBtn.disabled = true;
+    if (check) check.onchange = () => { ackBtn.disabled = !check.checked; };
+    ackBtn.onclick = onAck;
+  }
+}
+function showRecoveryCodeSheet(code, title = 'كود الاسترجاع ديالك', intro = '') {
+  openSheet(title, `
+    ${intro ? `<p class="muted small" style="line-height:1.8;margin-top:0">${intro}</p>` : ''}
+    ${recoveryCodeHtml(code)}
+    <button class="btn btn-primary btn-block" id="recoveryDone" style="margin-top:14px">${icon('check')} ساليت — حفظت الكود</button>
+  `, (root) => {
+    bindRecoveryCode(root, code, $('#recoveryDone', root), () => { closeSheet(); render(); });
+  });
+}
+/* إنشاء/تبديل الكود من الإعدادات كيطلب كلمة سر الحساب الحالية:
+   اللي شد التلفون مفتوح ما يقدرش يولّد كود جديد بلا ما يعرفها */
+async function openRecoveryCode() {
+  if (!S.settings.accountPassHash)
+    return toast('دير كلمة سر للحساب أولاً، عاد دير كود الاسترجاع', 'error');
+  const has = !!S.settings.recoveryHash;
+  if (has) {
+    const ok = await confirmDialog({title: 'تبديل كود الاسترجاع؟', confirmText: 'أييه، بدّل الكود',
+      body: 'ملي يتولّد الكود الجديد، <b>الكود القديم غادي يوقف نيشان</b> وما غاديش يبقى صالح. الكود الجديد غادي يبان مرة وحدة — خاصك تحفظو برا التلفون.'});
+    if (!ok) return;
+  }
+  openSheet(has ? 'تبديل كود الاسترجاع' : 'كود الاسترجاع', `
+    <p class="muted small" style="line-height:1.8;margin-top:0">باش نتأكدو بلي نتا هو صاحب الحساب، دخّل كلمة سر الحساب الحالية. من بعد غادي يبان ليك ${has ? 'الكود الجديد' : 'الكود'} مرة وحدة.</p>
+    <div class="field"><label>كلمة سر الحساب الحالية *</label>
+      <input class="input" id="recoveryCurPass" type="password" autocomplete="current-password"></div>
+    <button class="btn btn-primary btn-block" id="recoveryGo">${icon('shield')} ${has ? 'ولّد كود جديد' : 'ولّد الكود'}</button>
+  `, (root) => {
+    $('#recoveryGo', root).onclick = async () => {
+      const cur = $('#recoveryCurPass', root).value;
+      if ((await hashPin(cur, S.settings.accountPassSalt)) !== S.settings.accountPassHash)
+        return toast('كلمة السر الحالية غلط', 'error');
+      const code = await issueRecoveryCode();
+      showRecoveryCodeSheet(code, has ? 'الكود الجديد ديالك' : 'كود الاسترجاع ديالك',
+        has ? 'الكود القديم وقف. هادا هو الكود الجديد:' : 'هادا هو الكود اللي غادي يرجعك لحسابك إلا نسيتي كلمة السر:');
+    };
+  });
+}
 function openAccountPassword() {
   const has = !!S.settings.accountPassHash;
   openSheet(has ? 'تبديل كلمة سر الحساب' : 'كلمة سر الحساب', `
@@ -3329,7 +3479,7 @@ function openAccountPassword() {
       <input class="input" id="passNew" type="password" autocomplete="new-password"></div>
     <div class="field"><label>عاود كلمة السر الجديدة *</label>
       <input class="input" id="passNew2" type="password" autocomplete="new-password"></div>
-    <div class="warn-box">${icon('alert')}<span>خلّي كلمة السر في بالك ولا كتبها في بلاصة آمنة — هي اللي غادي تدخل بيها لحسابك ملي تتفعّل المزامنة.</span></div>
+    <div class="warn-box">${icon('alert')}<span>خلّي كلمة السر في بالك ولا كتبها في بلاصة آمنة. إلا نسيتيها، كود الاسترجاع هو اللي غادي يرجعك لحسابك — كيبان مرة وحدة ملي كتدير كلمة السر أول مرة، وتقدر تولّدو ولا تبدلو من الإعدادات.</span></div>
     <button class="btn btn-primary btn-block" id="savePass">${icon('lock')} ${has?'بدّل كلمة السر':'حفظ كلمة السر'}</button>
   `, (root) => {
     $('#savePass',root).onclick = async () => {
@@ -3343,7 +3493,14 @@ function openAccountPassword() {
       if (n1 !== n2) return toast('كلمتي السر ما متطابقينش', 'error');
       S.settings.accountPassSalt = randomSalt();
       S.settings.accountPassHash = await hashPin(n1, S.settings.accountPassSalt);
-      save(); closeSheet(); render(); toast(has ? 'تبدلات كلمة السر' : 'تحفظات كلمة سر الحساب');
+      /* أول كلمة سر من الإعدادات = أول حساب: الكود كيتولّد وكيبان دابا */
+      const firstCode = (!has && !S.settings.recoveryHash) ? await issueRecoveryCode() : null;
+      save();
+      if (firstCode) {
+        toast('تحفظات كلمة سر الحساب');
+        showRecoveryCodeSheet(firstCode, 'كود الاسترجاع ديالك',
+          'تحفظات كلمة السر. وهادا كود الاسترجاع ديالك — بيه ترجع لحسابك إلا نسيتي كلمة السر:');
+      } else { closeSheet(); render(); toast(has ? 'تبدلات كلمة السر' : 'تحفظات كلمة سر الحساب'); }
     };
   });
 }
@@ -3435,6 +3592,8 @@ function backupExportState(state) {
     delete copy.settings.pinHash; delete copy.settings.pinSalt;
     delete copy.settings.pinFails; delete copy.settings.pinLockedUntil;
     delete copy.settings.accountPassHash; delete copy.settings.accountPassSalt;
+    delete copy.settings.recoveryHash; delete copy.settings.recoverySalt;
+    delete copy.settings.recoveryFails; delete copy.settings.recoveryLockedUntil;
     delete copy.settings.authSession;
     delete copy.settings.accountEmail; delete copy.settings.accountPhone;
   }
@@ -3557,8 +3716,10 @@ const Auth = {
     S.settings.accountEmail = email;
     S.settings.accountPassSalt = randomSalt();
     S.settings.accountPassHash = await hashPin(password, S.settings.accountPassSalt);
+    /* الحساب الجديد كياخد كود استرجاع من الأول: كيبان مرة وحدة قبل الدخول */
+    const recoveryCode = await issueRecoveryCode();
     this._start('email', email);
-    return {ok:true, created:true};
+    return {ok:true, created:true, recoveryCode};
   },
   provider(name) {
     /* Supabase Auth من بعد: supabase.auth.signInWithOAuth({provider:name}) */
@@ -3603,6 +3764,51 @@ function showAuth() {
       <button class="btn btn-primary btn-block" id="authBack">رجوع لطرق الدخول</button>`;
     $('#authBack', body).onclick = showAuth;
   };
+  /* شاشة الكود قبل الدخول: ما كيدخل للتطبيق حتى يؤكد بلي حفظ الكود */
+  const recoveryScreen = (code, intro) => {
+    body.innerHTML = `
+      <div class="info-box">${icon('shield')}<span>${intro}</span></div>
+      ${recoveryCodeHtml(code)}
+      <button class="btn btn-primary btn-block" id="authRecoveryDone" style="margin-top:14px">${icon('check')} حفظت الكود — دخول</button>`;
+    bindRecoveryCode(body, code, $('#authRecoveryDone', body), () => afterAuth());
+  };
+  /* «نسيت كلمة السر؟»: بالكود إلا كان، وبصراحة إلا ما كانش —
+     الحساب محلي فما كاين حتى رابط إيميل نقدرو نصيفطوه دابا */
+  const forgotForm = () => {
+    if (!S.settings.recoveryHash) {
+      body.innerHTML = `
+        <div class="warn-box">${icon('alert')}<span><b>هاد الحساب ما عندوش كود استرجاع.</b> الحساب ديالك محفوظ غير في هاد الجهاز دابا، فما كاين حتى إيميل يقدر يصيفط ليك رابط تبديل كلمة السر. التبديل بالإيميل غادي يولي ممكن ملي تتفعّل المزامنة مع السيرفر.</span></div>
+        <div class="info-box">${icon('info')}<span>إلا مازال عاقل على كلمة السر، دخّل بيها ودير كود استرجاع من «المزيد ← الإعدادات والأمان ← الحساب ديالك» باش ما توقعش في هاد المشكل مرة أخرى.</span></div>
+        <button class="btn btn-primary btn-block" id="forgotBack">رجوع للدخول بالإيميل</button>`;
+      $('#forgotBack', body).onclick = emailForm;
+      return;
+    }
+    body.innerHTML = `
+      <p class="muted small" style="line-height:1.8;margin-top:0;text-align:start">دخّل الإيميل وكود الاسترجاع اللي حفظتي برا التلفون، ودير كلمة سر جديدة. الكود المستعمل غادي يوقف وغادي يتولّد واحد جديد في بلاصتو.</p>
+      <div class="field"><label>الإيميل *</label>
+        <input class="input" id="forgotEmail" type="email" dir="ltr" style="text-align:left"
+          placeholder="name@example.com" value="${esc(S.settings.accountEmail||'')}" autocomplete="email"></div>
+      <div class="field"><label>كود الاسترجاع *</label>
+        <input class="input" id="forgotCode" dir="ltr" style="text-align:left;text-transform:uppercase"
+          placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+      <div class="field"><label>كلمة السر الجديدة * (8 حروف على الأقل)</label>
+        <input class="input" id="forgotPass" type="password" autocomplete="new-password" placeholder="••••••••"></div>
+      <div class="field"><label>عاود كلمة السر الجديدة *</label>
+        <input class="input" id="forgotPass2" type="password" autocomplete="new-password" placeholder="••••••••"></div>
+      <div class="tiny" id="forgotErr" style="color:var(--red);min-height:1.4em;margin-bottom:8px;text-align:start"></div>
+      <button class="btn btn-primary btn-block" id="forgotGo">${icon('lock')} بدّل كلمة السر ودخول</button>
+      <button class="link-btn" id="forgotBack2" style="margin-top:12px">رجوع للدخول بالإيميل</button>`;
+    $('#forgotBack2', body).onclick = emailForm;
+    $('#forgotGo', body).onclick = async () => {
+      const r = await resetPasswordWithRecoveryCode(
+        $('#forgotEmail', body).value, $('#forgotCode', body).value,
+        $('#forgotPass', body).value, $('#forgotPass2', body).value);
+      if (r.error) { $('#forgotErr', body).textContent = r.error; return; }
+      toast('تبدلات كلمة السر — مرحبا بيك من جديد');
+      recoveryScreen(r.recoveryCode,
+        'تبدلات كلمة السر، والكود اللي استعملتي وقف. هادا كود استرجاع جديد ديالك:');
+    };
+  };
   const emailForm = () => {
     body.innerHTML = `
       <div class="field"><label>الإيميل *</label>
@@ -3614,12 +3820,20 @@ function showAuth() {
       <div class="tiny" id="authErr" style="color:var(--red);min-height:1.4em;margin-bottom:8px"></div>
       <button class="btn btn-primary btn-block" id="authEmailGo">${icon('mail')}
         ${hasAccount ? 'دخول' : 'إنشاء الحساب والدخول'}</button>
+      ${hasAccount ? '<button class="link-btn" id="authForgot" style="margin-top:12px;display:block;margin-inline:auto">نسيت كلمة السر؟</button>' : ''}
       <button class="link-btn" id="authBack2" style="margin-top:12px">رجوع لطرق الدخول</button>`;
     $('#authBack2', body).onclick = showAuth;
+    if (hasAccount) $('#authForgot', body).onclick = forgotForm;
     $('#authEmailGo', body).onclick = async () => {
       const r = await Auth.email($('#authEmail',body).value, $('#authPass',body).value);
       if (r.error) { $('#authErr',body).textContent = r.error; return; }
-      toast(r.created ? 'تخلق حسابك — مرحبا بيك في حانوتي' : 'مرحبا بيك من جديد');
+      if (r.created && r.recoveryCode) {
+        /* الحساب الجديد: الكود كيبان ويتحفظ قبل ما يدخل للتطبيق */
+        recoveryScreen(r.recoveryCode,
+          'تخلق حسابك — مرحبا بيك في حانوتي. قبل ما تبدا، هادا كود الاسترجاع ديالك:');
+        return;
+      }
+      toast('مرحبا بيك من جديد');
       afterAuth();
     };
   };
@@ -3680,6 +3894,8 @@ function openOnboarding() {
       if (startMode === 'empty' && S.meta.seeded) {
         const keep = {accountEmail:S.settings.accountEmail, accountPhone:S.settings.accountPhone,
           accountPassHash:S.settings.accountPassHash, accountPassSalt:S.settings.accountPassSalt,
+          recoveryHash:S.settings.recoveryHash, recoverySalt:S.settings.recoverySalt,
+          recoveryFails:S.settings.recoveryFails, recoveryLockedUntil:S.settings.recoveryLockedUntil,
           authSession:S.settings.authSession, plan:S.meta.plan};
         S = blankState();
         Object.assign(S.settings, keep); S.meta.plan = keep.plan; S.meta.seeded = true;
