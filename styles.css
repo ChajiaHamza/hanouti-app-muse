@@ -736,3 +736,84 @@ svg.ic{stroke-width:1.8;vertical-align:middle}
 @media (prefers-reduced-motion: reduce){
   .type-card,.type-picker,.type-picker-backdrop,.type-check,.type-trigger.picked{animation:none}
 }
+
+
+/* ===== المظهر الداكن =====
+   الألوان كتتبدل بالمتغيرات، والأسطح ديال العلامة (الشريط العلوي،
+   البطاقة الرئيسية، القفل...) كتبقى خضراء داكنة. وثائق الطباعة
+   والملصقات كيبقاو فاتحين ديما حيت الورقة بيضاء. */
+.backup-reminder{margin-bottom:14px;border-color:var(--amber-500)}
+.backup-reminder-head{display:flex;align-items:center;gap:11px;color:var(--teal-950);font-size:1.02rem}
+.backup-reminder-head .mic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--amber-100);color:var(--amber-600);flex:none}
+.theme-ic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--teal-50);color:var(--teal-800);flex:none}
+:root[data-theme="dark"]{
+  --teal-950:#e8f5f1; --teal-900:#c7e8df; --teal-800:#8fd8c7; --teal-700:#4db8a6;
+  --teal-100:#173f39; --teal-50:#122e2a;
+  --sand-50:#16211e; --sand-100:#0d1513; --sand-200:#22322d; --sand-300:#3a4f47;
+  --amber-500:#e0aa4a; --amber-600:#e8b45f; --amber-100:#3a2d12;
+  --ink:#eef5f2; --ink-2:#b9cbc4; --ink-3:#8aa39a;
+  --line:#2a3d37; --card:#182420;
+  --red:#ff8a7a; --red-bg:#3d1d18; --green:#5fd69a; --green-bg:#17352a;
+  --shadow:0 2px 10px rgba(0,0,0,.35),0 10px 30px rgba(0,0,0,.3);
+  --shadow-lg:0 18px 50px rgba(0,0,0,.55);
+  color-scheme:dark;
+}
+:root[data-theme="dark"] body{
+  background:
+    radial-gradient(900px 420px at 85% -120px, rgba(217,164,65,.12), transparent 60%),
+    radial-gradient(700px 380px at -10% 0, rgba(77,184,166,.10), transparent 55%),
+    var(--sand-100);
+}
+:root[data-theme="dark"] .topbar{background:linear-gradient(180deg,#042622,#07332e)}
+:root[data-theme="dark"] .hero-card{background:linear-gradient(150deg,#07332e,#0b5f57 70%)}
+:root[data-theme="dark"] .btn-primary{background:linear-gradient(160deg,#0e7468,#07332e)}
+:root[data-theme="dark"] .chip.active{background:#0e7468;border-color:#0e7468}
+:root[data-theme="dark"] .quick-btn.primary .qic{background:#0e7468}
+:root[data-theme="dark"] .chart-bar{background:linear-gradient(180deg,#4db8a6,#0e7468)}
+:root[data-theme="dark"] .scan-box{background:#042622}
+:root[data-theme="dark"] .lock-screen,:root[data-theme="dark"] .splash,
+:root[data-theme="dark"] .auth-screen{background:linear-gradient(170deg,#042622,#0b5f57)}
+:root[data-theme="dark"] .install-banner{background:linear-gradient(150deg,#07332e,#0e7468)}
+:root[data-theme="dark"] .toast{background:#22322d}
+:root[data-theme="dark"] .avatar{background:#0e7468}
+:root[data-theme="dark"] .lang-check,:root[data-theme="dark"] .pick-check{background:#0e7468}
+:root[data-theme="dark"] .row-item.selected{outline-color:#4db8a6}
+:root[data-theme="dark"] .switch input:checked + .track{background:#0e7468}
+:root[data-theme="dark"] .warn-box{color:#f2d49b}
+:root[data-theme="dark"] .badge.grey{background:var(--sand-200)}
+:root[data-theme="dark"] .bottom-nav{background:rgba(13,21,19,.94)}
+:root[data-theme="dark"] .input:focus{background:var(--card)}
+:root[data-theme="dark"] .seg button.active{background:#2a3d37}
+:root[data-theme="dark"] .qty-ctrl button{background:var(--sand-200);color:var(--ink)}
+:root[data-theme="dark"] .qty-ctrl .q-input:focus{background:var(--sand-200)}
+:root[data-theme="dark"] .picker-btn{background:var(--card);color:var(--ink)}
+:root[data-theme="dark"] .type-trigger{background:linear-gradient(160deg,var(--card),var(--sand-50))}
+:root[data-theme="dark"] .type-card{background:var(--card)}
+:root[data-theme="dark"] .type-card.selected{background:linear-gradient(165deg,#3a2d12,var(--card))}
+:root[data-theme="dark"] .suggest-chip{background:var(--card)}
+:root[data-theme="dark"] .plan-card.featured{background:linear-gradient(170deg,#2a2110,var(--amber-100))}
+:root[data-theme="dark"] .plan-feats li.no svg{color:#5a6d66}
+:root[data-theme="dark"] .switch .track{background:#3a4f47}
+:root[data-theme="dark"] .tint-green{background:#17352a;color:#5fd69a}
+:root[data-theme="dark"] .tint-orange{background:#3a2612;color:#f0a35e}
+:root[data-theme="dark"] .tint-blue{background:#16283d;color:#7fb0e8}
+:root[data-theme="dark"] .tint-rose{background:#3a1d22;color:#f08a9a}
+:root[data-theme="dark"] .tint-pink{background:#371d2e;color:#e88ac0}
+:root[data-theme="dark"] .tint-mint{background:#12332b;color:#4fd6b0}
+:root[data-theme="dark"] .tint-sand{background:#332a14;color:#d9b45f}
+:root[data-theme="dark"] .tint-violet{background:#261d3d;color:#b49ae8}
+:root[data-theme="dark"] .tint-slate{background:#1d2a33;color:#93b4c9}
+:root[data-theme="dark"] .tint-lime{background:#26330f;color:#a8d65f}
+:root[data-theme="dark"] .tint-coral{background:#3a2018;color:#f59a7a}
+:root[data-theme="dark"] .tint-grey{background:#22322d;color:var(--ink-2)}
+/* الطباعة والملصقات والوصل المعروض: فاتحين ديما */
+.pdoc,.qr-label,.receipt{
+  --teal-950:#05332f; --teal-900:#084d47; --teal-800:#0b5f57; --teal-700:#0e7468;
+  --teal-100:#d9efe9; --teal-50:#ecf7f3;
+  --sand-50:#fdfaf2; --sand-100:#faf3e3; --sand-200:#f3e7cb; --sand-300:#e8d5a8;
+  --amber-500:#d9a441; --amber-600:#b9822e; --amber-100:#f7ead0;
+  --ink:#1d2a27; --ink-2:#4c5d58; --ink-3:#7d8d87;
+  --line:#e7dfc9; --card:#ffffff;
+  --red:#c0392b; --red-bg:#fdeeec; --green:#1e7d4f; --green-bg:#e7f4ec;
+  color:#1d2a27;
+}

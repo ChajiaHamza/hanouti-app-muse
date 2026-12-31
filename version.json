@@ -1,6 +1,6 @@
 {
-  "webVersion": 52,
-  "apkVersion": 52,
+  "webVersion": 53,
+  "apkVersion": 54,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "إصلاح بقايا الترجمة الفرنسية/الإنجليزية: بطاقات البيع، الصلاحية والحد في الرئيسية، فقرة الحساب، ورسالة الفترة الخاصة"
+  "notes": "سكان الكاميرا في APK (ZXing QR+EAN) + الثيم فاتح/داكن/حسب التيليفون + تذكير أسبوعي بالنسخة الاحتياطية"
 }

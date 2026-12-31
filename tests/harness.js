@@ -803,6 +803,21 @@ const tests=`
     ok('manifest foreign apkUrl rejected', parseUpdateManifest({webVersion:49,apkVersion:51,apkUrl:'https://evil.example/x.apk'}).apkUrl==='');
     ok('manifest official apkUrl kept', parseUpdateManifest({webVersion:49,apkVersion:51,apkUrl:UPDATE_BASE+'download/'}).apkUrl===UPDATE_BASE+'download/');
   }
+  // الثيم + تذكير النسخة الأسبوعي
+  ok('theme default system', THEME_PREF==='system' && resolvedTheme()==='light');
+  setTheme('dark'); ok('theme dark persisted', THEME_PREF==='dark' && localStorage.getItem(THEME_KEY)==='dark' && resolvedTheme()==='dark');
+  setTheme('bogus'); ok('theme bogus rejected', THEME_PREF==='dark');
+  setTheme('system');
+  S.meta.onboarded=true; S.settings.lastBackupAt=null;
+  localStorage.removeItem(BACKUP_REMIND_KEY);
+  ok('backup reminder due when never', backupReminderDue()===true);
+  S.settings.lastBackupAt=Date.now()-6*DAY;
+  ok('backup reminder quiet at 6 days', backupReminderDue()===false);
+  S.settings.lastBackupAt=Date.now()-8*DAY;
+  ok('backup reminder due at 8 days', backupReminderDue()===true);
+  snoozeBackupReminder();
+  ok('backup reminder snoozed a week', backupReminderDue()===false && backupReminderDue(Date.now()+8*DAY)===true);
+  localStorage.removeItem(BACKUP_REMIND_KEY);
   const failed=T.filter(t=>!t[1]);
   T.forEach(t=>console.log((t[1]?'PASS':'FAIL')+' '+t[0]));
   console.log(T.length+' assertions, '+failed.length+' failed');
@@ -878,10 +893,11 @@ if(syncOk.some(([,c])=>!c)) process.exitCode=1;
 
 const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8'));
 const updOk=[
- ['version.json web 52 apk 52 (apk hold until download page updated)', ver.webVersion===52&&ver.apkVersion===52],
- ['app version web52 apk54', appSrc.includes('APP_VERSION = {web: 52, apk: 54}')],
- ['sw cache v52', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v52'")],
+ ['version.json web 53 apk 54', ver.webVersion===53&&ver.apkVersion===54],
+ ['app version web53 apk54', appSrc.includes('APP_VERSION = {web: 53, apk: 54}')],
+ ['sw cache v53 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v53'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
  ['apkUrl download page', ver.apkUrl==='https://chajiahamza.github.io/hanouti-app-muse/download/'],
+ ['zxing fallback scan QR+EAN stop tracks manual', appSrc.includes('loadZxing') && appSrc.includes('BrowserMultiFormatReader') && appSrc.includes('BarcodeFormat.EAN_13') && appSrc.includes('stopTracks') && fs.existsSync(path.join(__dirname,'..','vendor','zxing.min.js'))],
  ['no substring i18n regex', !appSrc.includes('i18nRegex') && !appSrc.includes('_i18nRx')],
  ['user data marked no-i18n', appSrc.includes('row-title" data-no-i18n') && appSrc.includes('[data-no-i18n],.row-title')],
  ['applyUpdate guards missing apkUrl', appSrc.includes('if (!url)') && appSrc.includes('رابط التنزيل المباشر ما زال ما تنشرش')],
@@ -892,6 +908,9 @@ const updOk=[
  ['printHtml native Print plugin hook', appSrc.includes('Capacitor.Plugins.Print') && appSrc.includes('nativePrint.print()')],
  ['backup/CSV native Files save', appSrc.includes('Capacitor.Plugins.Files') && appSrc.includes('nativeSaveFile(name, text')],
  ['i18n leftovers seq443 composed with t()', appSrc.includes("${t('بقات')} ${fmt(p.qty)}") && appSrc.includes("${t('الصلاحية:')}") && appSrc.includes("${t('الحد')}") && appSrc.includes("t('كاينة غير في خطة الأعمال") && appSrc.includes('"الصلاحية:":{"fr"')],
+ ['theme dark/light/system persisted + system listener', appSrc.includes("const THEME_KEY = 'hanouti:theme'") && appSrc.includes("dataset.themePref") && appSrc.includes("prefers-color-scheme: dark") && appSrc.includes("id=\"moreTheme\"") && appSrc.includes('openThemeSheet')],
+ ['theme css dark vars + print stays light', fs.readFileSync(path.join(__dirname,'..','styles.css'),'utf8').includes(':root[data-theme="dark"]') && fs.readFileSync(path.join(__dirname,'..','styles.css'),'utf8').includes('.pdoc,.qr-label,.receipt')],
+ ['weekly backup reminder home + snooze 7d', appSrc.includes('backupReminderDue') && appSrc.includes('7 * DAY') && appSrc.includes('snoozeBackupReminder') && appSrc.includes('backupNowBtn')],
 ];
 updOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' update/i18n: '+n));
 if(updOk.some(([,c])=>!c)) process.exitCode=1;

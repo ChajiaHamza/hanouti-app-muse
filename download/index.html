@@ -44,8 +44,9 @@ h1 .dot{color:var(--amber)}
 .scroll{position:absolute;bottom:20px;z-index:2;color:#cfe7dd;font-weight:800;font-size:.9rem;animation:bob 1.8s ease-in-out infinite;text-decoration:none}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(7px)}}
 /* ===== Features ===== */
-.feats{max-width:980px;margin:0 auto;padding:0 18px;position:relative;z-index:4;display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
-.feat{background:#fff;border:1.5px solid var(--line);border-radius:20px;padding:20px 14px;text-align:center;box-shadow:0 14px 34px rgba(8,77,71,.10);font-weight:900;color:var(--teal900);-webkit-tap-highlight-color:transparent;transition:transform .18s cubic-bezier(.2,1.4,.3,1),box-shadow .18s,border-color .18s}
+.feats{max-width:980px;margin:-38px auto 0;padding:0 18px;position:relative;z-index:4;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.feat{background:#fff;border:1.5px solid var(--line);border-radius:20px;padding:20px 14px;text-align:center;box-shadow:0 14px 34px rgba(8,77,71,.10);font-weight:900;color:var(--teal900);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .18s cubic-bezier(.2,1.4,.3,1),box-shadow .18s,border-color .18s}
+.feat:active{transform:translateY(-8px) scale(1.03);border-color:var(--amber);box-shadow:0 24px 44px rgba(8,77,71,.18)}
 .feat span{display:block;font-size:1.9rem;margin-bottom:6px}
 /* ===== Changelog ===== */
 main{max-width:820px;margin:0 auto;padding:64px 20px 30px}
@@ -63,22 +64,6 @@ h2{font-size:clamp(2rem,7vw,3rem);font-weight:1000;color:var(--teal900);text-ali
 .rel ul{padding-inline-start:20px;color:var(--ink2);font-weight:600;line-height:1.9}
 footer{text-align:center;padding:26px 20px 54px;color:var(--ink2);font-weight:700}
 .hash{font-size:.72rem;word-break:break-all;direction:ltr;opacity:.75;max-width:640px;margin:10px auto 0}
-/* ===== Phone: hero + the 5 cards on one screen, cards always visible ===== */
-@media (max-width:719px){
-.hero{min-height:auto;padding:76px 18px 18px}
-[dir="rtl"] .tag{margin-top:12px}
-.dl{margin-top:20px;gap:10px}
-.scroll{position:static;margin-top:10px}
-.logo{width:108px;height:108px}
-.feats{grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px;padding:0 16px 14px}
-.feat{padding:9px 10px;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:7px}
-@media (max-width:379px){
-.feats{gap:8px}
-.feat{padding:8px 8px}
-}
-.feat span{font-size:1.3rem;margin:0;line-height:1}
-.feat b{font-size:.8rem;line-height:1.3}
-}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rel{opacity:1;transform:none}}
 </style>
 </head>
@@ -104,7 +89,7 @@ footer{text-align:center;padding:26px 20px 54px;color:var(--ink2);font-weight:70
   <div class="dl" id="download">
     <button class="btn" id="dlBtn">⬇ <span data-i="dl">حمّل التطبيق</span></button>
     <div class="bar" id="bar"><i id="barFill"></i></div>
-    <div class="meta" id="meta">Android · v52 · 3.9 MB</div>
+    <div class="meta" id="meta">Android · v54 · 4.0 MB</div>
     <a class="web" href="../" data-i="web">أو جرّب نسخة الويب مباشرة ←</a>
   </div>
   <a class="scroll" href="#new"><span data-i="scroll">كل ما هو جديد</span> ⌄</a>
@@ -133,6 +118,7 @@ ar:{name:"حانوتي",tag:"حانوتك كامل في جيبك: المنتوج
 fr:{name:"Hanouti",tag:"Votre boutique entière dans la poche : produits, vente par scan, crédit et argent — même sans internet.",dl:"Télécharger l'app",web:"Ou essayer la version web →",scroll:"Toutes les nouveautés",f1:"Produits & stock",f2:"Vente par scan",f3:"Crédit & clients",f4:"Argent & rapports",f5:"Confidentialité",new:"Toutes les nouveautés",newsub:"Les dernières mises à jour de l'application, de la plus récente à la plus ancienne.",foot:"Hanouti — fait pour les commerçants marocains 🇲🇦",prep:"Préparation du téléchargement…",done:"Téléchargé ! Ouvrez le fichier et installez ✅",err:"Problème de téléchargement, réessayez."},
 en:{name:"Hanouti",tag:"Your whole shop in your pocket: products, scan-to-sell, credit and money — works even offline.",dl:"Download the app",web:"Or try the web version →",scroll:"What's new",f1:"Products & stock",f2:"Scan to sell",f3:"Credit & customers",f4:"Money & reports",f5:"Privacy & security",new:"What's new",newsub:"The latest updates that reached the app, newest first.",foot:"Hanouti — made for Moroccan traders 🇲🇦",prep:"Preparing your download…",done:"Downloaded! Open the file and install ✅",err:"Download problem, please try again."}};
 const REL=[
+{v:"v54 · APK",d:"31 دجنبر 2026",t:{ar:"سكان الكاميرا في التطبيق",fr:"Scan caméra dans l'app",en:"Camera scan in the app"},items:{ar:["السكان بالكاميرا خدام داخل APK حتى بلا BarcodeDetector (ZXing)","كيقرا QR وباركود المصنع EAN وCode128","البحث بالاسم ولا الكود باقي كبديل","الثيم: فاتح / داكن / حسب التيليفون","تذكير أسبوعي بالنسخة الاحتياطية"],fr:["Scan caméra dans l'APK même sans BarcodeDetector (ZXing)","Lit QR, EAN et Code128","Recherche par nom ou code en secours","Thème : clair / sombre / système","Rappel hebdomadaire de sauvegarde"],en:["Camera scan in the APK even without BarcodeDetector (ZXing)","Reads QR, EAN and Code128","Search by name or code as fallback","Theme: light / dark / system","Weekly backup reminder"]}},
 {v:"v52 · APK",d:"31 دجنبر 2026",t:{ar:"الطباعة وترجمة النصوص المركبة",fr:"Impression & textes composés",en:"Printing & composite texts"},items:{ar:["زر الطباعة ولى خدام داخل التطبيق: الوصل وملخص النهار والملصقات","النسخة الاحتياطية وCSV كيتحفظو في التنزيلات من التطبيق","النصوص المركبة بالفرنسية والإنجليزية: المبيعات، الأرشيف، التقارير والخطط","زر تسكير النهار بتسمية ثابتة"],fr:["Impression native dans l'app : reçu, clôture et étiquettes","Sauvegarde et CSV enregistrés dans les téléchargements","Textes composés traduits : ventes, archives, rapports, formules","Bouton de clôture du jour au libellé fixe"],en:["Native printing in the app: receipt, day closing and labels","Backup and CSV saved to Downloads from the app","Composite texts translated: sales, archive, reports, plans","Day-closing button with a fixed label"]}},
 {v:"v51 · APK",d:"31 دجنبر 2026",t:{ar:"إصلاح الترجمة الفرنسية والإنجليزية",fr:"Correction des traductions FR/EN",en:"French/English translation fix"},items:{ar:["الترجمة ولات بالجمل الكاملة، ماشي تبديل كلمات وسط الجمل","أسماء المنتوجات والزبناء ما كتتمسش بالترجمة","فيه آخر تحديثات الويب (v49) وكيثبت فوق النسخة اللي قبلو"],fr:["Traduction par phrases complètes, plus de mots remplacés au milieu","Les noms de produits et clients ne sont jamais traduits","Inclut les nouveautés web (v49), s'installe par-dessus"],en:["Full-sentence translation, no more mid-sentence word swaps","Product and customer names are never translated","Includes web updates (v49), installs over previous"]}},
 {v:"v50 · APK",d:"31 دجنبر 2026",t:{ar:"أحدث نسخة أندرويد",fr:"Dernière version Android",en:"Latest Android build"},items:{ar:["التطبيق كيتحل وكيخدم في التيليفون، بأيقونة وشاشة فتح «حانوتي»","فيه آخر تحديثات الويب كاملة (v48)","كيثبت فوق النسخة اللي قبلو بلا ما تحيّدها"],fr:["L'app s'ouvre et fonctionne sur le téléphone, avec l'icône et l'écran de démarrage Hanouti","Contient toutes les dernières nouveautés web (v48)","S'installe par-dessus la version précédente"],en:["The app opens and runs on the phone, with Hanouti icon and splash screen","Includes all the latest web updates (v48)","Installs over the previous version"]}},
@@ -162,13 +148,13 @@ btn.onclick=async()=>{
  try{
   let b64="";
   for(let part=1;part<=10;part++){
-   const res=await fetch("apk-v52.part"+String(part).padStart(2,"0")+".b64");if(!res.ok)throw 0;
+   const res=await fetch("apk-v54.part"+String(part).padStart(2,"0")+".b64");if(!res.ok)throw 0;
    b64+=(await res.text()).replace(/\s+/g,"");fill.style.width=Math.round(part/10*92)+"%";
   }
   const bin=atob(b64),bytes=new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
   fill.style.width="100%";
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.android.package-archive"}));a.download="hanouti-v52.apk";a.click();
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.android.package-archive"}));a.download="hanouti-v54.apk";a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);meta.textContent=I[lang].done;
  }catch(e){meta.textContent=I[lang].err}
  btn.disabled=false;setTimeout(()=>{bar.style.display="none";fill.style.width="0"},2500);
