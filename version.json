@@ -1,6 +1,6 @@
 {
-  "webVersion": 49,
-  "apkVersion": 51,
+  "webVersion": 50,
+  "apkVersion": 52,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "إصلاح ترجمة الفرنسية والإنجليزية: جمل كاملة فقط وبيانات التاجر ما كتتمسش"
+  "notes": "ترجمة النصوص المركبة، طباعة أصلية في التطبيق، وحفظ النسخة الاحتياطية وCSV في التنزيلات"
 }

@@ -364,8 +364,8 @@ const tests=`
       !dayCloseText('week').includes('الصافي النقدي اليوم')&&
       dayClosePrintHtml('week').includes('حركة الأسبوع')&&
       dayClosePrintHtml('week').includes('المصاريف هاد الأسبوع'));
-    ok('reports button follows period', elRep.innerHTML.includes('ملخص الأسبوع')&&
-      !elRep.innerHTML.includes('إقفال اليوم'));
+    ok('reports day-close button fixed label', elRep.innerHTML.includes('id="repDayClose"')&&
+      elRep.innerHTML.includes('تسكير النهار')&&!elRep.innerHTML.includes('إقفال اليوم'));
     const mo=dayCloseData('month'), moSt=periodStats(mo.info.from,mo.info.to);
     ok('month summary equals report month', mo.info.title==='ملخص الشهر'&&mo.netCash===moSt.netCash&&
       mo.st.revenue===moSt.revenue&&dayCloseText('month').includes('الصافي النقدي هاد الشهر'));
@@ -786,6 +786,15 @@ const tests=`
     ok('EN user name untouched', translateText('يوسف الرامي')==='يوسف الرامي');
     LANG='ar';
     ok('AR untouched', translateText(subLine)===subLine);
+    LANG='fr';
+    ok('FR composite t() singular/plural', t('مبيعات اليوم')==='Ventes du jour' && tn(1,'عملية','عمليات')==='opération' && tn(19,'عملية بيع','عمليات بيع')==='ventes' && tn(5,'منتوج','منتوجات')==='produits');
+    ok('FR composite labels', t('المداخيل')==='Recettes' && t('هاد الشهر')==='Ce mois-ci' && t('بيعة')==='Vente' && t('نقداً')==='En espèces' && t('البارح')==='Hier');
+    ok('FR expiry composite', t('الصلاحية في')==='Expire dans' && tn(2,'نهار','أيام')==='jours' && tn(1,'نهار','أيام')==='jour');
+    ok('FR plans/purchase/settings composites', t('اختيار')==='Choisir' && t('ترقية')==='Passer à' && t('خلّص المورد')==='Payer le fournisseur' && t('بلا مورد')==='Sans fournisseur' && t('قبل آخر رجوع')==='avant le dernier retour' && t('آخر مرة قلبنا')==='Dernier contrôle');
+    ok('FR day-close fixed label', t('تسكير النهار')==='Clôture du jour');
+    LANG='en';
+    ok('EN composite t() singular/plural', t('مبيعات اليوم')==="Today's sales" && tn(1,'عملية بيع','عمليات بيع')==='sale' && tn(0,'منتوج','منتوجات')==='products' && t('تسكير النهار')==='Day closing');
+    LANG='ar';
     ok('manifest empty apkUrl stays empty', parseUpdateManifest({webVersion:49,apkVersion:51,apkUrl:''}).apkUrl==='');
     ok('manifest missing apkUrl stays empty', parseUpdateManifest({webVersion:49,apkVersion:51}).apkUrl==='');
     ok('manifest foreign apkUrl rejected', parseUpdateManifest({webVersion:49,apkVersion:51,apkUrl:'https://evil.example/x.apk'}).apkUrl==='');
@@ -867,9 +876,9 @@ if(syncOk.some(([,c])=>!c)) process.exitCode=1;
 
 const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8'));
 const updOk=[
- ['version.json web 49 apk 51', ver.webVersion===49&&ver.apkVersion===51],
- ['app version matches manifest', appSrc.includes('APP_VERSION = {web: 49, apk: 51}')],
- ['sw cache v49', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v49'")],
+ ['version.json web 50 apk 52', ver.webVersion===50&&ver.apkVersion===52],
+ ['app version matches manifest', appSrc.includes('APP_VERSION = {web: 50, apk: 52}')],
+ ['sw cache v50', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v50'")],
  ['apkUrl download page', ver.apkUrl==='https://chajiahamza.github.io/hanouti-app-muse/download/'],
  ['no substring i18n regex', !appSrc.includes('i18nRegex') && !appSrc.includes('_i18nRx')],
  ['user data marked no-i18n', appSrc.includes('row-title" data-no-i18n') && appSrc.includes('[data-no-i18n],.row-title')],
@@ -877,6 +886,9 @@ const updOk=[
  ['update in More + auto check on open', appSrc.includes("item('update'")&&appSrc.includes('setTimeout(maybeAutoUpdateCheck')],
  ['trilingual persisted RTL/LTR', appSrc.includes("localStorage.setItem(LANG_KEY")&&appSrc.includes("LANG === 'ar' ? 'rtl' : 'ltr'")],
  ['app name Hanouti FR/EN', appSrc.includes("LANG === 'ar' ? 'حانوتي' : 'Hanouti'")],
+ ['composite t()/tn() at composition', appSrc.includes("tn(st.count,'عملية','عمليات')") && appSrc.includes("t('تسكير النهار')") && !appSrc.includes('${summaryInfo(UI.reportPeriod).title}</button>')],
+ ['printHtml native Print plugin hook', appSrc.includes('Capacitor.Plugins.Print') && appSrc.includes('nativePrint.print()')],
+ ['backup/CSV native Files save', appSrc.includes('Capacitor.Plugins.Files') && appSrc.includes('nativeSaveFile(name, text')],
 ];
 updOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' update/i18n: '+n));
 if(updOk.some(([,c])=>!c)) process.exitCode=1;
