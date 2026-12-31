@@ -75,6 +75,7 @@ const ICONS = {
   pause:'<path d="M9 5v14M15 5v14"/>',
   share:'<circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="m8.3 10.8 6.8-3.9M8.3 13.2l6.8 3.9"/>',
   refresh:'<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20.5 3.5v4h-4"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3Z"/>',
   logout:'<path d="M14 4h-7a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 7 20h7"/><path d="M10.5 12H21M17.5 8.5 21 12l-3.5 3.5"/>',
   google:'<path fill="#4285F4" d="M21.4 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h5.3a4.5 4.5 0 0 1-2 3v2.5h3.2c1.9-1.8 2.9-4.4 2.9-7.5Z"/><path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22Z"/><path fill="#FBBC05" d="M6.4 14a6 6 0 0 1 0-4V7.4H3.1a10 10 0 0 0 0 9.2L6.4 14Z"/><path fill="#EA4335" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10c.8-2.3 3-4.1 5.6-4.1Z"/>',
   facebook:'<circle cx="12" cy="12" r="10" fill="#1877F2"/><path fill="#fff" d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2.1-.1-2.1 0-3.6 1.3-3.6 3.7V11H8.2v3h2.5v7h2.8Z"/>'
@@ -91,10 +92,11 @@ const fmt = (n) => {
   const v = round2(n);
   return v.toLocaleString('en-US', {minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2});
 };
-const money = (n, cls='') => `<bdi class="money-unit ${cls}"><span class="num">${fmt(n)}</span> <span class="cur">د.م.</span></bdi>`;
-const moneyTxt = (n) => `${fmt(n)} درهم`;
+const curUnit = () => _printArabic || LANG === 'ar' ? 'د.م.' : LANG === 'fr' ? 'DH' : 'MAD';
+const money = (n, cls='') => `<bdi class="money-unit ${cls}"><span class="num">${fmt(n)}</span> <span class="cur">${curUnit()}</span></bdi>`;
+const moneyTxt = (n) => `${fmt(n)} ${_printArabic || LANG === 'ar' ? 'درهم' : curUnit()}`;
 /* أرقام متحركة بحال NumberFlow بلا مكتبات: كتعدّ من القيمة القديمة للجديدة */
-const animMoney = (n, key) => `<bdi class="money-unit"><span class="num" data-anim="${key}" data-val="${round2(n)}">${fmt(n)}</span> <span class="cur">د.م.</span></bdi>`;
+const animMoney = (n, key) => `<bdi class="money-unit"><span class="num" data-anim="${key}" data-val="${round2(n)}">${fmt(n)}</span> <span class="cur">${curUnit()}</span></bdi>`;
 const animNum = (n, key) => `<span class="num" data-anim="${key}" data-val="${round2(n)}">${fmt(n)}</span>`;
 const _animPrev = {};
 const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -119,10 +121,12 @@ const pMoney = (n, cls='') => profitHidden() ? '••••••' : money(n, c
 const pFmt = (n) => profitHidden() ? '••••' : fmt(n);
 const DAY = 86400000;
 const startOfDay = (t) => { const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); };
-const fmtDate = (t) => new Date(t).toLocaleDateString('ar-MA', {day:'numeric', month:'long', year:'numeric'});
+const fmtDate = (t) => new Date(t).toLocaleDateString(langLocale(), {day:'numeric', month:'long', year:'numeric'});
 const fmtDateShort = (t) => new Date(t).toLocaleDateString('en-GB', {day:'2-digit', month:'2-digit', year:'numeric'});
-const fmtTime = (t) => new Date(t).toLocaleTimeString('ar-MA', {hour:'2-digit', minute:'2-digit'});
-const dayName = (t) => ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'][new Date(t).getDay()];
+const fmtTime = (t) => new Date(t).toLocaleTimeString(langLocale(), {hour:'2-digit', minute:'2-digit'});
+const dayName = (t) => (LANG === 'fr' ? ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi']
+  : LANG === 'en' ? ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
+  : ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'])[new Date(t).getDay()];
 const relDay = (t) => {
   const d = startOfDay(t), today = startOfDay(Date.now());
   if (d === today) return 'اليوم';
@@ -134,6 +138,290 @@ const fromDateInput = (s) => { const [y,m,d] = s.split('-').map(Number); return 
 const norm = (s) => String(s||'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[\u064B-\u0652]/g,'').trim();
 const initials = (name) => (String(name||'؟').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('') || '؟');
 const avatarCls = (name) => 'c' + (1 + ([...String(name)].reduce((a,c)=>a+c.charCodeAt(0),0) % 4));
+
+/* ---------- اللغة (العربية / Français / English) ----------
+   النصوص الأصلية بالدارجة في الكود، والترجمة كتطبّق على النص المعروض
+   (نصوص الشاشات والأزرار والتنبيهات) بقاموس عبارات. معلومات التاجر
+   (أسماء المنتوجات والزبناء والموردين) ما كايناش في القاموس فما كتتبدلش،
+   والطباعة (الوصولات وملخص النهار) كتبقى بالعربية. الاختيار محفوظ في
+   الجهاز بوحدو (ماشي في النسخة الاحتياطية)، وإلا ما تختار حتى لغة
+   كنتبعو لغة الهاتف. */
+const I18N = {"7 أيام":{"fr":"7 jours","en":"7 days"},"· تخفيض":{"fr":"· réduction","en":"· discount"},"· نقداً":{"fr":"· espèces","en":"· cash"},"» كمنتوج جديد":{"fr":"» comme nouveau produit","en":"» as a new product"},"آخر الحركات":{"fr":"Derniers mouvements","en":"Latest movements"},"آخر مرة قلبنا":{"fr":"Dernier contrôle","en":"Last checked"},"أثاث":{"fr":"Meubles","en":"Furniture"},"أدوية":{"fr":"Médicaments","en":"Medicines"},"أدوية وعناية صحية":{"fr":"Médicaments et soins de santé","en":"Medicines & health care"},"أقلام":{"fr":"Stylos","en":"Pens"},"أواني المطبخ":{"fr":"Ustensiles de cuisine","en":"Kitchenware"},"أواني منزلية وأثاث":{"fr":"Articles ménagers et meubles","en":"Household items & furniture"},"أول عملية بيع غادي تبان هنا.":{"fr":"Votre première vente apparaîtra ici.","en":"Your first sale will appear here."},"إظهار أو إخفاء الربح":{"fr":"Afficher ou masquer le bénéfice","en":"Show or hide profit"},"إكسسوارات تجميل":{"fr":"Accessoires de beauté","en":"Beauty accessories"},"اختار اللغة اللي بغيتي":{"fr":"Choisissez votre langue","en":"Choose your language"},"اختياري — نقداً، تحويل…":{"fr":"Optionnel — espèces, virement…","en":"Optional — cash, transfer…"},"اسم المورد":{"fr":"Nom du fournisseur","en":"Supplier name"},"الأحد":{"fr":"Dimanche","en":"Sunday"},"البارح":{"fr":"Hier","en":"Yesterday"},"التاريخ":{"fr":"Date","en":"Date"},"الترتيب: الاسم":{"fr":"Tri : nom","en":"Sort: name"},"الترقية كتحيّد هاد الحد. الدفع ما زال ما تفعّلش، فالتبديل للتجربة دابا.":{"fr":"La mise à niveau supprime cette limite. Le paiement n'est pas encore activé, le changement est donc pour l'essai pour le moment.","en":"Upgrading removes this limit. Payment isn't enabled yet, so switching is for trial purposes for now."},"الثلاثاء":{"fr":"Mardi","en":"Tuesday"},"الجرد والتعديلات":{"fr":"Inventaire et ajustements","en":"Stocktake & adjustments"},"الزبون:":{"fr":"Client :","en":"Customer:"},"الفلوس":{"fr":"Argent","en":"Money"},"الكل":{"fr":"Tous","en":"All"},"الكمية اللي دخلت (":{"fr":"Quantité reçue (","en":"Quantity received ("},"الكمية — كتب الرقم نيشان":{"fr":"Quantité — saisissez le nombre directement","en":"Quantity — type the number directly"},"الكود الجديد":{"fr":"Nouveau code","en":"New code"},"المبيعات والدفعات ديال هاد الزبون غادي يبانو هنا.":{"fr":"Les ventes et paiements de ce client apparaîtront ici.","en":"This customer's sales and payments will appear here."},"المداخيل، الربح، المصاريف وأحسن المنتوجات":{"fr":"Revenus, bénéfice, dépenses et meilleurs produits","en":"Revenue, profit, expenses & best products"},"المساحة ضيقة: نقصنا عدد النسخ النهارية المحفوظة":{"fr":"Espace limité : nous avons réduit le nombre de copies quotidiennes conservées","en":"Storage is tight: we reduced the number of daily backups kept"},"المورد (اختياري)":{"fr":"Fournisseur (optionnel)","en":"Supplier (optional)"},"النسخة الحالية":{"fr":"Version actuelle","en":"Current version"},"اليوم":{"fr":"Aujourd'hui","en":"Today"},"باركود المصنع":{"fr":"Code-barres du fabricant","en":"Factory barcode"},"بدا البيع":{"fr":"Commencer la vente","en":"Start selling"},"بدّل الفترة ولا بدا البيع من زر السكان.":{"fr":"Changez la période ou commencez à vendre avec le bouton de scan.","en":"Change the period or start selling with the scan button."},"بلا مورد":{"fr":"Sans fournisseur","en":"No supplier"},"بيض":{"fr":"Œufs","en":"Eggs"},"بيع بالسكان":{"fr":"Vente par scan","en":"Sell by scanning"},"تالف":{"fr":"Endommagé","en":"Damaged"},"تالف، ضياع، تصحيح الجرد — كلشي مسجل":{"fr":"Endommagé, perte, correction d'inventaire — tout est enregistré","en":"Damaged, loss, stock correction — everything is recorded"},"تجميل":{"fr":"Beauté","en":"Beauty"},"تلفزات":{"fr":"Téléviseurs","en":"TVs"},"ثمن الشراء":{"fr":"Prix d'achat","en":"Purchase price"},"ثمن الشراء للوحدة":{"fr":"Prix d'achat unitaire","en":"Unit purchase price"},"ثمن الشراء للوحدة (د.م.)":{"fr":"Prix d'achat unitaire (DH)","en":"Unit purchase price (MAD)"},"جوج علب تنفخو":{"fr":"Deux boîtes ont gonflé","en":"Two boxes swelled"},"حبة":{"fr":"Pièce","en":"Piece"},"حواسيب":{"fr":"Ordinateurs","en":"Computers"},"خاصك تجيب هاد السلعة":{"fr":"Vous devez réapprovisionner ces articles","en":"You need to restock these items"},"خبز وحلويات":{"fr":"Pain et pâtisseries","en":"Bread & pastries"},"خضر وفواكه طازجة":{"fr":"Légumes et fruits frais","en":"Fresh vegetables & fruit"},"خطة":{"fr":"Formule","en":"Plan"},"خطتك الحالية":{"fr":"Votre formule actuelle","en":"Your current plan"},"دخول":{"fr":"Connexion","en":"Log in"},"دخّل الكمية اللي دخلت":{"fr":"Saisissez la quantité reçue","en":"Enter the quantity received"},"دير كود استرجاع":{"fr":"Créer un code de récupération","en":"Create a recovery code"},"دير نسخة احتياطية دابا وخليها برا التلفون (واتساب عندك، إيميل، ولا حاسوب) — إلا ضاع التلفون، هي اللي غادي ترجع ليك معلومات الزبناء والكريدي.":{"fr":"Faites une sauvegarde maintenant et gardez-la hors du téléphone (votre WhatsApp, e-mail ou ordinateur) — si le téléphone est perdu, c'est elle qui restaurera les informations de vos clients et les crédits.","en":"Make a backup now and keep it off the phone (your WhatsApp, email, or computer) — if the phone is lost, it's what will restore your customer information and credit records."},"ربح آخر 7 أيام":{"fr":"Bénéfice des 7 derniers jours","en":"Profit, last 7 days"},"ربطة":{"fr":"Botte","en":"Bunch"},"رقم الفاتورة مثلاً":{"fr":"Numéro de facture, par exemple","en":"Invoice number, for example"},"زيت":{"fr":"Huile","en":"Oil"},"زيد «":{"fr":"Ajouter «","en":"Add «"},"زيد السلعة":{"fr":"Ajouter les articles","en":"Add items"},"زيد زبون":{"fr":"Ajouter un client","en":"Add a customer"},"زيد منتوج":{"fr":"Ajouter un produit","en":"Add a product"},"سلة بلا اسم":{"fr":"Panier sans nom","en":"Unnamed basket"},"شراء":{"fr":"Achat","en":"Purchase"},"شنو كتبيع؟":{"fr":"Que vendez-vous ?","en":"What do you sell?"},"صابون":{"fr":"Savon","en":"Soap"},"صيدلية وبارافارماسي":{"fr":"Pharmacie et parapharmacie","en":"Pharmacy & parapharmacy"},"ضغط باش تحدّث":{"fr":"Appuyez pour mettre à jour","en":"Tap to update"},"ضو وماء":{"fr":"Électricité et eau","en":"Electricity & water"},"ضياع":{"fr":"Perte","en":"Loss"},"طبع ملصقات الأثمنة والكودات":{"fr":"Imprimer les étiquettes de prix et les codes","en":"Print price labels and codes"},"طقم":{"fr":"Ensemble","en":"Set"},"عملية)":{"fr":"opération)","en":"transaction)"},"عناية بالشعر":{"fr":"Soin des cheveux","en":"Hair care"},"عندك":{"fr":"Vous avez","en":"You have"},"فترة…":{"fr":"Période…","en":"Period…"},"قبل التخفيض":{"fr":"Avant réduction","en":"Before discount"},"قربات تسالي — بقات":{"fr":"Bientôt épuisé — il en reste","en":"Almost out — remaining"},"قيمة المخزون (بالشراء)":{"fr":"Valeur du stock (au prix d'achat)","en":"Stock value (at purchase price)"},"كامل":{"fr":"Complet","en":"Complete"},"كتب اسم الصنف، مثال: صيانة، إشهار…":{"fr":"Saisissez le nom de la catégorie, ex. : maintenance, publicité…","en":"Type the category name, e.g. maintenance, advertising…"},"كريدي":{"fr":"Crédit","en":"Credit"},"كريدي جديد":{"fr":"Nouveau crédit","en":"New credit"},"كلمة السر الحالية *":{"fr":"Mot de passe actuel *","en":"Current password *"},"كنقلّبو على تحديث…":{"fr":"Recherche d'une mise à jour…","en":"Checking for an update…"},"كهرباء":{"fr":"Électricité","en":"Electricity"},"كهرباء سيارات":{"fr":"Électricité automobile","en":"Auto electrical"},"لائحة الشراء —":{"fr":"Liste d'achat —","en":"Shopping list —"},"لتر":{"fr":"Litre","en":"Liter"},"لحوم":{"fr":"Viandes","en":"Meat"},"ما درتي حتى وحدة":{"fr":"Vous n'en avez encore fait aucune","en":"You haven't made any yet"},"ما قدرناش نحفظو الحالة الحالية قبل الرجوع — وقّفنا الرجوع":{"fr":"Impossible d'enregistrer l'état actuel avant la restauration — restauration annulée","en":"Couldn't save the current state before restoring — restore stopped"},"ما كاين حتى مصروف":{"fr":"Aucune dépense","en":"No expenses"},"ما كاينة حتى حركة فهاد الفترة.":{"fr":"Aucun mouvement sur cette période.","en":"No movements in this period."},"ما كاينش أنترنت دابا — عاود المحاولة ملي يرجع":{"fr":"Pas d'Internet pour le moment — réessayez quand la connexion reviendra","en":"No internet right now — try again when it comes back"},"ما لقينا حتى نوع بهاد الاسم — جرّب كلمة أخرى ولا اختار «أخرى».":{"fr":"Aucun type avec ce nom — essayez un autre mot ou choisissez « Autre ».","en":"No type with that name — try another word or choose «Other»."},"مثال: حانوت النور":{"fr":"Ex. : Hanout Ennour","en":"E.g. Hanout Ennour"},"مثال: كراء، ضو، نقل…":{"fr":"Ex. : loyer, électricité, transport…","en":"E.g. rent, electricity, transport…"},"مجموع الشراء":{"fr":"Total des achats","en":"Purchase total"},"مخفي — غادي يبقى ثمن الشراء الحالي.":{"fr":"Masqué — le prix d'achat actuel sera conservé.","en":"Hidden — the current purchase price will be kept."},"مخلّص كامل":{"fr":"Payé en totalité","en":"Paid in full"},"مديور":{"fr":"Effectué","en":"Done"},"مديورة":{"fr":"Effectuée","en":"Done"},"ملابس أطفال":{"fr":"Vêtements pour enfants","en":"Children's clothing"},"ملابس وأحذية":{"fr":"Vêtements et chaussures","en":"Clothing & shoes"},"ملصقات QR":{"fr":"Étiquettes QR","en":"QR labels"},"من":{"fr":"De","en":"From"},"منتوج":{"fr":"Produit","en":"Product"},"منتوج في الحانوت · كل واحد عندو QR خاص بيه ما كيتعاودش":{"fr":"produits dans la boutique · chacun a son propre QR unique","en":"products in the shop · each has its own unique QR"},"منتوجات قربات تسالي":{"fr":"Produits bientôt épuisés","en":"Products running low"},"نسيت كلمة السر؟":{"fr":"Mot de passe oublié ?","en":"Forgot your password?"},"نقل":{"fr":"Transport","en":"Transport"},"نوع آخر ما كاينش في القائمة":{"fr":"Autre type absent de la liste","en":"Another type not in the list"},"هاد الشهر ·":{"fr":"Ce mois-ci ·","en":"This month ·"},"هواتف":{"fr":"Téléphones","en":"Phones"},"ولّد الكود":{"fr":"Générer le code","en":"Generate the code"},"ولّد كود جديد":{"fr":"Générer un nouveau code","en":"Generate a new code"},"— الحد":{"fr":"— limite","en":"— limit"},"— شنو واقع في الحانوت اليوم؟":{"fr":"— que se passe-t-il dans la boutique aujourd'hui ?","en":"— what's happening in the shop today?"},"(بلا مورد)":{"fr":"(sans fournisseur)","en":"(no supplier)"},". باقي عندك":{"fr":". Il vous reste","en":". You still have"},"· خلّصتي":{"fr":"· payé","en":"· paid"},"· شراء":{"fr":"· Achat","en":"· Purchase"},"، خاصنا نجيبو":{"fr":"، il faut en commander","en":"، we need to get more"},"آخر 7 أيام ·":{"fr":"7 derniers jours ·","en":"Last 7 days ·"},"أجهزة منزلية كهربائية":{"fr":"Électroménager","en":"Home appliances"},"أجور":{"fr":"Salaires","en":"Wages"},"أستاذ":{"fr":"Professeur","en":"Teacher"},"أعشاب وتوابل":{"fr":"Herbes et épices","en":"Herbs and spices"},"ألبان":{"fr":"Produits laitiers","en":"Dairy"},"ألعاب تعليمية":{"fr":"Jeux éducatifs","en":"Educational toys"},"أندرويد غادي يطلب منك تأكد التثبيت، والمعلومات ديالك غادي تبقى كيفما هي":{"fr":"Android vous demandera de confirmer l'installation, et vos données resteront inchangées","en":"Android will ask you to confirm the installation, and your data will stay as it is"},"أواني منزلية":{"fr":"Ustensiles de cuisine","en":"Kitchenware"},"أواني وأثاث وديكور":{"fr":"Vaisselle, meubles et décoration","en":"Kitchenware, furniture and decor"},"إكسسوارات":{"fr":"Accessoires","en":"Accessories"},"إلا خليتيه خاوي، غادي يتحسب مخلّص كامل.":{"fr":"Si vous le laissez vide, ce sera considéré comme entièrement payé.","en":"If you leave it empty, it will count as fully paid."},"إلكترونيات وهواتف":{"fr":"Électronique et téléphones","en":"Electronics and phones"},"اختياري":{"fr":"Facultatif","en":"Optional"},"الأكثر اختياراً":{"fr":"Le plus choisi","en":"Most chosen"},"التحديث التلقائي واقف":{"fr":"Mise à jour automatique désactivée","en":"Automatic update is off"},"التخفيض":{"fr":"Remise","en":"Discount"},"الجمعة":{"fr":"Vendredi","en":"Friday"},"الخطة الحالية:":{"fr":"Formule actuelle:","en":"Current plan:"},"الرئيسية":{"fr":"Accueil","en":"Home"},"الربح ديال اليوم":{"fr":"Bénéfice du jour","en":"Today's profit"},"الرجوع ما كيبدّلش رمز PIN ولا حسابك الحاليين.":{"fr":"La restauration ne modifie ni votre code PIN actuel ni votre compte.","en":"Restoring doesn't change your current PIN or account."},"السبت":{"fr":"Samedi","en":"Saturday"},"السجل خاوي":{"fr":"Historique vide","en":"History is empty"},"السلام،":{"fr":"Bonjour،","en":"Hello،"},"السلة خاوية":{"fr":"Panier vide","en":"Cart is empty"},"الكمية":{"fr":"Quantité","en":"Quantity"},"الكود القديم غادي يوقف نيشان":{"fr":"L'ancien code cessera immédiatement de fonctionner","en":"The old code will stop working right away"},"الموردين وديونهم":{"fr":"Fournisseurs et leurs dettes","en":"Suppliers and their debts"},"باقي":{"fr":"Reste","en":"Remaining"},"باقي (كريدي)":{"fr":"Reste (crédit)","en":"Remaining (credit)"},"باقي عند الزبناء (كريدي)":{"fr":"Reste chez les clients (crédit)","en":"Owed by customers (credit)"},"بدّل التصويرة":{"fr":"Changer la photo","en":"Change photo"},"بدّل كلمة السر":{"fr":"Changer le mot de passe","en":"Change password"},"بدّل كود الاسترجاع":{"fr":"Changer le code de récupération","en":"Change recovery code"},"بـ Google":{"fr":"avec Google","en":"with Google"},"بلا هاتف":{"fr":"Sans téléphone","en":"No phone"},"بلاطو":{"fr":"Plateau","en":"Tray"},"تباع":{"fr":"Vendu","en":"Sold"},"تجميل وعطور":{"fr":"Beauté et parfums","en":"Beauty and perfumes"},"ترقية":{"fr":"Mettre à niveau","en":"Upgrade"},"تمر":{"fr":"Dattes","en":"Dates"},"حانوتي":{"fr":"Hanouti","en":"Hanouti"},"حذف":{"fr":"Supprimer","en":"Delete"},"حفظ كلمة السر":{"fr":"Enregistrer le mot de passe","en":"Save password"},"خضر وفواكه":{"fr":"Légumes et fruits","en":"Vegetables and fruit"},"خليه خاوي إلا ما بغيتيش القفل دابا":{"fr":"Laissez vide si vous ne voulez pas de verrouillage pour le moment","en":"Leave empty if you don't want a lock right now"},"دخول السلعة":{"fr":"Entrée de marchandise","en":"Stock entry"},"دراجات":{"fr":"Vélos","en":"Bicycles"},"درهم":{"fr":"DH","en":"MAD"},"درهم نقداً للزبون":{"fr":"DH en espèces au client","en":"MAD cash to the customer"},"دروگري (صباغة ومواد البناء)":{"fr":"Droguerie (peinture et matériaux de construction)","en":"Hardware store (paint and building materials)"},"راك في آخر نسخة":{"fr":"Vous avez la dernière version","en":"You're on the latest version"},"ربح":{"fr":"Bénéfice","en":"Profit"},"رجعنا معلوماتك لنسخة":{"fr":"Vos données ont été restaurées à la version","en":"Your data was restored to version"},"رجعنا معلوماتك من نسخة احتياطية وما لقيناش الـPIN والحساب ديالك — عاود حط رمز PIN هنا باش يبقى الحانوت مقفل في هاد الجهاز.":{"fr":"Nous avons restauré vos données depuis une sauvegarde, mais nous n'avons pas trouvé votre PIN ni votre compte — définissez à nouveau un code PIN ici pour garder la boutique verrouillée sur cet appareil.","en":"We restored your data from a backup but couldn't find your PIN and account — set a PIN code again here to keep the shop locked on this device."},"رجوع":{"fr":"Retour","en":"Back"},"زيد":{"fr":"Ajouter","en":"Add"},"زيد الزبناء ديال الكريدي باش يبقى كلشي مسجل ومحفوظ.":{"fr":"Ajoutez vos clients à crédit pour que tout reste enregistré et sauvegardé.","en":"Add your credit customers so everything stays recorded and saved."},"زيد تصويرة":{"fr":"Ajouter une photo","en":"Add a photo"},"سالات":{"fr":"Épuisé","en":"Out of stock"},"سالات السلعة":{"fr":"Stock épuisé","en":"Goods sold out"},"سكانّي منتوج ولا اختارو من الفوق باش تبدا البيع.":{"fr":"Scannez un produit ou choisissez-le ci-dessus pour commencer la vente.","en":"Scan a product or choose one above to start selling."},"شارك الملخص في واتساب":{"fr":"Partager le résumé sur WhatsApp","en":"Share summary on WhatsApp"},"شريتي من عندو بـ":{"fr":"Vous lui avez acheté pour","en":"You bought from him for"},"شريط":{"fr":"Bande","en":"Strip"},"شوف التحديث":{"fr":"Voir la mise à jour","en":"See update"},"شوف الخطط والترقية":{"fr":"Voir les formules et les options de mise à niveau","en":"See plans and upgrade"},"صباغة":{"fr":"Peinture","en":"Paint"},"طباعة ونسخ":{"fr":"Impression et copie","en":"Printing and copying"},"عدد النسخ":{"fr":"Nombre de copies","en":"Number of copies"},"عدد النسخ — كتب الرقم نيشان":{"fr":"Nombre de copies — saisissez le nombre directement","en":"Number of copies — type the number directly"},"عسل":{"fr":"Miel","en":"Honey"},"عطور":{"fr":"Parfums","en":"Perfumes"},"عطور وعناية وماكياج":{"fr":"Parfums, soins et maquillage","en":"Perfumes, care and makeup"},"عناية بالبشرة":{"fr":"Soins de la peau","en":"Skin care"},"غادي تتسجل في الأرشيف كدخول سلعة، ماشي تعديل صامت للكمية.":{"fr":"Ce sera enregistré dans l'historique comme une entrée de marchandise, pas comme une modification silencieuse de la quantité.","en":"It will be recorded in the archive as a stock entry, not a silent quantity change."},"غادي يبقى عليك":{"fr":"Il vous restera à payer","en":"You will still owe"},"غادي يولي بحال تطبيق عادي، بأيقونة في الشاشة الرئيسية وبلا متصفح.":{"fr":"Elle deviendra comme une application normale, avec une icône sur l'écran d'accueil et sans navigateur.","en":"It will become like a regular app, with an icon on the home screen and no browser."},"غرام":{"fr":"Gramme","en":"Gram"},"فرامل":{"fr":"Freins","en":"Brakes"},"قارورة":{"fr":"Bouteille","en":"Bottle"},"قربات تسالي":{"fr":"Bientôt épuisé","en":"Almost out of stock"},"قطع غيار":{"fr":"Pièces de rechange","en":"Spare parts"},"قطع غيار إلكترونية":{"fr":"Pièces électroniques de rechange","en":"Electronic spare parts"},"كبير":{"fr":"Grand","en":"Large"},"كتب ولوازم مدرسية ومكتب":{"fr":"Livres et fournitures scolaires et de bureau","en":"Books and school and office supplies"},"كسكسو":{"fr":"Couscous","en":"Couscous"},"كنعرضو آخر 80 حركة — قلّب باش تلقى القديم.":{"fr":"Nous affichons les 80 derniers mouvements — recherchez pour trouver les anciens.","en":"We show the last 80 transactions — search to find older ones."},"لائحة الشراء":{"fr":"Liste des achats","en":"Purchase list"},"لوازم مكتب":{"fr":"Fournitures de bureau","en":"Office supplies"},"ما اخترتي حتى منتوج":{"fr":"Aucun produit sélectionné","en":"No product selected"},"ما كاين حتى زبون":{"fr":"Aucun client","en":"No customers"},"ما كاين حتى منتوج":{"fr":"Aucun produit","en":"No products"},"ما كاينة حتى بيعة في هاد الفترة":{"fr":"Aucune vente sur cette période","en":"No sales in this period"},"ما كاينة حتى نسخة نهارية بعد — أول وحدة غادي تدار اليوم.":{"fr":"Aucune sauvegarde quotidienne pour le moment — la première sera faite aujourd'hui.","en":"No daily backup yet — the first one will be made today."},"ما لقينا حتى منتوج":{"fr":"Aucun produit trouvé","en":"No product found"},"ما لقينا والو":{"fr":"Rien trouvé","en":"Nothing found"},"ماكياج":{"fr":"Maquillage","en":"Makeup"},"مبيعات اليوم (":{"fr":"Ventes du jour (","en":"Today's sales ("},"متر":{"fr":"Mètre","en":"Meter"},"مثال: الحاج عمر — غادي يرجع بالفلوس":{"fr":"Exemple: El Haj Omar — il reviendra avec l'argent","en":"Example: El Haj Omar — will come back with the money"},"مجموع باقي عند الزبناء (كريدي)":{"fr":"Total restant chez les clients (crédit)","en":"Total owed by customers (credit)"},"مجموع عليك للموردين دابا (كل الديون)":{"fr":"Total que vous devez aux fournisseurs actuellement (toutes les dettes)","en":"Total you owe suppliers now (all debts)"},"مشروبات":{"fr":"Boissons","en":"Drinks"},"مصاريف":{"fr":"Dépenses","en":"Expenses"},"معجون":{"fr":"Pâte","en":"Paste"},"مكتبة ووراقة":{"fr":"Librairie et papeterie","en":"Bookshop and stationery"},"ملخص اليوم":{"fr":"Résumé du jour","en":"Today's summary"},"من «":{"fr":"de «","en":"from «"},"مواد البناء":{"fr":"Matériaux de construction","en":"Building materials"},"مواد غذائية ومشروبات":{"fr":"Produits alimentaires et boissons","en":"Food and drinks"},"نزّل النسخة الجديدة":{"fr":"Télécharger la nouvelle version","en":"Download the new version"},"نظافة":{"fr":"Nettoyage","en":"Cleaning"},"هاد النسخة ما صالحاش للرجوع":{"fr":"Cette sauvegarde ne peut pas être restaurée","en":"This backup can't be restored"},"هادي من مزايا الاحترافية":{"fr":"C'est un avantage de la formule Professionnelle","en":"This is a Professional plan feature"},"هادي هي خطتك دابا":{"fr":"C'est votre formule actuelle","en":"This is your current plan"},"وترجع":{"fr":"et revenir","en":"and come back"},"وصلتي لحد خطتك:":{"fr":"Vous avez atteint la limite de votre formule:","en":"You've reached your plan limit:"},"ولا":{"fr":"ou","en":"or"},"— بقات":{"fr":"— il reste","en":"— remaining"},"(8 حروف على الأقل)":{"fr":"(8 caractères minimum)","en":"(at least 8 characters)"},"(أثمنة نهار البيعة)":{"fr":"(prix du jour de la vente)","en":"(prices on the day of sale)"},"(رجع":{"fr":"(Retourné","en":"(Returned"},"(عليه":{"fr":"(Doit","en":"(Owes"},"· الصلاحية:":{"fr":"· Date d'expiration:","en":"· Expiry date:"},"· ربح":{"fr":"· Bénéfice","en":"· Profit"},"، معاك":{"fr":", avec vous","en":", with you"},"آخر المبيعات":{"fr":"Dernières ventes","en":"Latest sales"},"آخر المشتريات":{"fr":"Derniers achats","en":"Latest purchases"},"أخرى":{"fr":"Autre","en":"Other"},"أسمدة":{"fr":"Engrais","en":"Fertilizers"},"أكياس وتغليف":{"fr":"Sacs et emballage","en":"Bags and packaging"},"ألعاب":{"fr":"Jouets","en":"Toys"},"إجراءات سريعة":{"fr":"Actions rapides","en":"Quick actions"},"إرجاع سلعة":{"fr":"Retour de marchandise","en":"Merchandise return"},"إكسسوارات الهاتف":{"fr":"Accessoires de téléphone","en":"Phone accessories"},"إكسسوارات سيارات":{"fr":"Accessoires automobiles","en":"Car accessories"},"إلا خليتيه خاوي، غادي يتحسب مخلّص كامل. بلا مورد ما كيتسجل حتى دين.":{"fr":"Si vous le laissez vide, il sera considéré comme entièrement payé. Sans fournisseur, aucune dette ne sera enregistrée.","en":"If you leave it empty, it will be counted as fully paid. Without a supplier, no debt will be recorded."},"إنشاء الحساب والدخول":{"fr":"Créer un compte et se connecter","en":"Create account and sign in"},"الأربعاء":{"fr":"Mercredi","en":"Wednesday"},"الأرشيف":{"fr":"Archives","en":"Archive"},"الأرشيف كامل":{"fr":"Toutes les archives","en":"Full archive"},"التحديث التلقائي خدام":{"fr":"La mise à jour automatique est activée","en":"Automatic update is on"},"الترتيب":{"fr":"Tri","en":"Sort"},"الترتيب: الكمية (القليل أولاً)":{"fr":"Tri: quantité (le plus faible d'abord)","en":"Sort: quantity (lowest first)"},"الترتيب: ثمن البيع":{"fr":"Tri: prix de vente","en":"Sort: selling price"},"الخميس":{"fr":"Jeudi","en":"Thursday"},"الرمز الحالي *":{"fr":"Code actuel *","en":"Current code *"},"الشهر":{"fr":"Le mois","en":"Month"},"الصلاحية في":{"fr":"Expire le","en":"Expires on"},"الفلوس والتقارير":{"fr":"Argent et rapports","en":"Money and reports"},"الكريدي":{"fr":"Le crédit","en":"Credit"},"المجموع قبل التخفيض":{"fr":"Total avant remise","en":"Total before discount"},"المزيد":{"fr":"Plus","en":"More"},"المصاريف":{"fr":"Dépenses","en":"Expenses"},"المنتوجات":{"fr":"Produits","en":"Products"},"بدّل الرمز":{"fr":"Changer le code","en":"Change code"},"بذور":{"fr":"Semences","en":"Seeds"},"بذور وأسمدة وأعلاف":{"fr":"Semences, engrais et aliments pour bétail","en":"Seeds, fertilizers and feed"},"بـ":{"fr":"à","en":"for"},"بلا مورد ما كيتسجل حتى دين — غادي يتحسب مخلّص كامل.":{"fr":"Sans fournisseur, aucune dette ne sera enregistrée — il sera considéré comme entièrement payé.","en":"Without a supplier, no debt will be recorded — it will be counted as fully paid."},"بيع #":{"fr":"Vente #","en":"Sale #"},"تاريخ الصلاحية":{"fr":"Date d'expiration","en":"Expiry date"},"تحديث التطبيق":{"fr":"Mettre à jour l'application","en":"Update the app"},"تخلّص في الصندوق":{"fr":"Encaissé en caisse","en":"Received in cash register"},"تخلّص في الصندوق (نقداً + دفعات كريدي)":{"fr":"Encaissé en caisse (espèces + paiements de crédit)","en":"Received in cash register (cash + credit payments)"},"تمور ومكسرات":{"fr":"Dattes et fruits secs","en":"Dates and nuts"},"تنبيه: ما قدرناش نحفظو في الجهاز — نزّل نسخة احتياطية دابا":{"fr":"Attention: impossible d'enregistrer sur l'appareil — téléchargez une sauvegarde maintenant","en":"Warning: we couldn't save on the device — download a backup now"},"ثبّت":{"fr":"Installer","en":"Install"},"جرّب اسم آخر ولا زيد المنتوج من صفحة المنتوجات.":{"fr":"Essayez un autre nom ou ajoutez le produit depuis la page Produits.","en":"Try another name or add the product from the Products page."},"جرّب كلمة أخرى ولا بدّل نوع الحركة.":{"fr":"Essayez un autre mot ou changez le type d'opération.","en":"Try another word or change the transaction type."},"حديد وأدوات":{"fr":"Fer et outils","en":"Iron and tools"},"حدّث دابا":{"fr":"Mettre à jour maintenant","en":"Update now"},"حفاظات":{"fr":"Couches","en":"Diapers"},"حقائب":{"fr":"Sacs","en":"Bags"},"خشب":{"fr":"Bois","en":"Wood"},"درهم دين لـ":{"fr":"DH de dette envers","en":"MAD owed to"},"درهم من الكريدي. شكراً!":{"fr":"DH de crédit. Merci !","en":"MAD of credit. Thank you!"},"درهم/سنة":{"fr":"DH/an","en":"MAD/year"},"دروگري":{"fr":"Droguerie","en":"Hardware"},"دفاتر وورق":{"fr":"Cahiers et papier","en":"Notebooks and paper"},"دفعة":{"fr":"Paiement","en":"Payment"},"رول":{"fr":"Rouleau","en":"Roll"},"زبون":{"fr":"Client","en":"Customer"},"زجاج وألمنيوم":{"fr":"Verre et aluminium","en":"Glass and aluminum"},"زيد أول منتوج وغادي يتولد ليه QR خاص بيه.":{"fr":"Ajoutez votre premier produit et un QR propre à celui-ci sera généré.","en":"Add your first product and its own QR will be generated."},"زيد السلعة في المخزون":{"fr":"Ajouter la marchandise au stock","en":"Add goods to stock"},"سالات — ضغط باش تزيد السلعة":{"fr":"Épuisé — appuyez pour réapprovisionner","en":"Out of stock — tap to restock"},"سباكة (بلومبري)":{"fr":"Plomberie","en":"Plumbing"},"سد":{"fr":"Fermer","en":"Close"},"سقي":{"fr":"Irrigation","en":"Irrigation"},"سلة «":{"fr":"Panier «","en":"Cart «"},"سلة معلّقة":{"fr":"Panier en attente","en":"Held cart"},"شحال خلّصتي المورد دابا؟":{"fr":"Combien avez-vous payé le fournisseur maintenant ?","en":"How much did you pay the supplier now?"},"شنو دخل وشنو خرج":{"fr":"Ce qui est entré et ce qui est sorti","en":"What came in and what went out"},"صاحب الحانوت":{"fr":"Propriétaire de la boutique","en":"Shop owner"},"صافي":{"fr":"Net","en":"Net"},"صباغة ومواد البناء":{"fr":"Peinture et matériaux de construction","en":"Paint and building materials"},"صندوق":{"fr":"Caisse","en":"Cash register"},"صيفط واتساب":{"fr":"Envoyer sur WhatsApp","en":"Send on WhatsApp"},"علبة":{"fr":"Boîte","en":"Box"},"عليه كريدي":{"fr":"Crédit en cours","en":"Outstanding credit"},"علّم على المنتوجات اللي بغيتي تطبع ليهم الملصقات.":{"fr":"Sélectionnez les produits pour lesquels vous voulez imprimer les étiquettes.","en":"Select the products you want to print labels for."},"فاتت الصلاحية":{"fr":"Expiré","en":"Expired"},"فاتورة رقم 118":{"fr":"Facture n° 118","en":"Invoice no. 118"},"فلاحة":{"fr":"Agriculture","en":"Agriculture"},"فيتامينات ومكملات":{"fr":"Vitamines et compléments","en":"Vitamins and supplements"},"فيه إرجاع":{"fr":"Contient un retour","en":"Includes a return"},"قربات تسالي صلاحيتها":{"fr":"Expiration proche","en":"Expiring soon"},"قريباً":{"fr":"Bientôt","en":"Soon"},"قطع غيار وزيوت وإطارات":{"fr":"Pièces de rechange, huiles et pneus","en":"Spare parts, oils and tires"},"قطع محرك":{"fr":"Pièces de moteur","en":"Engine parts"},"قطعة":{"fr":"Pièce","en":"Piece"},"قلّب بالاسم ولا بالكود HNT-…":{"fr":"Rechercher par nom ou par code HNT-…","en":"Search by name or code HNT-…"},"قلّب بالاسم ولا رقم الهاتف…":{"fr":"Rechercher par nom ou numéro de téléphone…","en":"Search by name or phone number…"},"قلّب بالاسم، الكود HNT-… ولا باركود المصنع":{"fr":"Rechercher par nom, code HNT-… ou code-barres du fabricant","en":"Search by name, HNT-… code or manufacturer barcode"},"قلّب على تحديث دابا":{"fr":"Rechercher une mise à jour maintenant","en":"Check for an update now"},"قلّب: منتوج، زبون، مورد، كود…":{"fr":"Rechercher: produit, client, fournisseur, code…","en":"Search: product, customer, supplier, code…"},"كاينة نسخة جديدة من حانوتي":{"fr":"Une nouvelle version de Hanouti est disponible","en":"A new version of Hanouti is available"},"كتب":{"fr":"Livres","en":"Books"},"كراء":{"fr":"Loyer","en":"Rent"},"كراء الحانوت (جزء)":{"fr":"Loyer de la boutique (partie)","en":"Shop rent (part)"},"كل المبيعات والمشتريات والدفعات":{"fr":"Toutes les ventes, achats et paiements","en":"All sales, purchases and payments"},"لغة التطبيق":{"fr":"Langue de l'application","en":"App language"},"لوازم مدرسية":{"fr":"Fournitures scolaires","en":"School supplies"},"ما قدرناش نقلّبو على التحديث دابا — عاود المحاولة من بعد":{"fr":"Impossible de vérifier les mises à jour pour le moment — réessayez plus tard","en":"We couldn't check for updates right now — try again later"},"ما كاين لا بيع لا مصاريف لا شراء فهاد الفترة، فالملخص خاوي وما كيتصيفطش.":{"fr":"Aucune vente, dépense ni achat sur cette période, le résumé est vide et ne sera pas envoyé.","en":"There are no sales, expenses or purchases in this period, so the summary is empty and won't be sent."},"ما كايناش في الخطة الأساسية (99 درهم/شهر). رقّي للاحترافية (199 درهم/شهر) باش تفتحها.":{"fr":"Non incluse dans le plan de base (99 DH/mois). Passez au plan professionnel (199 DH/mois) pour la débloquer.","en":"Not included in the Basic plan (99 MAD/month). Upgrade to Professional (199 MAD/month) to unlock it."},"ما مديوراش":{"fr":"Non configurée","en":"Not set up"},"مازال ما بعت والو":{"fr":"Vous n'avez encore rien vendu","en":"You haven't sold anything yet"},"مبيدات":{"fr":"Pesticides","en":"Pesticides"},"متوسط":{"fr":"Moyenne","en":"Average"},"مثال: الحاج محمد":{"fr":"Exemple: El Haj Mohamed","en":"Example: Haj Mohamed"},"مثال: كيخلص كل جمعة":{"fr":"Exemple: paie chaque vendredi","en":"Example: pays every Friday"},"مجموع المبيعات":{"fr":"Total des ventes","en":"Total sales"},"مستلزمات طبية":{"fr":"Fournitures médicales","en":"Medical supplies"},"مسح":{"fr":"Effacer","en":"Clear"},"مفعّل":{"fr":"Activé","en":"Enabled"},"ملابس رجالية":{"fr":"Vêtements pour hommes","en":"Men's clothing"},"ملي تكون نسخة جديدة غادي نعلموك هنا":{"fr":"Quand une nouvelle version sera disponible, nous vous préviendrons ici","en":"When a new version is available, we'll let you know here"},"من بعد":{"fr":"Plus tard","en":"Later"},"منتوج جديد":{"fr":"Nouveau produit","en":"New product"},"مواد غذائية":{"fr":"Produits alimentaires","en":"Food products"},"نقداً":{"fr":"En espèces","en":"Cash"},"نهار":{"fr":"Jour","en":"Day"},"هاد السلة المعلّقة":{"fr":"Ce panier en attente","en":"This held cart"},"واي فاي":{"fr":"Wi-Fi","en":"Wi-Fi"},"— في صفحة وحدة.":{"fr":"— sur une seule page.","en":"— on a single page."},"(باقي عند الزبناء)":{"en":"(still owed by customers)","fr":"(reste dû par les clients)"},"(تخلّص مع الشراء)":{"en":"(paid at purchase)","fr":"(payé à l'achat)"},"· بيع":{"en":"· sale","fr":"· vente"},"· عندك دابا":{"en":"· you have now","fr":"· vous avez maintenant"},"أتاي":{"en":"Tea","fr":"Thé"},"أحذية":{"en":"Shoes","fr":"Chaussures"},"أدوات فلاحية":{"en":"Agricultural tools","fr":"Outils agricoles"},"أعلاف":{"en":"Animal feed","fr":"Aliments pour bétail"},"أغطية ومفروشات":{"en":"Blankets and bedding","fr":"Couvertures et linge de maison"},"ألعاب وأطفال":{"en":"Toys and kids","fr":"Jouets et enfants"},"ألعاب ولوازم الأطفال":{"en":"Toys and children's supplies","fr":"Jouets et articles pour enfants"},"أيام":{"en":"days","fr":"jours"},"إخفاء الربح وثمن الشراء على البائع":{"en":"Hide profit and purchase price from the seller","fr":"Masquer le bénéfice et le prix d'achat au vendeur"},"إضاءة":{"en":"Lighting","fr":"Éclairage"},"إطارات وبطاريات":{"en":"Tires and batteries","fr":"Pneus et batteries"},"إظهار الربح وثمن الشراء":{"en":"Show profit and purchase price","fr":"Afficher le bénéfice et le prix d'achat"},"إلكترونيات":{"en":"Electronics","fr":"Électronique"},"إلى":{"en":"to","fr":"à"},"اختار نوع المحل — الأصناف والوحدات غادي يتبدلو على حسابو":{"en":"Choose the shop type — categories and units will adapt to it","fr":"Choisissez le type de magasin — les catégories et les unités s'adapteront"},"اختيار":{"en":"Select","fr":"Choisir"},"اسم الحانوت، قفل PIN، النسخ الاحتياطي":{"en":"Shop name, PIN lock, backup","fr":"Nom du magasin, verrouillage PIN, sauvegarde"},"اسم المنتوج ولا الكود HNT-…":{"en":"Product name or code HNT-…","fr":"Nom du produit ou code HNT-…"},"اسم المورد ولا الشركة":{"en":"Supplier or company name","fr":"Nom du fournisseur ou de la société"},"الإعدادات والأمان":{"en":"Settings and security","fr":"Paramètres et sécurité"},"الاثنين":{"en":"Monday","fr":"Lundi"},"الاسم الكامل":{"en":"Full name","fr":"Nom complet"},"الاشتراك":{"en":"Subscription","fr":"Abonnement"},"التحديث التلقائي":{"en":"Automatic update","fr":"Mise à jour automatique"},"التحديث غادي يعاود يفتح التطبيق بالنسخة الجديدة، والمعلومات ديالك غادي تبقى كيفما هي":{"en":"The update will reopen the app with the new version, and your data will stay as it is","fr":"La mise à jour rouvrira l'application avec la nouvelle version, et vos données resteront inchangées"},"الترتيب: الربح في القطعة":{"en":"Sort: profit per item","fr":"Tri : bénéfice par article"},"الترتيب: الصلاحية (القريبة أولاً)":{"en":"Sort: expiry date (soonest first)","fr":"Tri : date de péremption (la plus proche d'abord)"},"الدفع ما زال ما تفعّلش، فالتبديل للتجربة دابا.":{"en":"Payment isn't activated yet, so switching is just for trial for now.","fr":"Le paiement n'est pas encore activé, le changement est donc à titre d'essai pour le moment."},"الزبناء":{"en":"Customers","fr":"Clients"},"السلام":{"en":"Hello","fr":"Bonjour"},"الصافي النقدي":{"en":"Net cash","fr":"Net en espèces"},"الصلاحية اليوم":{"en":"Expires today","fr":"Péremption aujourd'hui"},"القفل مفعّل أصلاً.":{"en":"The lock is already enabled.","fr":"Le verrouillage est déjà activé."},"الكود":{"en":"Code","fr":"Code"},"الملصقات":{"en":"Labels","fr":"Étiquettes"},"المنتوج":{"en":"Product","fr":"Produit"},"المنتوج ما كاينش":{"en":"Product not found","fr":"Produit introuvable"},"النسخة":{"en":"Version","fr":"Version"},"النسخة الجديدة واجدة":{"en":"The new version is ready","fr":"La nouvelle version est prête"},"باقي عليه":{"en":"Still owes","fr":"Reste dû"},"بـ Facebook":{"en":"With Facebook","fr":"Avec Facebook"},"بقات":{"en":"Left","fr":"Reste"},"بيع / سكان":{"en":"Sale / Scan","fr":"Vente / Scan"},"تأكيد":{"en":"Confirm","fr":"Confirmer"},"تخليص ديون الموردين":{"en":"Paying supplier debts","fr":"Paiement des dettes fournisseurs"},"تزادت السلعة — ولات عندك":{"en":"Stock added — you now have","fr":"Marchandise ajoutée — vous avez maintenant"},"تصويرة المنتوج":{"en":"Product photo","fr":"Photo du produit"},"تعديل المنتوج":{"en":"Edit product","fr":"Modifier le produit"},"تقدر تزيدو دابا كمنتوج جديد وغادي يتختار مباشرة.":{"en":"You can add it now as a new product and it will be selected right away.","fr":"Vous pouvez l'ajouter maintenant comme nouveau produit, il sera sélectionné directement."},"تنبيه: ما قدرناش نحفظو النسخة النهارية — المساحة ضيقة. نزّل نسخة احتياطية":{"en":"Warning: couldn't save today's backup — storage is full. Download a backup","fr":"Attention : impossible d'enregistrer la sauvegarde du jour — espace insuffisant. Téléchargez une sauvegarde"},"تنظيم وتخزين":{"en":"Organization and storage","fr":"Organisation et rangement"},"ثبّت حانوتي في تلفونك":{"en":"Install Hanouti on your phone","fr":"Installez Hanouti sur votre téléphone"},"جرد":{"en":"Inventory","fr":"Inventaire"},"حانوت عام (شامل)":{"en":"General shop (all)","fr":"Magasin général (tout)"},"حذف المصروف":{"en":"Delete expense","fr":"Supprimer la dépense"},"حلويات":{"en":"Sweets","fr":"Confiseries"},"حليب":{"en":"Milk","fr":"Lait"},"خضر":{"en":"Vegetables","fr":"Légumes"},"دخّل ثمن الشراء":{"en":"Enter the purchase price","fr":"Saisissez le prix d'achat"},"دخّل سلعة":{"en":"Add stock","fr":"Entrée de marchandise"},"درهم/شهر":{"en":"MAD/month","fr":"DH/mois"},"دفعة جزئية":{"en":"Partial payment","fr":"Paiement partiel"},"دقيق":{"en":"Flour","fr":"Farine"},"دير كلمة سر للحساب":{"en":"Set a password for the account","fr":"Définissez un mot de passe pour le compte"},"دير كلمة سر للحساب أولاً، عاد تقدر دير كود الاسترجاع.":{"en":"Set an account password first, then you can create a recovery code.","fr":"Définissez d'abord un mot de passe pour le compte, ensuite vous pourrez créer un code de récupération."},"ديكور":{"en":"Decor","fr":"Décoration"},"رجعنا للحالة اللي كانت قبل آخر رجوع":{"en":"We've gone back to the state before the last undo","fr":"Nous sommes revenus à l'état avant la dernière annulation"},"زبون كريدي. رقّي الخطة باش تزيد زبناء آخرين.":{"en":"credit customer. Upgrade your plan to add more customers.","fr":"client à crédit. Passez à un forfait supérieur pour ajouter d'autres clients."},"زوج":{"en":"Pair","fr":"Paire"},"زيوت وسوائل":{"en":"Oils and fluids","fr":"Huiles et liquides"},"سجل التعديلات":{"en":"Edit history","fr":"Historique des modifications"},"سجّل الكراء، النقل والمصاريف باش يبان ليك الصافي الحقيقي.":{"en":"Record rent, transport and expenses to see your real net profit.","fr":"Enregistrez le loyer, le transport et les dépenses pour voir votre bénéfice net réel."},"سكر":{"en":"Sugar","fr":"Sucre"},"سميد":{"en":"Semolina","fr":"Semoule"},"شامبو":{"en":"Shampoo","fr":"Shampoing"},"شراء مخلّص":{"en":"Paid purchase","fr":"Achat payé"},"شراء من مورد وزيادة المخزون":{"en":"Buy from a supplier and add to stock","fr":"Achat auprès d'un fournisseur et ajout au stock"},"صغير":{"en":"Small","fr":"Petit"},"صوتيات":{"en":"Audio","fr":"Audio"},"طبع الملصقات":{"en":"Print labels","fr":"Imprimer les étiquettes"},"عليك":{"en":"You owe","fr":"Vous devez"},"عليك للموردين دابا":{"en":"You currently owe suppliers","fr":"Vous devez actuellement aux fournisseurs"},"عناية":{"en":"Care","fr":"Soins"},"فعّل القفل":{"en":"Enable the lock","fr":"Activer le verrouillage"},"فواكه":{"en":"Fruits","fr":"Fruits"},"في":{"en":"in","fr":"dans"},"في المخزون:":{"en":"In stock:","fr":"En stock :"},"قطع غيار سيارات":{"en":"Car spare parts","fr":"Pièces de rechange auto"},"قلّب على نوع المحل…":{"en":"Search shop type…","fr":"Rechercher un type de magasin…"},"قهوة":{"en":"Coffee","fr":"Café"},"كابلات وشواحن":{"en":"Cables and chargers","fr":"Câbles et chargeurs"},"كاينة نسخة جديدة":{"en":"A new version is available","fr":"Une nouvelle version est disponible"},"كاينة نسخة جديدة:":{"en":"New version available:","fr":"Nouvelle version disponible :"},"كرتونة":{"en":"Carton","fr":"Carton"},"كلشي في بلاصة وحدة":{"en":"Everything in one place","fr":"Tout en un seul endroit"},"كمية الإرجاع — كتب الرقم نيشان":{"en":"Return quantity — type the number directly","fr":"Quantité retournée — saisissez le nombre directement"},"كمّل هاد السلة":{"en":"Complete this basket","fr":"Terminer ce panier"},"كيس":{"en":"Bag","fr":"Sac"},"كيلو":{"en":"Kilo","fr":"Kilo"},"لوازم أطفال":{"en":"Children's supplies","fr":"Articles pour enfants"},"ما عليه والو":{"en":"Owes nothing","fr":"Il ne doit rien"},"ما قلبنا حتى مرة بعد":{"en":"Not checked yet","fr":"Pas encore vérifié"},"ما كاينة حتى حركة فهاد الفترة":{"en":"No activity in this period","fr":"Aucun mouvement pendant cette période"},"ما مسجلش":{"en":"Not registered","fr":"Non enregistré"},"ما مفعّلش":{"en":"Not enabled","fr":"Non activé"},"مبيعات آخر 7 أيام":{"en":"Sales of the last 7 days","fr":"Ventes des 7 derniers jours"},"مثال: حمزة":{"en":"Example: Hamza","fr":"Exemple : Hamza"},"مجمدات":{"en":"Frozen foods","fr":"Produits surgelés"},"مخلّص":{"en":"Paid","fr":"Payé"},"ملابس":{"en":"Clothes","fr":"Vêtements"},"ملابس تقليدية":{"en":"Traditional clothing","fr":"Vêtements traditionnels"},"ملابس نسائية":{"en":"Women's clothing","fr":"Vêtements pour femmes"},"ملابس وأحذية وحقائب":{"en":"Clothes, shoes and bags","fr":"Vêtements, chaussures et sacs"},"منتوج. رقّي الخطة باش تزيد منتوجات آخرين.":{"en":"product. Upgrade your plan to add more products.","fr":"produit. Passez à un forfait supérieur pour ajouter d'autres produits."},"موزع الأطلس — الدار البيضاء":{"en":"Atlas Distributor — Casablanca","fr":"Distributeur Atlas — Casablanca"},"نظافة شخصية":{"en":"Personal hygiene","fr":"Hygiène personnelle"},"نقص":{"en":"Shortage","fr":"Manque"},"نقل السلعة":{"en":"Transporting goods","fr":"Transport de marchandise"},"هادي نسخة قديمة بلا تشفير — من بعد الاسترجاع دير نسخة جديدة مشفّرة.":{"en":"This is an old unencrypted backup — after restoring, create a new encrypted backup.","fr":"C'est une ancienne sauvegarde sans chiffrement — après la restauration, créez une nouvelle sauvegarde chiffrée."},"هدايا":{"en":"Gifts","fr":"Cadeaux"},"هواتف وأجهزة وإكسسوارات":{"en":"Phones, devices and accessories","fr":"Téléphones, appareils et accessoires"},"واتساب":{"en":"WhatsApp","fr":"WhatsApp"},"وصل بيع":{"en":"Sales receipt","fr":"Reçu de vente"},"وصلتي لحد خطتك":{"en":"You've reached your plan limit","fr":"Vous avez atteint la limite de votre forfait"},"الفحص كيجيب غير رقم آخر نسخة من الموقع الرسمي — معلومات الحانوت والزبناء ما كتخرجش من تلفونك.":{"fr":"La vérification récupère seulement le numéro de la dernière version depuis le site officiel — les informations de votre boutique et de vos clients ne quittent pas votre téléphone.","en":"The check only fetches the latest version number from the official site — your shop and customer information never leaves your phone."},"حالة الاتصال":{"fr":"État de la connexion","en":"Connection status"},"التنقل الرئيسي":{"fr":"Navigation principale","en":"Main navigation"},"قفل التطبيق":{"fr":"Verrouiller l'application","en":"Lock the app"},"حانوتك في جيبك":{"fr":"Votre boutique en poche","en":"Your shop in your pocket"},"آخر مرة قلبنا:":{"fr":"Dernière vérification :","en":"Last checked:"},"متصل":{"fr":"En ligne","en":"Online"},"بلا أنترنت — خدام عادي":{"fr":"Hors ligne — ça marche quand même","en":"Offline — still working"}};
+const LANG_KEY = 'hanouti:lang';
+let LANG = (() => {
+  try { const s = localStorage.getItem(LANG_KEY); if (['ar','fr','en'].includes(s)) return s; } catch {}
+  const n = String((typeof navigator !== 'undefined' && navigator.language) || 'ar').slice(0,2).toLowerCase();
+  return ['fr','en'].includes(n) ? n : 'ar';
+})();
+const appName = () => LANG === 'ar' ? 'حانوتي' : 'Hanouti';
+const langLocale = () => LANG === 'fr' ? 'fr-MA' : LANG === 'en' ? 'en-GB' : 'ar-MA';
+let _printArabic = false;
+const arabicPrint = (fn) => { _printArabic = true; try { return fn(); } finally { _printArabic = false; } };
+let _i18nRx = null;
+function i18nRegex() {
+  if (_i18nRx && _i18nRx.lang === LANG) return _i18nRx.rx;
+  const keys = Object.keys(I18N).filter(k => k.length >= 4 && I18N[k][LANG])
+    .sort((a,b) => b.length - a.length)
+    .map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const rx = keys.length ? new RegExp(keys.join('|'), 'g') : null;
+  _i18nRx = {lang: LANG, rx};
+  return rx;
+}
+function translateText(s, exact = true) {
+  if (LANG === 'ar' || !s || !/[\u0600-\u06FF]/.test(s)) return s;
+  const lead = /^\s/.test(s) ? ' ' : '', trail = /\s$/.test(s) ? ' ' : '';
+  const collapsed = String(s).replace(/\s+/g, ' ').trim();
+  if (exact && I18N[collapsed] && I18N[collapsed][LANG]) return lead + I18N[collapsed][LANG] + trail;
+  const rx = i18nRegex();
+  const out = rx ? collapsed.replace(rx, m => (I18N[m] && I18N[m][LANG]) || m) : collapsed;
+  return lead + out + trail;
+}
+function translateDom(root) {
+  if (LANG === 'ar' || !root || typeof document === 'undefined' ||
+      !document.createTreeWalker || typeof NodeFilter === 'undefined') return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = []; let n;
+  while ((n = walker.nextNode())) nodes.push(n);
+  for (const node of nodes) {
+    const p = node.parentElement;
+    if (!p || !/[\u0600-\u06FF]/.test(node.nodeValue)) continue;
+    if (p.closest && p.closest('script,style,textarea,#printRoot,[data-no-i18n]')) continue;
+    /* عناوين الصفوف فيها أسماء التاجر: غير عبارات الواجهة الطويلة، بلا تطابق كامل */
+    const inRowTitle = !!(p.closest && p.closest('.row-title'));
+    const next = translateText(node.nodeValue, !inRowTitle);
+    if (next !== node.nodeValue) node.nodeValue = next;
+  }
+  if (root.querySelectorAll) root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el => {
+    if (el.closest && el.closest('#printRoot,[data-no-i18n]')) return;
+    for (const a of ['placeholder','title','aria-label']) {
+      const v = el.getAttribute && el.getAttribute(a);
+      if (v && /[\u0600-\u06FF]/.test(v)) {
+        const next = translateText(v).trim();
+        if (next !== v) el.setAttribute(a, next);
+      }
+    }
+  });
+}
+function applyLang() {
+  if (typeof document === 'undefined') return;
+  if (document.documentElement) {
+    document.documentElement.lang = LANG;
+    document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr';
+  }
+  document.title = LANG === 'fr' ? 'Hanouti — votre boutique en poche'
+    : LANG === 'en' ? 'Hanouti — your shop in your pocket' : 'حانوتي — حانوتك في جيبك';
+  const bn = $('.brand-name'); if (bn) bn.textContent = appName();
+  const sn = $('.splash-name'); if (sn) sn.textContent = appName();
+  const ss = $('.splash-sub');
+  if (ss) ss.textContent = LANG === 'fr' ? 'Votre boutique en poche'
+    : LANG === 'en' ? 'Your shop in your pocket' : 'حانوتك في جيبك';
+  const lb = $('#lockBtn'); if (lb && lb.setAttribute) lb.setAttribute('aria-label', translateText('قفل التطبيق'));
+  const nav = $('#bottomNav'); if (nav && nav.setAttribute) nav.setAttribute('aria-label', translateText('التنقل الرئيسي'));
+  const nb = $('#netBadge'); if (nb && nb.setAttribute) nb.setAttribute('title', translateText('حالة الاتصال'));
+  if (document.body) translateDom(document.body);
+}
+function setLang(l) {
+  if (!['ar','fr','en'].includes(l)) return;
+  LANG = l; _i18nRx = null;
+  try { localStorage.setItem(LANG_KEY, l); } catch {}
+  applyLang();
+  if (typeof updateNetBadge === 'function') updateNetBadge();
+  if (typeof S !== 'undefined' && S) render();
+}
+const LANG_NAMES = {ar:'العربية', fr:'Français', en:'English'};
+function openLanguageSheet() {
+  openSheet('لغة التطبيق', `
+    <p class="muted" style="margin:0 0 16px;line-height:1.8">اختار اللغة اللي بغيتي</p>
+    <div class="lang-list">
+      ${['ar','fr','en'].map(l => `
+        <button class="lang-option ${LANG===l?'selected':''}" data-lang="${l}" aria-pressed="${LANG===l}">
+          <span class="lang-name" lang="${l}">${LANG_NAMES[l]}</span>
+          ${LANG===l ? `<span class="lang-check">${icon('check')}</span>` : ''}
+        </button>`).join('')}
+    </div>`, (root) => {
+    $$('[data-lang]', root).forEach(b => b.onclick = () => { closeSheet(); setLang(b.dataset.lang); });
+  });
+}
+/* أي محتوى جديد كيترسم (بحث، أوراق، تنبيهات) كيترجم بوحدو */
+if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.body) {
+  let queued = false;
+  new MutationObserver(() => {
+    if (LANG === 'ar' || queued) return;
+    queued = true;
+    queueMicrotask(() => { queued = false; translateDom(document.body); });
+  }).observe(document.body, {childList: true, subtree: true});
+}
+
+/* ---------- تحديث التطبيق ----------
+   النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
+   في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
+   الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
+const APP_VERSION = {web: 47, apk: 49};
+const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
+const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
+const UPDATE_APK_URL = UPDATE_BASE + 'hanouti.apk';
+const UPDATE_PREFS_KEY = 'hanouti:update-prefs';
+const UPDATE_AUTO_THROTTLE = 6 * 60 * 60 * 1000;
+const isNativeApp = () => {
+  const c = typeof window !== 'undefined' ? window.Capacitor : null;
+  if (!c) return false;
+  if (typeof c.isNativePlatform === 'function') return !!c.isNativePlatform();
+  return !!(c.platform && c.platform !== 'web');
+};
+const currentAppVersion = () => isNativeApp() ? APP_VERSION.apk : APP_VERSION.web;
+function updatePrefs() {
+  try {
+    const p = JSON.parse(localStorage.getItem(UPDATE_PREFS_KEY) || 'null');
+    if (p && typeof p === 'object') return {auto: p.auto !== false,
+      lastCheck: Number(p.lastCheck) || 0, lastAvailable: Number(p.lastAvailable) || 0,
+      dismissed: Number(p.dismissed) || 0};
+  } catch {}
+  return {auto: true, lastCheck: 0, lastAvailable: 0, dismissed: 0};
+}
+function saveUpdatePrefs(p) { try { localStorage.setItem(UPDATE_PREFS_KEY, JSON.stringify(p)); } catch {} }
+function parseUpdateManifest(m) {
+  if (!m || typeof m !== 'object') return null;
+  const web = Math.floor(Number(m.webVersion)), apk = Math.floor(Number(m.apkVersion));
+  if (!(web > 0) || !(apk > 0)) return null;
+  const apkUrl = (typeof m.apkUrl === 'string' && m.apkUrl.startsWith(UPDATE_BASE))
+    ? m.apkUrl : UPDATE_APK_URL;
+  return {webVersion: web, apkVersion: apk, apkUrl,
+    notes: typeof m.notes === 'string' ? m.notes.slice(0, 300) : ''};
+}
+const manifestLatest = (m, native) => native ? m.apkVersion : m.webVersion;
+const updateIsNewer = (m, current, native) => !!m && manifestLatest(m, native) > current;
+let updateState = {status: 'idle', latest: null, manifest: null, checking: false};
+function syncUpdateStateFromPrefs() {
+  const p = updatePrefs();
+  if (updateState.status === 'idle' && p.lastAvailable > currentAppVersion()) {
+    updateState = {...updateState, status: 'available', latest: p.lastAvailable};
+  }
+  return p;
+}
+async function checkForUpdate(manual = false) {
+  if (updateState.checking) return updateState;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    updateState = {...updateState, status: 'offline'};
+    if (manual && UI.route === 'update') render();
+    return updateState;
+  }
+  updateState = {...updateState, checking: true, status: 'checking'};
+  if (manual && UI.route === 'update') render();
+  try {
+    const res = await fetch(UPDATE_MANIFEST_URL, {cache: 'no-store'});
+    if (!res || !res.ok) throw new Error('http ' + (res && res.status));
+    const manifest = parseUpdateManifest(await res.json());
+    if (!manifest) throw new Error('bad manifest');
+    const latest = manifestLatest(manifest, isNativeApp());
+    const newer = latest > currentAppVersion();
+    const p = updatePrefs();
+    p.lastCheck = Date.now();
+    p.lastAvailable = newer ? latest : 0;
+    saveUpdatePrefs(p);
+    updateState = {status: newer ? 'available' : 'uptodate', latest, manifest, checking: false};
+    if (newer && !manual && p.dismissed < latest) showUpdateBanner(latest);
+  } catch {
+    updateState = {...updateState, checking: false,
+      status: (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : 'error'};
+  }
+  if (UI.route === 'update' || UI.route === 'more') render();
+  return updateState;
+}
+function maybeAutoUpdateCheck() {
+  const p = syncUpdateStateFromPrefs();
+  if (p.lastAvailable > currentAppVersion() && p.dismissed < p.lastAvailable)
+    showUpdateBanner(p.lastAvailable);
+  if (!p.auto) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  if (Date.now() - p.lastCheck < UPDATE_AUTO_THROTTLE) return;
+  checkForUpdate(false);
+}
+function hideUpdateBanner() { const b = $('#updateBanner'); if (b) b.remove(); }
+function showUpdateBanner(latest) {
+  if (typeof document === 'undefined' || !document.body || !document.createElement) return;
+  hideUpdateBanner();
+  const b = document.createElement('div');
+  b.id = 'updateBanner'; b.className = 'update-banner'; if (b.setAttribute) b.setAttribute('role', 'status');
+  b.innerHTML = `<span class="ub-ic">${icon('refresh')}</span>
+    <span class="ub-main"><b>كاينة نسخة جديدة من حانوتي</b>
+      <span class="ub-sub">النسخة <span class="num">${latest}</span> — ضغط باش تحدّث</span></span>
+    <button class="btn btn-amber btn-sm" id="ubGo">شوف التحديث</button>
+    <button class="ub-later" id="ubLater">من بعد</button>`;
+  document.body.appendChild(b);
+  translateDom(b);
+  $('#ubGo', b).onclick = () => { hideUpdateBanner(); go('update'); };
+  $('#ubLater', b).onclick = () => {
+    const p = updatePrefs(); p.dismissed = latest; saveUpdatePrefs(p); hideUpdateBanner();
+  };
+}
+function applyUpdate() {
+  if (isNativeApp()) {
+    const url = (updateState.manifest && updateState.manifest.apkUrl) || UPDATE_APK_URL;
+    const opened = window.open(url, '_system');
+    if (!opened) location.href = url;
+    return;
+  }
+  const reload = () => location.reload();
+  if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+    navigator.serviceWorker.getRegistration()
+      .then(r => r && r.update()).catch(() => {}).finally(reload);
+  } else reload();
+}
+function viewUpdate(el) {
+  const p = syncUpdateStateFromPrefs();
+  const cur = currentAppVersion();
+  const st = updateState;
+  const statusHtml = st.status === 'checking'
+    ? `<span class="badge teal">${icon('refresh')} كنقلّبو على تحديث…</span>`
+    : st.status === 'available'
+    ? `<span class="badge amber">${icon('sparkle')} كاينة نسخة جديدة: <span class="num">${st.latest}</span></span>`
+    : st.status === 'uptodate'
+    ? `<span class="badge green">${icon('check')} راك في آخر نسخة</span>`
+    : st.status === 'offline'
+    ? `<span class="badge grey">${icon('alert')} ما كاينش أنترنت دابا — عاود المحاولة ملي يرجع</span>`
+    : st.status === 'error'
+    ? `<span class="badge red">${icon('alert')} ما قدرناش نقلّبو على التحديث دابا — عاود المحاولة من بعد</span>`
+    : '';
+  el.innerHTML = `
+    <div class="page-head"><div><div class="page-title">تحديث التطبيق</div>
+      <div class="page-sub">النسخة الحالية <span class="num">${cur}</span></div></div></div>
+    <div class="card update-card">
+      <div class="update-version"><span class="uv-ic">${icon('refresh')}</span>
+        <div><div class="uv-num num">${cur}</div>
+        <div class="tiny">النسخة الحالية</div></div>
+        <span class="uv-status">${statusHtml}</span></div>
+      ${st.status === 'available' ? `
+      <button class="btn btn-amber btn-block" id="updApply">${icon('download')}
+        ${isNativeApp() ? 'نزّل النسخة الجديدة' : 'حدّث دابا'}</button>
+      <div class="hint" style="margin-top:10px">${isNativeApp()
+        ? 'أندرويد غادي يطلب منك تأكد التثبيت، والمعلومات ديالك غادي تبقى كيفما هي'
+        : 'التحديث غادي يعاود يفتح التطبيق بالنسخة الجديدة، والمعلومات ديالك غادي تبقى كيفما هي'}</div>` : ''}
+      <button class="btn ${st.status === 'available' ? 'btn-ghost' : 'btn-primary'} btn-block"
+        id="updCheck" ${st.checking ? 'disabled' : ''} style="margin-top:12px">${icon('search')}
+        ${st.checking ? 'كنقلّبو على تحديث…' : 'قلّب على تحديث دابا'}</button>
+      <div class="tiny" style="margin-top:12px">آخر مرة قلبنا:
+        ${p.lastCheck ? `${fmtDate(p.lastCheck)} · ${fmtTime(p.lastCheck)}` : 'ما قلبنا حتى مرة بعد'}</div>
+    </div>
+    <div class="card">
+      <div class="toggle-row">
+        <div class="row-main"><b>التحديث التلقائي</b>
+          <div class="tiny">ملي تكون نسخة جديدة غادي نعلموك هنا</div></div>
+        <label class="switch"><input type="checkbox" id="updAuto" ${p.auto ? 'checked' : ''}
+          aria-label="التحديث التلقائي"><span class="track"></span></label>
+      </div>
+    </div>
+    <div class="info-box" style="margin-top:16px">${icon('shield')}
+      <span>الفحص كيجيب غير رقم آخر نسخة من الموقع الرسمي — معلومات الحانوت والزبناء ما كتخرجش من تلفونك.</span></div>`;
+  $('#updCheck', el).onclick = () => checkForUpdate(true);
+  const applyBtn = $('#updApply', el);
+  if (applyBtn) applyBtn.onclick = applyUpdate;
+  $('#updAuto', el).onchange = (e) => {
+    const prefs = updatePrefs(); prefs.auto = !!e.target.checked; saveUpdatePrefs(prefs);
+    toast(prefs.auto ? 'التحديث التلقائي خدام' : 'التحديث التلقائي واقف');
+  };
+}
+applyLang();
+
 
 
 /* ---------- شنو كتبيع؟ أنواع المحلات وأصنافها ----------
@@ -969,7 +1257,7 @@ const NAV = [
   {route:'more', label:'المزيد', ic:'more'}
 ];
 const NAV_PARENT = {purchase:'more', adjust:'more', reports:'more', archive:'more',
-  labels:'more', plans:'more', settings:'more', product:'products', customer:'customers'};
+  labels:'more', plans:'more', settings:'more', update:'more', product:'products', customer:'customers'};
 function renderNav() {
   const active = NAV_PARENT[UI.route] || UI.route;
   const low = new Set([...lowStock(), ...expiringSoon()].map(p=>p.id)).size;
@@ -989,7 +1277,7 @@ function renderNav() {
    يبقاو في نفس البلاصة، وآخر صفحة محفوظة محلياً لإعادة فتح التطبيق بلا hash.
    الأوراق المنبثقة (تفاصيل منتوج/زبون…) ما كترجعش — غير الصفحة وحالة الفلاتر. */
 const ROUTES = ['home','products','sell','customers','more','purchase','adjust',
-  'reports','archive','labels','plans','settings'];
+  'reports','archive','labels','plans','settings','update'];
 const LAST_ROUTE_KEY = 'hanouti:last-route';
 const CART_KEY = 'hanouti:cart-session';
 let restoreScrollY = null;
@@ -1105,14 +1393,16 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); inst
 function render() {
   const viewEl = $('#view');
   viewEl.style.animation = 'none'; void viewEl.offsetWidth; viewEl.style.animation = '';
-  $('#shopNameLabel').textContent = S.settings.shopName || 'حانوتي';
+  $('#shopNameLabel').textContent = (!S.settings.shopName || S.settings.shopName === 'حانوتي')
+    ? appName() : S.settings.shopName;
   $('#lockBtn').hidden = !S.settings.pinHash;
   $('#lockBtn').innerHTML = icon('lock');
   renderNav();
   const views = {home:viewHome, products:viewProducts, sell:viewSell, customers:viewCustomers,
     more:viewMore, purchase:viewPurchase, adjust:viewAdjust, reports:viewReports,
-    archive:viewArchive, labels:viewLabels, plans:viewPlans, settings:viewSettings};
+    archive:viewArchive, labels:viewLabels, plans:viewPlans, settings:viewSettings, update:viewUpdate};
   (views[UI.route] || viewHome)($('#view'));
+  translateDom(document.body);
   animateNumbers($('#view'));
   bindSelectableCards($('#view'));
   persistCart();
@@ -2108,7 +2398,7 @@ function openReceipt(saleId) {
       S.settings.receiptPrintSize = b.dataset.rcsize; save();
       $$('#rcSize button',root).forEach(x=>x.classList.toggle('active', x===b));
     });
-    $('#rcPrint',root).onclick = () => printHtml(receiptPrintHtml(s), 'receipt-' + receiptPrintSize());
+    $('#rcPrint',root).onclick = () => printHtml(arabicPrint(() => receiptPrintHtml(s)), 'receipt-' + receiptPrintSize());
     const done = $('#rcDone',root); if (done) done.onclick = closeSheet;
   });
 }
@@ -2484,10 +2774,19 @@ function viewMore(el) {
     <div class="menu-list">
       ${item('plans','crown','الاشتراك',`الخطة الحالية: ${plan.name} — ${plan.price} درهم/شهر`)}
       ${item('settings','gear','الإعدادات والأمان','اسم الحانوت، قفل PIN، النسخ الاحتياطي')}
+      ${item('update','refresh','تحديث التطبيق',
+        `النسخة ${currentAppVersion()} · ${updatePrefs().auto ? 'التحديث التلقائي خدام' : 'التحديث التلقائي واقف'}`,
+        updateState.status === 'available' || updatePrefs().lastAvailable > currentAppVersion()
+          ? '<span class="badge amber">كاينة نسخة جديدة</span>' : '')}
+      <button class="menu-item" id="moreLang"><span class="mic">${icon('globe')}</span>
+        <span>لغة التطبيق<div class="tiny">${LANG_NAMES[LANG]}</div></span>
+        <span class="chev">${icon('chev')}</span></button>
     </div>
     <div class="info-box" style="margin-top:16px">${icon('shield')}
       <span>معلوماتك ومعلومات زبنائك كيبقاو غير في هاد التلفون. التطبيق كيخدم بلا أنترنت وما كيصيفط والو لأي بلاصة.</span></div>`;
   bindGo(el);
+  const langBtn = $('#moreLang', el);
+  if (langBtn) langBtn.onclick = openLanguageSheet;
 }
 
 
@@ -2925,7 +3224,7 @@ function openDayClose(key='today') {
         href="https://wa.me/?text=${encodeURIComponent(dayCloseText(key))}">${icon('whatsapp')} شارك الملخص في واتساب</a>`}
     </div>
     <div class="muted small" style="margin-top:10px;text-align:center;line-height:1.7">غادي يتحل واتساب وتختار شكون تصيفط ليه (راسك، شريكك ولا المحاسب)</div>`, (root) => {
-    $('#dcPrint',root).onclick = () => printHtml(dayClosePrintHtml(key));
+    $('#dcPrint',root).onclick = () => printHtml(arabicPrint(() => dayClosePrintHtml(key)));
   });
 }
 
@@ -3949,7 +4248,7 @@ function showAuth() {
   el.innerHTML = `
     <div class="auth-card">
       <img src="icons/icon-512.png" alt="" class="auth-logo">
-      <div class="auth-title">حانوتي</div>
+      <div class="auth-title">${appName()}</div>
       <div class="auth-sub">حانوتك في جيبك — سجّل الدخول باش تبدا</div>
       <div id="authBody"></div>
       <div class="auth-note">${icon('shield')}<span>معلوماتك ومعلومات زبنائك كيبقاو في تلفونك، والتطبيق كيخدم بلا أنترنت.</span></div>
@@ -4125,7 +4424,7 @@ function showLock() {
   let entered = '';
   el.innerHTML = `
     <img src="icons/icon-512.png" alt="">
-    <div style="font-size:1.6rem;font-weight:900">حانوتي</div>
+    <div style="font-size:1.6rem;font-weight:900">${appName()}</div>
     <div style="color:#bfe3da">دخّل الرمز باش تفتح ${esc(S.settings.shopName)}</div>
     <div class="pin-dots" id="pinDots">${[0,1,2,3].map(()=>'<span class="pin-dot"></span>').join('')}</div>
     <div id="lockMsg" style="color:#ffd9a8;min-height:1.4em;font-size:.9rem"></div>
@@ -4252,7 +4551,7 @@ async function init() {
   setupAutoLock();
   $('#lockBtn').onclick = () => { if (S.settings.pinHash) showLock(); };
   updateNetBadge();
-  window.addEventListener('online', updateNetBadge);
+  window.addEventListener('online', () => { updateNetBadge(); maybeAutoUpdateCheck(); });
   window.addEventListener('offline', updateNetBadge);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
@@ -4264,5 +4563,6 @@ async function init() {
   else if (gate === 'pending') showRecoveryAckPending();
   else { render(); if (!S.meta.onboarded) setTimeout(openOnboarding, 900); }
   setTimeout(() => $('#splash')?.classList.add('hide'), 650);
+  setTimeout(maybeAutoUpdateCheck, 1800);
 }
 document.addEventListener('DOMContentLoaded', init);

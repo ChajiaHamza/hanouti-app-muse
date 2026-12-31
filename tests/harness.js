@@ -836,3 +836,14 @@ const syncOk=[
 ];
 syncOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' sync: '+n));
 if(syncOk.some(([,c])=>!c)) process.exitCode=1;
+
+const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8'));
+const updOk=[
+ ['version.json web 47 apk 49', ver.webVersion===47&&ver.apkVersion===49],
+ ['app version matches manifest', appSrc.includes('APP_VERSION = {web: 47, apk: 49}')],
+ ['update in More + auto check on open', appSrc.includes("item('update'")&&appSrc.includes('setTimeout(maybeAutoUpdateCheck')],
+ ['trilingual persisted RTL/LTR', appSrc.includes("localStorage.setItem(LANG_KEY")&&appSrc.includes("LANG === 'ar' ? 'rtl' : 'ltr'")],
+ ['app name Hanouti FR/EN', appSrc.includes("LANG === 'ar' ? 'حانوتي' : 'Hanouti'")],
+];
+updOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' update/i18n: '+n));
+if(updOk.some(([,c])=>!c)) process.exitCode=1;
