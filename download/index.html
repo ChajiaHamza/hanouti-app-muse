@@ -65,13 +65,17 @@ footer{text-align:center;padding:26px 20px 54px;color:var(--ink2);font-weight:70
 .hash{font-size:.72rem;word-break:break-all;direction:ltr;opacity:.75;max-width:640px;margin:10px auto 0}
 /* ===== Phone: hero + the 5 cards on one screen, cards always visible ===== */
 @media (max-width:719px){
-.hero{min-height:auto;padding:62px 18px 26px}
+.hero{min-height:auto;padding:76px 18px 18px}
 [dir="rtl"] .tag{margin-top:12px}
 .dl{margin-top:20px;gap:10px}
-.scroll{position:static;margin-top:14px}
-.logo{width:116px;height:116px}
+.scroll{position:static;margin-top:10px}
+.logo{width:108px;height:108px}
 .feats{grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px;padding:0 16px 14px}
-.feat{padding:10px;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:7px}
+.feat{padding:9px 10px;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:7px}
+@media (max-width:379px){
+.feats{gap:8px}
+.feat{padding:8px 8px}
+}
 .feat span{font-size:1.3rem;margin:0;line-height:1}
 .feat b{font-size:.8rem;line-height:1.3}
 }
