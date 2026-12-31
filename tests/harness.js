@@ -463,6 +463,11 @@ const cssOk=[
   ['label print name/code fit', /\.print-labels \.ql-name\{font-size:9\.5pt;min-height:2\.7em/.test(css) && /\.print-labels \.ql-code\{font-size:7pt;white-space:nowrap/.test(css)],
   ['labels print button clears bottom nav', css.includes('.labels-print-btn{margin-top:18px;margin-bottom:28px}')],
   ['row/quick amber press frame', /button\.row-item:active,\.quick-btn:active\{[^}]*var\(--amber-500\)/.test(css)],
+  ['receipt table fixed layout + name column widest', css.includes('.pdoc-receipt .pdoc-table{table-layout:fixed}') && css.includes('.pdoc-receipt .c-name{width:60%}')],
+  ['receipt 58 name/qty/total columns + compact nowrap', css.includes('.pdoc-receipt-58 .c-name{width:55%}') && css.includes('.pdoc-receipt-58 .c-val{width:30%}') && /\.pdoc-receipt td\.qty,\.pdoc-receipt td\.val[^}]*white-space:nowrap/.test(css)],
+  ['receipt item name max two lines', /\.receipt-item-name\{[^}]*-webkit-line-clamp:2/.test(css)],
+  ['receipt 58 smaller type overrides base', css.indexOf('.pdoc-receipt-58 .pdoc-table{font-size:.78rem}') > css.indexOf('.pdoc-receipt .pdoc-table{font-size:1.08rem}')],
+  ['receipt A4 fuller larger type', css.includes('.pdoc-receipt-a4 .pdoc-table{font-size:1.18rem') && css.includes('.pdoc-receipt-a4 .pdoc-logo{width:74px')],
   ['held card + nav badge styles', css.includes('.held-card{padding:16px}') && css.includes('.nav-badge.held-badge')],
 ];
 cssOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' css: '+n));

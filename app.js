@@ -1970,11 +1970,11 @@ function receiptPrintHtml(s, size) {
   size = size || receiptPrintSize();
   const c = s.customerId ? customerById(s.customerId) : null;
   const lines = s.items.map(l => { const q = l.qty - (l.returnedQty||0); return `<tr>
-      <td class="lbl" style="color:var(--ink);font-weight:700">${esc(l.name)}</td>
+      <td class="lbl" style="color:var(--ink);font-weight:700"><span class="receipt-item-name">${esc(l.name)}</span></td>
       <td class="qty num">×${fmt(q)}</td>${pMoneyCell(l.sell*q)}</tr>`; }).join('');
   return `<div class="pdoc pdoc-receipt ${size==='a4'?'pdoc-receipt-a4':size==='thermal58'?'pdoc-receipt-thermal pdoc-receipt-58':'pdoc-receipt-thermal pdoc-receipt-80'}" dir="rtl">
     ${printHeader(`وصل بيع <b>#${s.no}</b><br>${fmtDate(s.date)} · ${fmtTime(s.date)}${c ? `<br>الزبون: ${esc(c.name)}` : ''}`)}
-    <table class="pdoc-table" style="margin-top:14px">
+    <table class="pdoc-table" style="margin-top:14px"><colgroup><col class="c-name"><col class="c-qty"><col class="c-val"></colgroup>
       <tr><th>المنتوج</th><th class="qty">الكمية</th><th class="val">المجموع</th></tr>
       ${lines}
       ${s.discount > 0 ? `<tr><td class="lbl" colspan="2">قبل التخفيض</td>${pMoneyCell(saleSubtotal(s))}</tr>

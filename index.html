@@ -476,6 +476,43 @@ button.row-item:active{transform:scale(.985);border-color:var(--amber-500);
 .pdoc-receipt .pdoc-table td.qty{text-align:center;font-weight:800;white-space:nowrap;width:1%}
 .pdoc-receipt .pdoc-foot{flex-direction:column;align-items:center;text-align:center;gap:3px}
 
+/* إصلاح أعمدة الوصل: الاسم ياخد العرض، الكمية والمجموع مضغوطين بلا التفاف */
+.pdoc-receipt .pdoc-table{table-layout:fixed}
+.pdoc-receipt .c-name{width:60%}.pdoc-receipt .c-qty{width:14%}.pdoc-receipt .c-val{width:26%}
+.pdoc-receipt .receipt-item-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.4;overflow-wrap:break-word}
+.pdoc-receipt td.qty,.pdoc-receipt td.val,.pdoc-receipt th.qty,.pdoc-receipt th.val{white-space:nowrap}
+.pdoc-receipt-80{width:72mm;max-width:72mm}
+.pdoc-receipt-80 .pdoc-head{padding:14px 10px;gap:6px}
+.pdoc-receipt-80 .pdoc-logo{width:48px;height:48px}
+.pdoc-receipt-80 .pdoc-brand{font-size:1.25rem}
+.pdoc-receipt-80 .pdoc-table{font-size:.95rem}
+.pdoc-receipt-80 .pdoc-table td{padding:8px 4px}
+.pdoc-receipt-58{width:52mm;max-width:52mm;font-size:.78rem}
+.pdoc-receipt-58 .c-name{width:55%}.pdoc-receipt-58 .c-qty{width:15%}.pdoc-receipt-58 .c-val{width:30%}
+.pdoc-receipt-58 .pdoc-head{padding:10px 6px;gap:4px}
+.pdoc-receipt-58 .pdoc-logo{width:36px;height:36px}
+.pdoc-receipt-58 .pdoc-brand{font-size:.95rem}
+.pdoc-receipt-58 .pdoc-brand small{font-size:.68rem}
+.pdoc-receipt-58 .pdoc-head-meta{font-size:.7rem;line-height:1.55}
+.pdoc-receipt-58 .pdoc-table{font-size:.78rem}
+.pdoc-receipt-58 .pdoc-table td{padding:6px 2px}
+.pdoc-receipt-58 .pdoc-table th{padding:4px 2px;font-size:.66rem}
+.pdoc-receipt-58 td.qty,.pdoc-receipt-58 td.val{font-size:.76rem}
+.pdoc-receipt-58 .pdoc-table .val small{font-size:.68em}
+.pdoc-receipt-58 .pdoc-table tr.grand td{font-size:.95rem}
+.pdoc-receipt-58 .pdoc-foot{font-size:.7rem;margin-top:12px}
+.pdoc-receipt-a4{width:100%;max-width:190mm;font-size:1.18rem}
+.pdoc-receipt-a4 .c-name{width:68%}.pdoc-receipt-a4 .c-qty{width:12%}.pdoc-receipt-a4 .c-val{width:20%}
+.pdoc-receipt-a4 .pdoc-head{padding:26px 20px;gap:10px}
+.pdoc-receipt-a4 .pdoc-logo{width:74px;height:74px}
+.pdoc-receipt-a4 .pdoc-brand{font-size:1.75rem}
+.pdoc-receipt-a4 .pdoc-head-meta{font-size:1rem}
+.pdoc-receipt-a4 .pdoc-table{font-size:1.18rem;margin-top:22px!important}
+.pdoc-receipt-a4 .pdoc-table td{padding:14px 10px}
+.pdoc-receipt-a4 .pdoc-table th{padding:9px 10px;font-size:.92rem}
+.pdoc-receipt-a4 .pdoc-table tr.grand td{font-size:1.38rem}
+.pdoc-receipt-a4 .pdoc-foot{font-size:1rem;margin-top:34px;padding-top:18px}
+
 @page{size:A4;margin:12mm}
 @page receipt{size:80mm auto;margin:4mm}
 @page receipt58{size:58mm auto;margin:3mm}
@@ -4918,11 +4955,11 @@ function receiptPrintHtml(s, size) {
   size = size || receiptPrintSize();
   const c = s.customerId ? customerById(s.customerId) : null;
   const lines = s.items.map(l => { const q = l.qty - (l.returnedQty||0); return `<tr>
-      <td class="lbl" style="color:var(--ink);font-weight:700">${esc(l.name)}</td>
+      <td class="lbl" style="color:var(--ink);font-weight:700"><span class="receipt-item-name">${esc(l.name)}</span></td>
       <td class="qty num">×${fmt(q)}</td>${pMoneyCell(l.sell*q)}</tr>`; }).join('');
   return `<div class="pdoc pdoc-receipt ${size==='a4'?'pdoc-receipt-a4':size==='thermal58'?'pdoc-receipt-thermal pdoc-receipt-58':'pdoc-receipt-thermal pdoc-receipt-80'}" dir="rtl">
     ${printHeader(`وصل بيع <b>#${s.no}</b><br>${fmtDate(s.date)} · ${fmtTime(s.date)}${c ? `<br>الزبون: ${esc(c.name)}` : ''}`)}
-    <table class="pdoc-table" style="margin-top:14px">
+    <table class="pdoc-table" style="margin-top:14px"><colgroup><col class="c-name"><col class="c-qty"><col class="c-val"></colgroup>
       <tr><th>المنتوج</th><th class="qty">الكمية</th><th class="val">المجموع</th></tr>
       ${lines}
       ${s.discount > 0 ? `<tr><td class="lbl" colspan="2">قبل التخفيض</td>${pMoneyCell(saleSubtotal(s))}</tr>
