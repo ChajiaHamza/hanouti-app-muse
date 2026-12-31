@@ -769,6 +769,26 @@ const tests=`
     ok('shop type trigger shows selected', shopTypeTrigger('x','droguerie').includes('دروگري')&&shopTypeTrigger('x','droguerie').includes('data-value="droguerie"'));
     S=keep;
   }
+  // ترجمة FR/EN: سطر الاشتراك، سطر المزيد المركّب، وملاحظة الخصوصية
+  {
+    const subLine='الشهر الأول تجربة مجانية · الخلاص السنوي = 10 شهور عوض 12 · وقّف في أي وقت';
+    const privacy='الفحص كيجيب غير رقم آخر نسخة من الموقع الرسمي — معلومات الحانوت والزبناء ما كتخرجش من تلفونك.';
+    LANG='fr'; _i18nRx=null;
+    ok('FR subscription line translated', !/[\u0600-\u06FF]/.test(translateText(subLine)) && translateText(subLine).includes('essai gratuit'));
+    ok('FR more-menu plan composite translated', !/[\u0600-\u06FF]/.test(translateText('الخطة الحالية: الأساسية — 99 درهم/شهر')));
+    ok('FR plan names translated', translateText('الاحترافية')==='Professionnelle' && translateText('الأعمال')==='Entreprise');
+    ok('FR update privacy note translated', !/[\u0600-\u06FF]/.test(translateText(privacy)));
+    ok('FR no-download message translated', !/[\u0600-\u06FF]/.test(translateText('النسخة الجديدة موجودة، ولكن رابط التنزيل المباشر ما زال ما تنشرش — تواصل معنا باش توصلك النسخة الجديدة')));
+    LANG='en'; _i18nRx=null;
+    ok('EN subscription line translated', translateText(subLine).includes('free trial'));
+    ok('EN more-menu plan composite translated', !/[\u0600-\u06FF]/.test(translateText('الخطة الحالية: الاحترافية — 199 درهم/شهر')));
+    LANG='ar'; _i18nRx=null;
+    ok('AR untouched', translateText(subLine)===subLine);
+    ok('manifest empty apkUrl stays empty', parseUpdateManifest({webVersion:48,apkVersion:50,apkUrl:''}).apkUrl==='');
+    ok('manifest missing apkUrl stays empty', parseUpdateManifest({webVersion:48,apkVersion:50}).apkUrl==='');
+    ok('manifest foreign apkUrl rejected', parseUpdateManifest({webVersion:48,apkVersion:50,apkUrl:'https://evil.example/x.apk'}).apkUrl==='');
+    ok('manifest official apkUrl kept', parseUpdateManifest({webVersion:48,apkVersion:50,apkUrl:UPDATE_BASE+'hanouti.apk'}).apkUrl===UPDATE_BASE+'hanouti.apk');
+  }
   const failed=T.filter(t=>!t[1]);
   T.forEach(t=>console.log((t[1]?'PASS':'FAIL')+' '+t[0]));
   console.log(T.length+' assertions, '+failed.length+' failed');
@@ -807,6 +827,12 @@ const cssOk=[
   ['spring press feedback', css.includes('cubic-bezier(.34,1.56,.64,1)') && css.includes('.btn:active{transform:scale(.97)')],
   ['sheet spring slideUp', css.includes('.sheet{animation:slideUp .34s cubic-bezier(.32,1.25,.4,1)}')],
   ['view smooth transition', /\.view\{animation:viewIn \.3s/.test(css)],
+  ['view anim backwards (FAB not trapped by retained transform)', css.includes('.view{animation:viewIn .3s cubic-bezier(.2,.8,.25,1) backwards}') && !/\.view\{animation:viewIn[^}]*both/.test(css)],
+  ['switch inline-block 52x30 (not collapsed inline label)', /\.switch\{display:inline-block;position:relative;width:52px;height:30px/.test(css)],
+  ['switch knob RTL -22 / LTR +22', css.includes('.switch input:checked + .track::after{transform:translateX(-22px)}') && css.includes('[dir=ltr] .switch input:checked + .track::after{transform:translateX(22px)}')],
+  ['toggle row + update card layout', /\.toggle-row\{display:flex;align-items:center/.test(css) && /\.update-version\{display:flex;align-items:center/.test(css) && css.includes('.uv-status{margin-inline-start:auto')],
+  ['lang list vertical full-width options', /\.lang-list\{display:flex;flex-direction:column;gap:10px\}/.test(css) && /\.lang-option\{[^}]*width:100%[^}]*min-height:60px/.test(css)],
+  ['lang selected amber frame + teal tint + check', /\.lang-option\.selected\{[^}]*var\(--amber-500\)[^}]*background:var\(--teal-50\)/.test(css) && /\.lang-check\{[^}]*border-radius:50%/.test(css)],
   ['animated numbers tabular', css.includes('font-variant-numeric:tabular-nums')],
   ['reduced motion kills sheet/view anim', /prefers-reduced-motion[\s\S]*\.sheet[\s\S]*animation:none/.test(css)],
 ];
@@ -839,8 +865,11 @@ if(syncOk.some(([,c])=>!c)) process.exitCode=1;
 
 const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8'));
 const updOk=[
- ['version.json web 47 apk 49', ver.webVersion===47&&ver.apkVersion===49],
- ['app version matches manifest', appSrc.includes('APP_VERSION = {web: 47, apk: 49}')],
+ ['version.json web 48 apk 50', ver.webVersion===48&&ver.apkVersion===50],
+ ['app version matches manifest', appSrc.includes('APP_VERSION = {web: 48, apk: 50}')],
+ ['sw cache v48', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v48'")],
+ ['no fake apkUrl (empty until APK really hosted)', ver.apkUrl==='' && !appSrc.includes('hanouti.apk')],
+ ['applyUpdate guards missing apkUrl', appSrc.includes('if (!url)') && appSrc.includes('رابط التنزيل المباشر ما زال ما تنشرش')],
  ['update in More + auto check on open', appSrc.includes("item('update'")&&appSrc.includes('setTimeout(maybeAutoUpdateCheck')],
  ['trilingual persisted RTL/LTR', appSrc.includes("localStorage.setItem(LANG_KEY")&&appSrc.includes("LANG === 'ar' ? 'rtl' : 'ltr'")],
  ['app name Hanouti FR/EN', appSrc.includes("LANG === 'ar' ? 'حانوتي' : 'Hanouti'")],
