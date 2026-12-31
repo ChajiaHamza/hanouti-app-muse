@@ -30,8 +30,8 @@
    أما المحتوى (صفوف الزبناء/المنتوجات/الأرشيف، الأسماء، الهواتف، المبالغ،
    نص البطاقات العادية والخانات) كيبقى قابل للتحديد والنسخ،
    وإلا تحدد شي نص، اللون ديال التطبيق ماشي الأزرق. */
-button:not(.row-item),.btn,.bottom-nav,.topbar,.stat-card,.hero-card,.hero-stat,.plan-card,.quick-btn,.chip,.splash{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-input,textarea,select,[contenteditable],.row-item .row-title,.row-item .row-sub,.row-item .row-amount{-webkit-user-select:text;user-select:text}
+button:not(.row-item),.btn,.bottom-nav,.topbar,.stat-card,.hero-stat,.plan-card,.quick-btn,.chip,.splash{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select,[contenteditable],.row-item .row-title,.row-item .row-sub,.row-item .row-amount,.hero-amount,.hero-label{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .row-item{-webkit-touch-callout:default}
 ::selection{background:var(--teal-800);color:#fff}
 input::selection,textarea::selection{background:var(--teal-800);color:#fff}

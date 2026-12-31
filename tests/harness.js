@@ -447,6 +447,34 @@ const tests=`
     ok('sell view has held box', elSell.innerHTML.includes('heldBox'));
     UI.cart=[]; UI.discountValue=''; UI.discountMode='amount'; S.heldCarts=[];
   }
+  // أمان الاستيراد: id مزوّر باقتباس ما يدخلش للـHTML والمراجع كتتبدل
+  {
+    const evil='x\" onmouseover=\"alert(1)';
+    const forged=JSON.parse(JSON.stringify(S));
+    forged.products[0].id=evil; forged.products[0].code='HNT-\"><svg onload=alert(1)>';
+    forged.products[0].photo='data:image/png;base64,AAA\" onerror=\"alert(1)';
+    forged.products[0].buy='1\" autofocus onfocus=\"alert(1)';
+    forged.customers[0].id=evil;
+    forged.sales[0].id=evil; forged.sales[0].customerId=evil;
+    forged.sales[0].items[0].productId=evil;
+    forged.heldCarts=[{id:evil,name:'t',items:[{productId:evil,qty:1,name:'n',sell:1}]}];
+    forged.expenses[0].id=evil;
+    const clean=normalizeState(forged);
+    const IDOK=/^[A-Za-z0-9_-]{1,64}$/;
+    ok('forged ids regenerated everywhere', [clean.products[0],clean.customers[0],clean.sales[0],
+      clean.heldCarts[0],clean.expenses[0]].every(r=>IDOK.test(r.id)&&r.id!==evil));
+    ok('forged refs remapped to new ids', clean.sales[0].customerId===clean.customers[0].id &&
+      clean.sales[0].items[0].productId===clean.products[0].id &&
+      clean.heldCarts[0].items[0].productId===clean.products[0].id);
+    ok('forged code/photo/number sanitized', /^[A-Za-z0-9-]{1,32}$/.test(clean.products[0].code) &&
+      clean.products[0].photo===null && clean.products[0].buy===0);
+    const keep=S; S=clean;
+    const elHome=makeElStub(); viewHome(elHome);
+    const elSell2=makeElStub(); viewSell(elSell2);
+    ok('rendered html has no injected handler', !elHome.innerHTML.includes('onmouseover') &&
+      !elSell2.innerHTML.includes('onmouseover') && !elHome.innerHTML.includes('<svg onload'));
+    S=keep;
+  }
   const failed=T.filter(t=>!t[1]);
   T.forEach(t=>console.log((t[1]?'PASS':'FAIL')+' '+t[0]));
   console.log(T.length+' assertions, '+failed.length+' failed');
@@ -459,8 +487,8 @@ const css=fs.readFileSync(path.join(__dirname,'..','styles.css'),'utf8');
 const cssOk=[
   ['no tap highlight', css.includes('-webkit-tap-highlight-color:transparent')],
   ['body text copyable (no global block)', !/body\{[^}]*user-select:none/.test(css)],
-  ['chrome not selectable (buttons/nav/stat/hero/plan)', /button:not\(\.row-item\),\.btn,\.bottom-nav,\.topbar,\.stat-card,\.hero-card,\.hero-stat,\.plan-card[^}]*user-select:none[^}]*-webkit-touch-callout:none/.test(css)],
-  ['row content copyable (name/phone/amount)', /\.row-item \.row-title,\.row-item \.row-sub,\.row-item \.row-amount\{[^}]*user-select:text/.test(css)],
+  ['chrome not selectable (buttons/nav/stat/hero/plan)', /button:not\(\.row-item\),\.btn,\.bottom-nav,\.topbar,\.stat-card,\.hero-stat,\.plan-card[^}]*user-select:none[^}]*-webkit-touch-callout:none/.test(css)],
+  ['row content copyable (name/phone/amount)', /\.row-item \.row-title,\.row-item \.row-sub,\.row-item \.row-amount,\.hero-amount,\.hero-label\{[^}]*user-select:text/.test(css)],
   ['inputs stay selectable', /input,textarea,select,\[contenteditable\][^}]*user-select:text/.test(css)],
   ['selection in app colors', css.includes('::selection{background:var(--teal-800)')],
   ['selected stat card frame+lift', /\.stat-card\.selected\{[^}]*inset 0 0 0 2px var\(--amber-500\)[^}]*translateY\(-3px\)/.test(css)],
@@ -478,6 +506,7 @@ const cssOk=[
   ['receipt item name max two lines', /\.receipt-item-name\{[^}]*-webkit-line-clamp:2/.test(css)],
   ['receipt 58 smaller type overrides base', css.indexOf('.pdoc-receipt-58 .pdoc-table{font-size:.78rem}') > css.indexOf('.pdoc-receipt .pdoc-table{font-size:1.08rem}')],
   ['receipt A4 fuller larger type', css.includes('.pdoc-receipt-a4 .pdoc-table{font-size:1.18rem') && css.includes('.pdoc-receipt-a4 .pdoc-logo{width:74px')],
+  ['dashboard big amount copyable', /\.hero-amount,\.hero-label\{[^}]*user-select:text/.test(css) && !/\.hero-card[^}]*user-select:none/.test(css)],
   ['held card + nav badge styles', css.includes('.held-card{padding:16px}') && css.includes('.nav-badge.held-badge')],
 ];
 cssOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' css: '+n));

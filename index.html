@@ -44,8 +44,8 @@
    أما المحتوى (صفوف الزبناء/المنتوجات/الأرشيف، الأسماء، الهواتف، المبالغ،
    نص البطاقات العادية والخانات) كيبقى قابل للتحديد والنسخ،
    وإلا تحدد شي نص، اللون ديال التطبيق ماشي الأزرق. */
-button:not(.row-item),.btn,.bottom-nav,.topbar,.stat-card,.hero-card,.hero-stat,.plan-card,.quick-btn,.chip,.splash{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-input,textarea,select,[contenteditable],.row-item .row-title,.row-item .row-sub,.row-item .row-amount{-webkit-user-select:text;user-select:text}
+button:not(.row-item),.btn,.bottom-nav,.topbar,.stat-card,.hero-stat,.plan-card,.quick-btn,.chip,.splash{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select,[contenteditable],.row-item .row-title,.row-item .row-sub,.row-item .row-amount,.hero-amount,.hero-label{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .row-item{-webkit-touch-callout:default}
 ::selection{background:var(--teal-800);color:#fff}
 input::selection,textarea::selection{background:var(--teal-800);color:#fff}
@@ -3391,6 +3391,67 @@ function normalizeState(state) {
     if (p && p.barcode === undefined) p.barcode = '';
     if (p && p.expiry === undefined) p.expiry = null;
   }
+  /* أمان الاستيراد: أي id جاي من ملف نسخة خاصو يكون صالح، وإلا كيتولّد جديد
+     وكتتبدل المراجع ليه — id مزوّر فيه اقتباس ما يدخلش للـHTML أبداً */
+  const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+  const CODE_RE = /^[A-Za-z0-9-]{1,32}$/;
+  const NUM_FIELDS = ['buy','sell','qty','threshold','total','paid','subtotal','discount',
+    'amount','delta','no','saleNo','returnedTotal','returnedQty','expiry','date','createdAt','updatedAt'];
+  const remapIds = (list) => {
+    const map = new Map(), seen = new Set();
+    const clean = list.filter(r => r && typeof r === 'object' && !Array.isArray(r));
+    for (const r of clean) {
+      const oldId = typeof r.id === 'string' ? r.id : null;
+      if (!oldId || !ID_RE.test(oldId) || seen.has(oldId)) r.id = uid();
+      seen.add(r.id);
+      if (oldId && oldId !== r.id && !map.has(oldId)) map.set(oldId, r.id);
+      for (const f of NUM_FIELDS) if (r[f] !== undefined && r[f] !== null)
+        r[f] = Number.isFinite(Number(r[f])) ? Number(r[f]) : 0;
+      if (Array.isArray(r.items)) for (const l of r.items) {
+        if (!l || typeof l !== 'object') continue;
+        for (const f of NUM_FIELDS) if (l[f] !== undefined && l[f] !== null)
+          l[f] = Number.isFinite(Number(l[f])) ? Number(l[f]) : 0;
+        if (l.code !== undefined && !CODE_RE.test(String(l.code))) l.code = '';
+      }
+    }
+    return {clean, map};
+  };
+  const prodIds = remapIds(out.products); out.products = prodIds.clean;
+  const custIds = remapIds(out.customers); out.customers = custIds.clean;
+  const saleIds = remapIds(out.sales); out.sales = saleIds.clean;
+  for (const k of ['purchases','adjustments','payments','expenses','returns','supplierPayments','heldCarts'])
+    out[k] = remapIds(out[k]).clean;
+  const remapRef = (map, v) => (typeof v === 'string' && map.has(v)) ? map.get(v)
+    : (typeof v === 'string' && ID_RE.test(v) ? v : null);
+  for (const sale of out.sales) {
+    sale.customerId = remapRef(custIds.map, sale.customerId);
+    if (Array.isArray(sale.items)) for (const l of sale.items)
+      if (l && typeof l === 'object') l.productId = remapRef(prodIds.map, l.productId);
+  }
+  for (const pu of out.purchases)
+    if (Array.isArray(pu.items)) for (const l of pu.items)
+      if (l && typeof l === 'object') l.productId = remapRef(prodIds.map, l.productId);
+  for (const adj of out.adjustments) adj.productId = remapRef(prodIds.map, adj.productId);
+  for (const pay of out.payments) pay.customerId = remapRef(custIds.map, pay.customerId);
+  for (const ret of out.returns) {
+    ret.saleId = remapRef(saleIds.map, ret.saleId);
+    ret.customerId = remapRef(custIds.map, ret.customerId);
+  }
+  for (const h of out.heldCarts)
+    if (Array.isArray(h.items)) for (const l of h.items)
+      if (l && typeof l === 'object') l.productId = remapRef(prodIds.map, l.productId);
+  /* أكواد المنتوجات والصور: غير صيغ آمنة */
+  out.meta.usedCodes = out.meta.usedCodes.filter(c => typeof c === 'string' && CODE_RE.test(c));
+  for (const p of out.products) {
+    if (!CODE_RE.test(String(p.code || ''))) p.code = 'HNT-' + uid().toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6).padEnd(6,'X');
+    if (!out.meta.usedCodes.includes(p.code)) out.meta.usedCodes.push(p.code);
+    if (p.photo && !/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(String(p.photo))) p.photo = null;
+    if (p.photoRef !== undefined && !/^[A-Za-z0-9_-]{1,128}$/.test(String(p.photoRef))) delete p.photoRef;
+  }
+  if (!['basic','pro','business'].includes(out.meta.plan)) out.meta.plan = 'basic';
+  if (!['thermal58','thermal80','a4'].includes(out.settings.receiptPrintSize)) out.settings.receiptPrintSize = 'thermal80';
+  for (const f of ['shopName','ownerName','accountEmail','accountPhone','currency'])
+    out.settings[f] = String(out.settings[f] ?? '').slice(0, 120);
   /* السلات المعلّقة: تنقية من أي ملف مستورد — غير سطور صالحة بكمية موجبة */
   out.heldCarts = out.heldCarts
     .filter(h => h && typeof h === 'object' && Array.isArray(h.items))
@@ -3720,7 +3781,7 @@ function renderNav() {
   const low = new Set([...lowStock(), ...expiringSoon()].map(p=>p.id)).size;
   const held = (S.heldCarts || []).length;
   $('#bottomNav').innerHTML = NAV.map(n => n.center
-    ? `<button class="nav-center" data-route="${n.route}" aria-label="${n.label}${held ? ` — ${held} سلة معلّقة` : ''}">
+    ? `<button class="nav-center" data-route="${n.route}" aria-label="${esc(n.label)}${held ? ` — ${held} سلة معلّقة` : ''}">
          <span class="scan-fab">${icon(n.ic)}</span><span>${n.label}</span>
          ${held ? `<span class="nav-badge held-badge num">${held}</span>` : ''}</button>`
     : `<button class="nav-item ${active===n.route?'active':''}" data-route="${n.route}">
@@ -3942,7 +4003,7 @@ function viewHome(el) {
 
     ${expiring.length ? `<div class="section-title">${icon('calendar')} قربات تسالي صلاحيتها</div>
       <div class="list">${expiring.slice(0,4).map(p=>`
-        <button class="row-item" data-product="${p.id}">${thumbHtml(p)}
+        <button class="row-item" data-product="${esc(p.id)}">${thumbHtml(p)}
           <span class="row-main"><span class="row-title">${esc(p.name)}</span>
           <span class="row-sub">عندك <b class="num">${fmt(p.qty)}</b> ${esc(p.unit)} · الصلاحية: ${fmtDateShort(p.expiry)}</span></span>
           ${expiryBadge(p)}
@@ -3955,12 +4016,12 @@ function viewHome(el) {
       <button class="link-btn" data-go="purchase">دخّل سلعة</button></div>
       <div class="list">${low.slice(0,4).map(p=>`
         <div class="row-item">
-          <button class="row-open" data-product="${p.id}">${thumbHtml(p)}
+          <button class="row-open" data-product="${esc(p.id)}">${thumbHtml(p)}
             <span class="row-main"><span class="row-title">${esc(p.name)}</span>
             <span class="row-sub">بقات <b class="num">${fmt(p.qty)}</b> ${esc(p.unit)} — الحد <span class="num">${fmt(p.threshold)}</span></span></span>
             <span class="badge ${p.qty<=0?'red':'amber'}">${p.qty<=0?'سالات':'قربات تسالي'}</span>
           </button>
-          <button class="btn btn-amber btn-sm add-stock-btn" data-addstock="${p.id}">${icon('plus')} زيد</button>
+          <button class="btn btn-amber btn-sm add-stock-btn" data-addstock="${esc(p.id)}">${icon('plus')} زيد</button>
         </div>`).join('')}</div>` : ''}
 
     <div class="section-title">${icon('receipt')} آخر المبيعات
@@ -4039,13 +4100,13 @@ function bindSelectableCards(root) {
   });
 }
 function thumbHtml(p) {
-  return p.photo ? `<img class="thumb" src="${p.photo}" alt="">`
+  return p.photo ? `<img class="thumb" src="${esc(p.photo)}" alt="">`
     : `<span class="thumb-ph">${esc(initials(p.name))}</span>`;
 }
 function saleRow(s) {
   const c = s.customerId ? customerById(s.customerId) : null;
   const out = saleOutstanding(s);
-  return `<button class="row-item" data-sale="${s.id}">
+  return `<button class="row-item" data-sale="${esc(s.id)}">
     <span class="thumb-ph">${icon('receipt')}</span>
     <span class="row-main"><span class="row-title">بيع #<span class="num">${s.no}</span>
       ${s.returnedTotal ? '<span class="badge grey">فيه إرجاع</span>' : ''}</span>
@@ -4084,17 +4145,17 @@ function viewProducts(el) {
     <div style="height:14px"></div>
     ${list.length ? `<div class="list">${list.map(p=>`
       <div class="row-item">
-        <button class="row-open" data-product="${p.id}">${thumbHtml(p)}
+        <button class="row-open" data-product="${esc(p.id)}">${thumbHtml(p)}
           <span class="row-main">
             <span class="row-title">${esc(p.name)}</span>
-            <span class="row-sub"><span class="code-chip">${p.code}</span> · شراء ${pMoney(p.buy)} · ربح ${pMoney(p.sell-p.buy,'pos')} ${expiryBadge(p)}</span>
+            <span class="row-sub"><span class="code-chip">${esc(p.code)}</span> · شراء ${pMoney(p.buy)} · ربح ${pMoney(p.sell-p.buy,'pos')} ${expiryBadge(p)}</span>
           </span>
           <span class="row-end"><span class="row-amount">${money(p.sell)}</span>
             <div>${p.qty<=0 ? '<span class="badge red">سالات</span>'
               : p.qty<=p.threshold ? `<span class="badge amber">بقات ${fmt(p.qty)} ${esc(p.unit)}</span>`
               : `<span class="badge teal">${fmt(p.qty)} ${esc(p.unit)}</span>`}</div></span>
         </button>
-        ${p.qty<=p.threshold ? `<button class="btn btn-amber btn-sm add-stock-btn" data-addstock="${p.id}">${icon('plus')} زيد</button>` : ''}
+        ${p.qty<=p.threshold ? `<button class="btn btn-amber btn-sm add-stock-btn" data-addstock="${esc(p.id)}">${icon('plus')} زيد</button>` : ''}
       </div>`).join('')}</div>`
     : `<div class="card">${emptyState('box','ما كاين حتى منتوج','زيد أول منتوج وغادي يتولد ليه QR خاص بيه.',
         `<button class="btn btn-primary" id="addFirst">${icon('plus')} زيد منتوج</button>`)}</div>`}
@@ -4159,7 +4220,7 @@ function openQuickStockIn(p, onDone) {
       ${thumbHtml(p)}
       <div style="flex:1;min-width:0">
         <div style="font-weight:900;font-size:1.05rem">${esc(p.name)}</div>
-        <div class="muted small"><span class="code-chip">${p.code}</span> · عندك دابا <b class="num">${fmt(p.qty)}</b> ${esc(p.unit)}${p.qty<=0?' · <span class="badge red">سالات</span>':''}</div>
+        <div class="muted small"><span class="code-chip">${esc(p.code)}</span> · عندك دابا <b class="num">${fmt(p.qty)}</b> ${esc(p.unit)}${p.qty<=0?' · <span class="badge red">سالات</span>':''}</div>
       </div>
     </div>
     <div class="field-row">
@@ -4226,7 +4287,7 @@ function openProductForm(existing=null, opts={}) {
   openSheet(existing ? 'تعديل المنتوج' : 'منتوج جديد', `
     <div class="field"><label>تصويرة المنتوج</label>
       <div class="photo-pick">
-        <span id="photoPrev">${photo ? `<img src="${photo}" alt="">` : `<span class="thumb-ph">${icon('image')}</span>`}</span>
+        <span id="photoPrev">${photo ? `<img src="${esc(photo)}" alt="">` : `<span class="thumb-ph">${icon('image')}</span>`}</span>
         <div>
           <label class="btn btn-ghost btn-sm" for="photoInput">${icon('camera')} ${photo?'بدّل التصويرة':'زيد تصويرة'}</label>
           <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
@@ -4269,7 +4330,7 @@ function openProductForm(existing=null, opts={}) {
         <input class="input" id="fExpiry" type="date" value="${p.expiry ? toDateInput(p.expiry) : ''}">
         <div class="hint">اختياري — غادي ننبّهوك ملي تقرب تسالي.</div></div>
     </div>
-    ${existing ? `<div class="info-box">${icon('qr')}<span>الكود ديال هاد المنتوج هو <span class="code-chip">${p.code}</span> — ثابت وما كيتبدلش، والملصقات اللي طبعتي كيبقاو خدامين.</span></div>` : ''}
+    ${existing ? `<div class="info-box">${icon('qr')}<span>الكود ديال هاد المنتوج هو <span class="code-chip">${esc(p.code)}</span> — ثابت وما كيتبدلش، والملصقات اللي طبعتي كيبقاو خدامين.</span></div>` : ''}
     <button class="btn btn-primary btn-block" id="saveProduct">${icon('check')} ${existing?'حفظ التعديلات':'زيد المنتوج'}</button>
   `, (root) => {
     const warn = () => {
@@ -4283,7 +4344,7 @@ function openProductForm(existing=null, opts={}) {
     $('#photoInput',root).onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
       photo = await compressPhoto(f);
-      $('#photoPrev',root).innerHTML = photo ? `<img src="${photo}" alt="">` : '';
+      $('#photoPrev',root).innerHTML = photo ? `<img src="${esc(photo)}" alt="">` : '';
     };
     const saveEdits = (silent=false) => {
       const name = $('#fName',root).value.trim();
@@ -4347,11 +4408,11 @@ function openProductDetail(id) {
   const history = productMovements(id);
   openSheet(p.name, `
     <div style="display:flex;gap:14px;align-items:center;margin-bottom:16px">
-      ${p.photo ? `<img class="thumb" style="width:74px;height:74px;border-radius:18px" src="${p.photo}" alt="">`
+      ${p.photo ? `<img class="thumb" style="width:74px;height:74px;border-radius:18px" src="${esc(p.photo)}" alt="">`
                 : `<span class="thumb-ph" style="width:74px;height:74px;border-radius:18px;font-size:1.7rem">${esc(initials(p.name))}</span>`}
       <div>
         <div style="font-weight:900;font-size:1.15rem">${esc(p.name)}</div>
-        <div class="muted small">${esc(p.category)} · <span class="code-chip">${p.code}</span></div>
+        <div class="muted small">${esc(p.category)} · <span class="code-chip">${esc(p.code)}</span></div>
         <div style="margin-top:5px">${p.qty<=0?'<span class="badge red">سالات السلعة</span>'
           : p.qty<=p.threshold?`<span class="badge amber">قربات تسالي — بقات ${fmt(p.qty)}</span>`
           : `<span class="badge green">في المخزون: ${fmt(p.qty)} ${esc(p.unit)}</span>`}</div>
@@ -4368,7 +4429,7 @@ function openProductDetail(id) {
     </div>
     <div class="card" style="box-shadow:none;margin-top:12px;text-align:center">
       <div style="width:150px;margin:0 auto">${qrSvg(p.code,150)}</div>
-      <div class="code-chip" style="margin-top:8px;display:inline-block">${p.code}</div>
+      <div class="code-chip" style="margin-top:8px;display:inline-block">${esc(p.code)}</div>
       <div class="tiny" style="margin-top:6px">هاد الكود خاص غير بهاد المنتوج، وما غاديش يتعاود لمنتوج آخر أبداً.</div>
     </div>
     ${history.length ? `<div class="section-title">آخر الحركات</div>
@@ -4392,7 +4453,7 @@ function openProductDetail(id) {
     $('#pdLabel',root).onclick = () => { UI.labelSel = {[p.id]: 6}; closeSheet(); go('labels'); };
     $('#pdDelete',root).onclick = async () => {
       const ok = await confirmDialog({title:'حذف المنتوج؟', danger:true, confirmText:'أييه، حذف',
-        body:`غادي يتحذف «${esc(p.name)}» من القائمة، ولكن المبيعات القديمة غادي تبقى مسجلة، والكود <b>${p.code}</b> ما غاديش يتعاود لمنتوج آخر.`});
+        body:`غادي يتحذف «${esc(p.name)}» من القائمة، ولكن المبيعات القديمة غادي تبقى مسجلة، والكود <b>${esc(p.code)}</b> ما غاديش يتعاود لمنتوج آخر.`});
       if (!ok) return;
       p.deleted = true; stamp(p); save(); closeSheet(); render(); toast('تحذف المنتوج');
     };
@@ -4537,8 +4598,8 @@ function renderHeldCarts(el) {
         <div class="held-items">${h.items.map(l => `${esc(l.name || productById(l.productId)?.name || 'منتوج')} ×<span class="num">${fmt(l.qty)}</span>`).join('، ')}</div>
         ${issues.length ? `<div class="warn-box" style="margin:10px 0 0">${icon('alert')}<span>${issues.map(esc).join(' · ')}</span></div>` : ''}
         <div class="held-actions">
-          <button class="btn btn-primary btn-sm" data-resume-held="${h.id}" style="flex:1">${icon('undo')} كمّل هاد السلة</button>
-          <button class="btn btn-ghost btn-sm" data-delete-held="${h.id}">${icon('trash')} حذف</button>
+          <button class="btn btn-primary btn-sm" data-resume-held="${esc(h.id)}" style="flex:1">${icon('undo')} كمّل هاد السلة</button>
+          <button class="btn btn-ghost btn-sm" data-delete-held="${esc(h.id)}">${icon('trash')} حذف</button>
         </div>
       </div>`; }).join('')}</div>`;
   bindSelectableCards(box);
@@ -4598,10 +4659,10 @@ function renderSellResults(el, query) {
   const box = $('#sellResults', el); if (!box) return;
   const list = activeProducts().filter(p => productMatches(p, query)).slice(0, 12);
   box.innerHTML = list.length ? `<div class="pick-grid">${list.map(p=>`
-    <button class="pick-item ${p.qty<=0?'out':''}" data-add="${p.id}">
+    <button class="pick-item ${p.qty<=0?'out':''}" data-add="${esc(p.id)}">
       <div class="pn">${esc(p.name)}</div>
       <div class="pp">${money(p.sell)}</div>
-      <div class="tiny">${p.qty<=0?'سالات — ضغط باش تزيد السلعة':`بقات ${fmt(p.qty)} ${esc(p.unit)}`} · ${p.code}</div>
+      <div class="tiny">${p.qty<=0?'سالات — ضغط باش تزيد السلعة':`بقات ${fmt(p.qty)} ${esc(p.unit)}`} · ${esc(p.code)}</div>
     </button>`).join('')}</div>`
     : `<div class="card">${emptyState('search','ما لقينا والو','جرّب اسم آخر ولا زيد المنتوج من صفحة المنتوجات.')}</div>`;
   $$('[data-add]', box).forEach(b => b.onclick = () => {
@@ -4633,9 +4694,9 @@ function renderCart(el) {
         <div class="cart-bottom">
           <div class="cart-unit">${money(p.sell)} <span class="cart-x">×</span> <span class="num">${fmt(l.qty)}</span>${p.unit?` <span class="cart-unit-name">${esc(p.unit)}</span>`:''}</div>
           <div class="qty-ctrl">
-            <button data-dec="${p.id}" aria-label="نقص">−</button>
-            <input class="q q-input num" data-qty="${p.id}" type="number" inputmode="decimal" min="0" step="any" value="${l.qty}" aria-label="الكمية — كتب الرقم نيشان">
-            <button data-inc="${p.id}" aria-label="زيد">+</button>
+            <button data-dec="${esc(p.id)}" aria-label="نقص">−</button>
+            <input class="q q-input num" data-qty="${esc(p.id)}" type="number" inputmode="decimal" min="0" step="any" value="${l.qty}" aria-label="الكمية — كتب الرقم نيشان">
+            <button data-inc="${esc(p.id)}" aria-label="زيد">+</button>
           </div>
         </div>
       </div>`; }).join('')}
@@ -4746,7 +4807,7 @@ function checkout(type) {
       <div class="field"><label>الزبون *</label>
         <select class="input" id="crCustomer">
           <option value="">— اختار الزبون —</option>
-          ${customers.map(c=>`<option value="${c.id}">${esc(c.name)}${c.phone?' · '+esc(c.phone):''} (عليه ${fmt(Math.max(0,customerBalance(c.id)))} د.م.)</option>`).join('')}
+          ${customers.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}${c.phone?' · '+esc(c.phone):''} (عليه ${fmt(Math.max(0,customerBalance(c.id)))} د.م.)</option>`).join('')}
           <option value="__new">+ زبون جديد…</option>
         </select></div>
       <div id="newCustomerFields" hidden>
@@ -4994,7 +5055,7 @@ function viewCustomers(el) {
       <input id="cq" type="search" placeholder="قلّب بالاسم ولا رقم الهاتف…" value="${esc(UI.customerQ)}"></div>
     <div style="height:14px"></div>
     ${list.length ? `<div class="list">${list.map(({c,bal})=>`
-      <button class="row-item" data-customer="${c.id}">
+      <button class="row-item" data-customer="${esc(c.id)}">
         <span class="avatar ${avatarCls(c.name)}">${esc(initials(c.name))}</span>
         <span class="row-main"><span class="row-title">${esc(c.name)}</span>
           <span class="row-sub"><span class="num">${esc(c.phone||'بلا هاتف')}</span>${c.note?' · '+esc(c.note):''}</span></span>
@@ -5235,14 +5296,14 @@ function productPickBtnHtml(prod) {
   if (!prod) return `<span class="picker-empty">${icon('box')}<span>— اختار المنتوج —</span></span><span class="chev">${icon('chev')}</span>`;
   return `${thumbHtml(prod)}
     <span class="row-main"><span class="row-title">${esc(prod.name)}</span>
-      <span class="row-sub"><span class="code-chip">${prod.code}</span> · عندك <span class="num">${fmt(prod.qty)}</span> ${esc(prod.unit)}</span></span>
+      <span class="row-sub"><span class="code-chip">${esc(prod.code)}</span> · عندك <span class="num">${fmt(prod.qty)}</span> ${esc(prod.unit)}</span></span>
     <span class="chev">${icon('chev')}</span>`;
 }
 function openProductPicker(currentId, onPick) {
   const rowHtml = (prod) => `
-    <button class="row-item ${prod.id===currentId?'selected':''}" data-pick="${prod.id}">${thumbHtml(prod)}
+    <button class="row-item ${prod.id===currentId?'selected':''}" data-pick="${esc(prod.id)}">${thumbHtml(prod)}
       <span class="row-main"><span class="row-title">${esc(prod.name)}</span>
-        <span class="row-sub"><span class="code-chip">${prod.code}</span> · شراء ${pMoney(prod.buy)} · ربح ${pMoney(prod.sell-prod.buy,'pos')}</span></span>
+        <span class="row-sub"><span class="code-chip">${esc(prod.code)}</span> · شراء ${pMoney(prod.buy)} · ربح ${pMoney(prod.sell-prod.buy,'pos')}</span></span>
       <span class="row-end"><span class="row-amount">${money(prod.sell)}</span>
         <div>${prod.qty<=0 ? '<span class="badge red">سالات</span>'
           : prod.qty<=prod.threshold ? `<span class="badge amber">بقات ${fmt(prod.qty)} ${esc(prod.unit)}</span>`
@@ -5553,7 +5614,7 @@ function viewReports(el) {
         <span class="row-main"><span class="row-title">${esc(e.label)}</span>
         <span class="row-sub">${esc(e.category||'مصاريف')} · ${relDay(e.date)}</span></span>
         <span class="row-amount neg">− ${money(e.amount)}</span>
-        <button class="link-btn neg" data-del-exp="${e.id}" aria-label="حذف المصروف">${icon('trash')}</button>
+        <button class="link-btn neg" data-del-exp="${esc(e.id)}" aria-label="حذف المصروف">${icon('trash')}</button>
       </div>`).join('')}</div>`
     : `<div class="card">${emptyState('wallet','ما كاين حتى مصروف','سجّل الكراء، النقل والمصاريف باش يبان ليك الصافي الحقيقي.')}</div>`}`;
   $$('#periodSeg button',el).forEach(b=>b.onclick=()=>{ if (!planFeature('fullReports') && !['today','week'].includes(b.dataset.period)) return planFeatureDialog('تقارير الشهر والفترات الخاصة'); UI.reportPeriod=b.dataset.period; syncRouteHash(); viewReports(el);});
@@ -5579,7 +5640,7 @@ function openExpenseForm() {
     <div class="field"><label>الصنف</label>
       <div class="chips" id="exCats" style="flex-wrap:wrap;overflow:visible">
         ${['كراء','نقل','ضو وماء','واي فاي','أجور','مصاريف','أخرى'].map(c=>
-          `<button type="button" class="chip ${c==='أخرى'?'active':''}" data-ex-cat="${c}">${c}</button>`).join('')}
+          `<button type="button" class="chip ${c==='أخرى'?'active':''}" data-ex-cat="${esc(c)}">${esc(c)}</button>`).join('')}
       </div></div>
     <div class="field" id="exCustomWrap"><label>اسم الصنف *</label>
       <input class="input" id="exCustom" placeholder="كتب اسم الصنف، مثال: صيانة، إشهار…"></div>
@@ -5771,7 +5832,7 @@ function viewLabels(el) {
   const labelHtml = (p) => `<div class="qr-label">${qrSvg(p.code, 140)}
     <div class="ql-name">${esc(p.name)}</div>
     <div class="ql-price">${money(p.sell)}</div>
-    <div class="ql-code">${p.code}</div></div>`;
+    <div class="ql-code">${esc(p.code)}</div></div>`;
   el.innerHTML = `
     <div class="page-head"><div><div class="page-title">ملصقات QR</div>
       <div class="page-sub">اختار المنتوجات وعدد النسخ، وطبع الملصقات على الرفوف</div></div></div>
@@ -5785,17 +5846,17 @@ function viewLabels(el) {
       ${activeProducts().map(p=>`
       <div class="check-row">
         <div class="check-top">
-          <input type="checkbox" data-label-check="${p.id}" ${UI.labelSel[p.id]>0?'checked':''} aria-label="اختيار ${esc(p.name)}">
+          <input type="checkbox" data-label-check="${esc(p.id)}" ${UI.labelSel[p.id]>0?'checked':''} aria-label="اختيار ${esc(p.name)}">
           ${thumbHtml(p)}
           <div class="row-main"><div class="row-title">${esc(p.name)}</div>
-            <div class="row-sub"><span class="code-chip">${p.code}</span> · ${money(p.sell)}</div></div>
+            <div class="row-sub"><span class="code-chip">${esc(p.code)}</span> · ${money(p.sell)}</div></div>
         </div>
         <div class="check-bottom">
           <span class="muted small">عدد النسخ</span>
           <div class="qty-ctrl">
-            <button data-label-dec="${p.id}">−</button>
-            <input class="q q-input num" data-label-qty="${p.id}" type="number" inputmode="numeric" min="0" max="60" step="1" value="${UI.labelSel[p.id]||0}" aria-label="عدد النسخ — كتب الرقم نيشان">
-            <button data-label-inc="${p.id}">+</button>
+            <button data-label-dec="${esc(p.id)}">−</button>
+            <input class="q q-input num" data-label-qty="${esc(p.id)}" type="number" inputmode="numeric" min="0" max="60" step="1" value="${UI.labelSel[p.id]||0}" aria-label="عدد النسخ — كتب الرقم نيشان">
+            <button data-label-inc="${esc(p.id)}">+</button>
           </div>
         </div>
       </div>`).join('')}
