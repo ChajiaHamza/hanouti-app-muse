@@ -521,8 +521,8 @@ button.row-item:active{transform:scale(.985);border-color:var(--amber-500);
 .pdoc-receipt-a4 .pdoc-foot{font-size:1rem;margin-top:34px;padding-top:18px}
 
 @page{size:A4;margin:12mm}
-@page receipt{size:80mm auto;margin:4mm}
-@page receipt58{size:58mm auto;margin:3mm}
+@page receipt{size:80mm 297mm;margin:4mm}
+@page receipt58{size:58mm 297mm;margin:3mm}
 @media print{
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body{background:#fff!important}

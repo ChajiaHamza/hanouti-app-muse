@@ -1,6 +1,6 @@
 {
-  "webVersion": 54,
+  "webVersion": 55,
   "apkVersion": 54,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "تصدير النسخة الاحتياطية: النجاح كيتسجّل غير بعد تأكيد الحفظ، مع المسار الحقيقي"
+  "notes": "الوصل كيخرج بقياس الورقة المختار 58/80mm بلا بياض زايد + تأكيد حفظ النسخة الاحتياطية قبل النجاح"
 }

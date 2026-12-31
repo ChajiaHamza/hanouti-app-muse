@@ -893,9 +893,9 @@ if(syncOk.some(([,c])=>!c)) process.exitCode=1;
 
 const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8'));
 const updOk=[
- ['version.json web 54 apk 54', ver.webVersion===54&&ver.apkVersion===54],
- ['app version web54 apk54', appSrc.includes('APP_VERSION = {web: 54, apk: 54}')],
- ['sw cache v54 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v54'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
+ ['version.json web 55 apk 54', ver.webVersion===55&&ver.apkVersion===54],
+ ['app version web55 apk54', appSrc.includes('APP_VERSION = {web: 55, apk: 54}')],
+ ['sw cache v55 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v55'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
  ['apkUrl download page', ver.apkUrl==='https://chajiahamza.github.io/hanouti-app-muse/download/'],
  ['zxing fallback scan QR+EAN stop tracks manual', appSrc.includes('loadZxing') && appSrc.includes('BrowserMultiFormatReader') && appSrc.includes('BarcodeFormat.EAN_13') && appSrc.includes('stopTracks') && fs.existsSync(path.join(__dirname,'..','vendor','zxing.min.js'))],
  ['no substring i18n regex', !appSrc.includes('i18nRegex') && !appSrc.includes('_i18nRx')],
@@ -905,7 +905,9 @@ const updOk=[
  ['trilingual persisted RTL/LTR', appSrc.includes("localStorage.setItem(LANG_KEY")&&appSrc.includes("LANG === 'ar' ? 'rtl' : 'ltr'")],
  ['app name Hanouti FR/EN', appSrc.includes("LANG === 'ar' ? 'حانوتي' : 'Hanouti'")],
  ['composite t()/tn() at composition', appSrc.includes("tn(st.count,'عملية','عمليات')") && appSrc.includes("t('تسكير النهار')") && !appSrc.includes('${summaryInfo(UI.reportPeriod).title}</button>')],
- ['printHtml native Print plugin hook', appSrc.includes('Capacitor.Plugins.Print') && appSrc.includes('nativePrint.print()')],
+ ['printHtml native Print plugin hook', appSrc.includes('Capacitor.Plugins.Print') && appSrc.includes('nativePrint.print(paper')],
+ ['receipt paper size explicit, no invalid mm auto', !appSrc.includes('size:58mm auto') && !appSrc.includes('size:80mm auto') && appSrc.includes("'@page ' + thermal.page") && appSrc.includes('widthMm:thermal.w')],
+ ['receipt hint no longer claims Android has no thermal PDF', !appSrc.includes('أندرويد ما فيهش قياس حراري')],
  ['backup/CSV native Files save', appSrc.includes('Capacitor.Plugins.Files') && appSrc.includes('nativeSaveFile(name, text')],
  ['backup export awaits save result before success', appSrc.includes('const res = await downloadFile(fileName') && appSrc.includes('res.unconfirmed') && appSrc.indexOf('await downloadFile(fileName') < appSrc.indexOf('S.settings.lastBackupAt = Date.now()')],
  ['native save returns real path, missing plugin is error', appSrc.includes('res.path') && appSrc.includes('Downloads/Hanouti/') && appSrc.includes('ما فيهاش حفظ الملفات')],
