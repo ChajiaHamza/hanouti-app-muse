@@ -70,16 +70,15 @@ footer{text-align:center;padding:26px 20px 54px;color:var(--ink2);font-weight:70
 .dl{margin-top:20px;gap:10px}
 .scroll{position:static;margin-top:10px}
 .logo{width:108px;height:108px}
-.feats{grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px;padding:0 16px 14px}
-.feat{padding:9px 10px;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:7px}
+.feats{grid-template-columns:repeat(2,1fr);gap:10px;grid-auto-rows:44px;margin-top:12px;padding:0 16px 14px}
+.feat{height:100%;box-sizing:border-box;padding:0 8px;gap:7px;display:flex;align-items:center;justify-content:flex-start;border-radius:14px;background:linear-gradient(165deg,var(--teal900),var(--teal800));border:1px solid rgba(217,164,65,.45);box-shadow:0 6px 16px rgba(5,51,47,.16);color:var(--sand50)}
+.feat span{flex:0 0 24px;width:24px;height:24px;display:grid;place-items:center;line-height:0;margin:0;padding:0;border-radius:50%;background:rgba(217,164,65,.20);box-shadow:inset 0 0 0 1px rgba(217,164,65,.60);color:var(--amber)}
+.feat span svg{display:block;width:24px;height:24px}
+.feat b{flex:1 1 auto;min-width:0;text-align:center;font-size:12px;line-height:1;white-space:nowrap;font-weight:900;color:var(--sand50)}
 @media (max-width:379px){
-.feats{gap:8px}
-.feat{padding:8px 8px}
-.feat span{font-size:1.2rem}
-.feat b{font-size:.73rem}
-}
-.feat span{font-size:1.3rem;margin:0;line-height:1}
-.feat b{font-size:.76rem;line-height:1.25}
+.feats{gap:8px;grid-auto-rows:42px}
+.feat{padding:0 8px;gap:7px}
+.feat b{font-size:11.5px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rel{opacity:1;transform:none}}
 </style>
@@ -113,12 +112,12 @@ footer{text-align:center;padding:26px 20px 54px;color:var(--ink2);font-weight:70
 </header>
 
 <section class="feats">
-  <div class="feat"><span>📦</span><b data-i="f1">المنتوجات والمخزون</b></div>
-  <div class="feat"><span>📷</span><b data-i="f2">البيع بالسكان</b></div>
-  <div class="feat"><span>📒</span><b data-i="f3">الكريدي والزبناء</b></div>
-  <div class="feat"><span>💰</span><b data-i="f4">الفلوس والتقارير</b></div>
-  <div class="feat"><span>🔒</span><b data-i="f5">خصوصية وأمان</b></div>
-  <div class="feat"><span>🧾</span><b data-i="f6">وصل وملصقات</b></div>
+  <div class="feat"><span class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="translate(1.13 1.13) scale(0.905)" stroke-width="1.988"><path d="M12 3.2 20.4 7.6v8.8L12 20.8 3.6 16.4V7.6L12 3.2Z"/><path d="M3.6 7.6 12 12l8.4-4.4"/><path d="M12 12v8.8"/></g></svg></span><b data-i="f1">المنتوجات والمخزون</b></div>
+  <div class="feat"><span class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="translate(-0.19 -0.69) scale(1.016)" stroke-width="1.772"><path d="M4.2 8.6h2.5l1.5-2.3h7.6l1.5 2.3h2.5a1.4 1.4 0 0 1 1.4 1.4v7.3a1.4 1.4 0 0 1-1.4 1.4H4.2a1.4 1.4 0 0 1-1.4-1.4V10a1.4 1.4 0 0 1 1.4-1.4Z"/><circle cx="12" cy="13.6" r="3.1"/></g></svg></span><b data-i="f2">البيع بالسكان</b></div>
+  <div class="feat"><span class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="translate(0.33 0.04) scale(0.997)" stroke-width="1.805"><path d="M6.6 3.6h10.2a2 2 0 0 1 2 2v12.8a2 2 0 0 1-2 2H6.6a2 2 0 0 1-2-2V5.6a2 2 0 0 1 2-2Z"/><path d="M8.6 3.6v16.8"/><path d="M11.4 8.6h4.6M11.4 12h4.6M11.4 15.4h3"/></g></svg></span><b data-i="f3">الكريدي والزبناء</b></div>
+  <div class="feat"><span class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="translate(-1.96 -1.49) scale(1.163)" stroke-width="1.548"><ellipse cx="12" cy="7.4" rx="6.2" ry="2.6"/><path d="M5.8 7.4v4.2c0 1.44 2.78 2.6 6.2 2.6s6.2-1.16 6.2-2.6V7.4"/><path d="M5.8 11.6v4.2c0 1.44 2.78 2.6 6.2 2.6s6.2-1.16 6.2-2.6v-4.2"/></g></svg></span><b data-i="f4">الفلوس والتقارير</b></div>
+  <div class="feat"><span class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="translate(-0.05 0.25) scale(1.004)" stroke-width="1.792"><path d="M12 3.2 18.9 6v5.4c0 4-2.9 7-6.9 8.8-4-1.8-6.9-4.8-6.9-8.8V6L12 3.2Z"/><rect x="9.3" y="11.1" width="5.4" height="4.3" rx="1.1"/><path d="M10.6 11.1v-1.2a1.4 1.4 0 0 1 2.8 0v1.2"/></g></svg></span><b data-i="f5">خصوصية وأمان</b></div>
+  <div class="feat"><span class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="translate(-1.07 -1.07) scale(1.089)" stroke-width="1.652"><path d="M6.2 3.6h11.6v16.8l-1.9-1.4-1.95 1.4-1.95-1.4-1.95 1.4-1.95-1.4-1.9 1.4V3.6Z"/><path d="M9 8.4h6M9 12h6M9 15.4h3.4"/></g></svg></span><b data-i="f6">وصل وملصقات</b></div>
 </section>
 
 <main id="new">
