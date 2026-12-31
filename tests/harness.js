@@ -166,14 +166,19 @@ const tests=`
   // حدود الخطة الأساسية
   const savedPlan=S.meta.plan, savedProducts=S.products, savedCustomers=S.customers;
   S.meta.plan='basic';
-  S.products=Array.from({length:200},(_,i)=>({id:'p'+i,deleted:false}));
-  ok('basic product limit blocks 201st', canAddProduct().ok===false && canAddProduct().error.includes('200'));
-  S.products=S.products.slice(0,199);
+  S.products=Array.from({length:100},(_,i)=>({id:'p'+i,deleted:false}));
+  ok('basic product limit blocks 101st', canAddProduct().ok===false && canAddProduct().error.includes('100'));
+  S.products=S.products.slice(0,99);
   ok('basic product under limit ok', canAddProduct().ok===true);
-  S.customers=Array.from({length:100},(_,i)=>({id:'c'+i,deleted:false}));
-  ok('basic customer limit blocks 101st', canAddCustomer().ok===false && canAddCustomer().error.includes('100'));
+  S.customers=Array.from({length:50},(_,i)=>({id:'c'+i,deleted:false}));
+  ok('basic customer limit blocks 51st', canAddCustomer().ok===false && canAddCustomer().error.includes('50'));
+  ok('basic no fullReports/csv/held', !planFeature('fullReports') && !planFeature('csv') && !planFeature('heldCarts'));
   S.meta.plan='pro';
-  ok('pro unlimited products/customers', canAddProduct().ok===true && canAddCustomer().ok===true);
+  ok('pro under 1000/500 ok + features', canAddProduct().ok===true && canAddCustomer().ok===true && planFeature('fullReports') && planFeature('csv') && planFeature('heldCarts'));
+  S.products=Array.from({length:1000},(_,i)=>({id:'p'+i,deleted:false}));
+  ok('pro product limit 1000 blocks', canAddProduct().ok===false);
+  S.meta.plan='business';
+  ok('business unlimited', canAddProduct().ok===true);
   S.products=savedProducts; S.customers=savedCustomers; S.meta.plan=savedPlan;
   // جدول الخطط صادق: اللي ما خدامش قريباً
   const soonFeats=PLANS.flatMap(pl=>pl.feats.filter(f=>f[1]==='soon').map(f=>f[0]));
@@ -184,6 +189,7 @@ const tests=`
     (f[0].includes('مزامنة')||f[0].includes('نسخ احتياطي تلقائي')||f[0].includes('حساب لكل بائع')||f[0].includes('تقارير لكل فرع')))));
   const elPlans=makeElStub(); viewPlans(elPlans);
   ok('plans render قريباً badge', elPlans.innerHTML.includes('قريباً'));
+  ok('plans prices 99/199/349 + annual x10 + trial', PLANS.map(x=>x.price).join('/')==='99/199/349' && elPlans.innerHTML.includes('990') && elPlans.innerHTML.includes('1990') && elPlans.innerHTML.includes('3490') && elPlans.innerHTML.includes('تجربة مجانية'));
   // إصلاحات الـsnapshot: الأسرار والتصاور برا النسخة، والرجوع كيحافظ على PIN والحساب
   const snapState=blankState(); snapState.meta.onboarded=true;
   snapState.settings.pinHash='old-hash'; snapState.settings.pinSalt='old-salt';

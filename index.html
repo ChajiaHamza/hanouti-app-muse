@@ -3506,9 +3506,16 @@ function seedDemo() {
 /* ---------- حسابات ---------- */
 const activeProducts = () => S.products.filter(p => !p.deleted);
 const activeCustomers = () => S.customers.filter(c => !c.deleted);
-/* حدود الخطة الأساسية كتتطبق بالصح: 200 منتوج و100 زبون كريدي.
-   اللي عندو أكثر من قبل ما كيتمسح ليه والو — غير الزيادة كتوقف حتى يرقّي الخطة. */
-const PLAN_LIMITS = {basic:{products:200, customers:100}};
+/* حدود الخطط كتتطبق بالصح. اللي عندو أكثر من قبل ما كيتمسح ليه والو —
+   غير الزيادة كتوقف حتى يرقّي الخطة. */
+const PLAN_LIMITS = {basic:{products:100, customers:50}, pro:{products:1000, customers:500}};
+const PLAN_FEATURES = {basic:{}, pro:{fullReports:1, csv:1, heldCarts:1}, business:{fullReports:1, csv:1, heldCarts:1}};
+const planFeature = (f) => !!(PLAN_FEATURES[S?.meta?.plan] || {})[f];
+async function planFeatureDialog(what) {
+  const ok = await confirmDialog({title:'هادي من مزايا الاحترافية', confirmText:'شوف الخطط والترقية',
+    body:`${esc(what)} ما كايناش في الخطة الأساسية (99 درهم/شهر). رقّي للاحترافية (199 درهم/شهر) باش تفتحها.<br><br>الدفع ما زال ما تفعّلش، فالتبديل للتجربة دابا.`});
+  if (ok) go('plans');
+}
 function planLimit(kind) {
   const lim = PLAN_LIMITS[S?.meta?.plan];
   return lim ? lim[kind] : Infinity;
@@ -3516,18 +3523,18 @@ function planLimit(kind) {
 function canAddProduct() {
   const max = planLimit('products');
   if (activeProducts().length >= max)
-    return {ok:false, error:`وصلتي لحد الخطة الأساسية: ${max} منتوج. رقّي الخطة باش تزيد منتوجات آخرين.`};
+    return {ok:false, error:`وصلتي لحد خطتك: ${max} منتوج. رقّي الخطة باش تزيد منتوجات آخرين.`};
   return {ok:true};
 }
 async function planLimitDialog(error) {
-  const ok = await confirmDialog({title: 'وصلتي لحد الخطة الأساسية', confirmText: 'شوف الخطط والترقية',
+  const ok = await confirmDialog({title: 'وصلتي لحد خطتك', confirmText: 'شوف الخطط والترقية',
     body: esc(error) + '<br><br>الترقية كتحيّد هاد الحد. الدفع ما زال ما تفعّلش، فالتبديل للتجربة دابا.'});
   if (ok) go('plans');
 }
 function canAddCustomer() {
   const max = planLimit('customers');
   if (activeCustomers().length >= max)
-    return {ok:false, error:`وصلتي لحد الخطة الأساسية: ${max} زبون كريدي. رقّي الخطة باش تزيد زبناء آخرين.`};
+    return {ok:false, error:`وصلتي لحد خطتك: ${max} زبون كريدي. رقّي الخطة باش تزيد زبناء آخرين.`};
   return {ok:true};
 }
 const productById = (id) => S.products.find(p => p.id === id);
@@ -4488,6 +4495,7 @@ function deleteHeldCart(id) {
   return true;
 }
 function openHoldCartSheet(el) {
+  if (!planFeature('heldCarts')) return planFeatureDialog('السلات المعلّقة');
   if (!UI.cart.length) return;
   const count = UI.cart.reduce((a,l) => a + l.qty, 0);
   openSheet('علّق السلة', `
@@ -5475,6 +5483,7 @@ function reportRange() {
   }
 }
 function viewReports(el) {
+  if (!planFeature('fullReports') && !['today','week'].includes(UI.reportPeriod)) UI.reportPeriod = 'week';
   const [from, to, label] = reportRange();
   const st = periodStats(from, to);
   const expenses = S.expenses.filter(e=>e.date>=from && e.date<to).sort(byNewest);
@@ -5547,7 +5556,7 @@ function viewReports(el) {
         <button class="link-btn neg" data-del-exp="${e.id}" aria-label="حذف المصروف">${icon('trash')}</button>
       </div>`).join('')}</div>`
     : `<div class="card">${emptyState('wallet','ما كاين حتى مصروف','سجّل الكراء، النقل والمصاريف باش يبان ليك الصافي الحقيقي.')}</div>`}`;
-  $$('#periodSeg button',el).forEach(b=>b.onclick=()=>{UI.reportPeriod=b.dataset.period; syncRouteHash(); viewReports(el);});
+  $$('#periodSeg button',el).forEach(b=>b.onclick=()=>{ if (!planFeature('fullReports') && !['today','week'].includes(b.dataset.period)) return planFeatureDialog('تقارير الشهر والفترات الخاصة'); UI.reportPeriod=b.dataset.period; syncRouteHash(); viewReports(el);});
   const rf = $('#repFrom',el), rt = $('#repTo',el);
   if (rf) rf.onchange = () => { UI.reportFrom = rf.value; syncRouteHash(); viewReports(el); };
   if (rt) rt.onchange = () => { UI.reportTo = rt.value; syncRouteHash(); viewReports(el); };
@@ -5816,25 +5825,27 @@ function viewLabels(el) {
 
 /* ---------- الاشتراكات ---------- */
 const PLANS = [
-  {id:'basic', name:'الأساسية', price:200, tagline:'للحانوت الصغير اللي يالاه بدا',
-   feats:[['حتى 200 منتوج',1],['حتى 100 زبون كريدي',1],['البيع بالسكان وملصقات QR',1],
-     ['تقارير اليوم والشهر',1],['يخدم بلا أنترنت',1],['نسخ احتياطي يدوي (ملف)',1],
-     ['مزامنة بين الهواتف','soon'],['تقارير متقدمة وفترات خاصة',0]]},
-  {id:'pro', name:'الاحترافية', price:500, tagline:'للتاجر اللي خدام كل نهار', featured:true,
-   feats:[['منتوجات وزبناء بلا حدود',1],['البيع بالسكان وملصقات QR',1],
-     ['تقارير متقدمة وفترات خاصة',1],['يخدم بلا أنترنت',1],
-     ['نسخ احتياطي تلقائي مشفّر','soon'],['مزامنة بين جوج هواتف','soon'],
-     ['تنبيهات نقص السلعة',1],['دعم بالواتساب',1]]},
-  {id:'business', name:'الأعمال', price:750, tagline:'للمحلات اللي عندها فريق ولا فروع',
-   feats:[['كل مزايا الاحترافية',1],['مزامنة بين 5 هواتف','soon'],
-     ['حساب لكل بائع وصلاحيات','soon'],['تقارير لكل فرع وبائع','soon'],
-     ['نسخ احتياطي تلقائي مشفّر','soon'],['أولوية في الدعم',1],
-     ['مرافقة في الإعداد والتدريب',1]]}
+  {id:'basic', name:'الأساسية', price:99, tagline:'للحانوت الصغير اللي يالاه بدا',
+   feats:[['حتى 100 منتوج',1],['حتى 50 زبون كريدي',1],['تيليفون واحد',1],
+     ['البيع بالسكان وملصقات QR',1],['تقارير اليوم والأسبوع',1],['ملخص اليوم والأسبوع',1],
+     ['يخدم بلا أنترنت',1],['نسخ احتياطي يدوي (ملف)',1],
+     ['تقارير الشهر وفترات خاصة',0],['تصدير Excel (CSV)',0],['السلات المعلّقة',0],
+     ['مزامنة بين الهواتف',0]]},
+  {id:'pro', name:'الاحترافية', price:199, tagline:'للتاجر اللي خدام كل نهار', featured:true,
+   feats:[['حتى 1000 منتوج',1],['حتى 500 زبون كريدي',1],
+     ['تقارير كاملة وفترات خاصة',1],['تصدير Excel (CSV)',1],['السلات المعلّقة',1],
+     ['حد الكريدي والشيكات (ملي يتزادو)',1],['تنبيهات نقص السلعة والصلاحية',1],
+     ['مزامنة بين جوج هواتف','soon'],['نسخ احتياطي تلقائي مشفّر','soon'],['دعم بالواتساب',1]]},
+  {id:'business', name:'الأعمال', price:349, tagline:'للمحلات اللي عندها فريق ولا فروع',
+   feats:[['كل مزايا الاحترافية',1],['منتوجات وزبناء بلا حدود',1],
+     ['مزامنة بين 5 هواتف','soon'],['حساب لكل بائع وصلاحيات','soon'],
+     ['تقارير لكل فرع وبائع','soon'],['نسخ احتياطي تلقائي مشفّر','soon'],
+     ['أولوية في الدعم',1],['مرافقة في الإعداد والتدريب',1]]}
 ];
 function viewPlans(el) {
   el.innerHTML = `
     <div class="page-head"><div><div class="page-title">الاشتراك</div>
-      <div class="page-sub">اختار الخطة اللي تناسب حانوتك — بلا التزام طويل، وقّف في أي وقت</div></div></div>
+      <div class="page-sub">الشهر الأول تجربة مجانية · الخلاص السنوي = 10 شهور عوض 12 · وقّف في أي وقت</div></div></div>
     <div style="display:flex;flex-direction:column;gap:20px">
     ${PLANS.map(plan => {
       const current = S.meta.plan === plan.id;
@@ -5844,7 +5855,7 @@ function viewPlans(el) {
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
           <div><h3 style="font-size:1.25rem;font-weight:900;color:var(--teal-950)">${icon('crown')} ${plan.name}</h3>
           <div class="muted small">${plan.tagline}</div></div>
-          <div style="text-align:end"><div class="plan-price"><bdi class="money-unit"><span class="num">${plan.price}</span> <span class="per">درهم/شهر</span></bdi></div></div>
+          <div style="text-align:end"><div class="plan-price"><bdi class="money-unit"><span class="num">${plan.price}</span> <span class="per">درهم/شهر</span></bdi><div class="tiny muted">ولا <span class="num">${plan.price*10}</span> درهم/سنة</div></div></div>
         </div>
         <ul class="plan-feats">${plan.feats.map(([f,ok])=> ok==='soon'
           ? `<li class="soon">${icon('clock')}<span>${f}</span><span class="badge amber">قريباً</span></li>`
@@ -6114,7 +6125,7 @@ function viewSettings(el) {
     if (!ok) return;
     S.settings.pinHash = null; S.settings.pinSalt = null; S.settings.pinFails = 0; S.settings.pinLockedUntil = 0; save(); render(); toast('تحيّد القفل');
   };
-  $$('[data-csv]',el).forEach(b => b.onclick = () => exportCsv(b.dataset.csv));
+  $$('[data-csv]',el).forEach(b => b.onclick = () => planFeature('csv') ? exportCsv(b.dataset.csv) : planFeatureDialog('تصدير Excel (CSV)'));
   $('#reopenSetup',el).onclick = () => openOnboarding();
   $('#signOut',el).onclick = async () => {
     const ok = await confirmDialog({title:'تسجيل الخروج؟', confirmText:'أييه، خرج',
