@@ -172,11 +172,15 @@ const tests=`
   ok('basic product under limit ok', canAddProduct().ok===true);
   S.customers=Array.from({length:50},(_,i)=>({id:'c'+i,deleted:false}));
   ok('basic customer limit blocks 51st', canAddCustomer().ok===false && canAddCustomer().error.includes('50'));
+  S.customers=S.customers.slice(0,49);
+  ok('basic customer under limit ok', canAddCustomer().ok===true);
   ok('basic no fullReports/csv/held', !planFeature('fullReports') && !planFeature('csv') && !planFeature('heldCarts'));
   S.meta.plan='pro';
-  ok('pro under 1000/500 ok + features', canAddProduct().ok===true && canAddCustomer().ok===true && planFeature('fullReports') && planFeature('csv') && planFeature('heldCarts'));
-  S.products=Array.from({length:1000},(_,i)=>({id:'p'+i,deleted:false}));
-  ok('pro product limit 1000 blocks', canAddProduct().ok===false);
+  ok('pro under 500/500 ok + features', canAddProduct().ok===true && canAddCustomer().ok===true && planFeature('fullReports') && planFeature('csv') && planFeature('heldCarts'));
+  S.products=Array.from({length:500},(_,i)=>({id:'p'+i,deleted:false}));
+  ok('pro product limit 500 blocks', canAddProduct().ok===false && canAddProduct().error.includes('500'));
+  S.customers=Array.from({length:500},(_,i)=>({id:'c'+i,deleted:false}));
+  ok('pro customer limit 500 blocks', canAddCustomer().ok===false);
   S.meta.plan='business';
   ok('business unlimited', canAddProduct().ok===true);
   S.products=savedProducts; S.customers=savedCustomers; S.meta.plan=savedPlan;
