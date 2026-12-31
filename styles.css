@@ -110,7 +110,10 @@ svg.ic{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-wid
 @media(min-width:640px){.grid-2{grid-template-columns:repeat(4,1fr)}}
 .stat-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;
   transition:transform .15s,border-color .15s,box-shadow .15s}
-.stat-card[role="button"]{cursor:pointer}
+.stat-card[role="button"],.card[data-selectable],.plan-card[data-selectable]{cursor:pointer}
+.card{transition:transform .15s,border-color .15s,box-shadow .15s}
+.card.selected,.plan-card.selected{border-color:var(--amber-500);box-shadow:inset 0 0 0 2px var(--amber-500),0 12px 28px rgba(8,77,71,.18);transform:translateY(-3px)}
+button.row-item:active,.quick-btn:active{border-color:var(--amber-500);box-shadow:inset 0 0 0 2px var(--amber-500),0 10px 24px rgba(8,77,71,.16)}
 /* البطاقة المختارة: إطار واضح ورفعة خفيفة باش تبان هي اللي تخيّرات */
 .stat-card.selected{border-color:var(--amber-500);
   box-shadow:inset 0 0 0 2px var(--amber-500),0 12px 28px rgba(8,77,71,.18);

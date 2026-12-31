@@ -988,25 +988,48 @@ function toggleSelectedCard(card, siblings) {
   if (!was) { card.classList.add('selected'); card.setAttribute('aria-pressed', 'true'); }
   return !was;
 }
-function bindSelectableCards(root) {
+const SELECTABLE_CARD = '.stat-card, .hero-stat, .plan-card, .card';
+function selectableCardFrom(target) {
+  if (!target || !target.closest) return null;
+  if (target.closest('button, a, input, select, textarea, label, [contenteditable]')) return null;
+  const card = target.closest(SELECTABLE_CARD);
+  if (!card || card.tagName === 'BUTTON') return null;
+  if (card.closest('.sheet, .auth-card, .pdoc, #printArea')) return null;
+  if (card.querySelector && card.querySelector('input, select, textarea')) return null;
+  return card;
+}
+function prepareSelectableCards(root) {
   if (!root || !root.querySelectorAll) return;
-  root.querySelectorAll('.stat-card, .hero-stat').forEach(card => {
-    if (card.tagName === 'BUTTON' || card.dataset.selectBound) return; // أزرار التنقل كتبقى كيف هي
-    if (card.querySelector && card.querySelector('button, a, input, select, textarea')) return;
-    card.dataset.selectBound = '1';
+  root.querySelectorAll(SELECTABLE_CARD).forEach(card => {
+    if (!selectableCardFrom(card) || card.dataset.selectable) return;
+    card.dataset.selectable = '1';
     card.setAttribute('role', 'button');
     card.setAttribute('tabindex', '0');
-    card.setAttribute('aria-pressed', 'false');
-    const pick = (e) => {
-      if (e.target.closest && e.target.closest('button, a, input, select, textarea')) return;
-      const group = card.parentElement
-        ? [...card.parentElement.querySelectorAll('.stat-card, .hero-stat')] : [card];
-      toggleSelectedCard(card, group);
-    };
-    card.addEventListener('click', pick);
-    card.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e); }
-    });
+    if (!card.hasAttribute('aria-pressed')) card.setAttribute('aria-pressed', 'false');
+  });
+}
+function pickSelectableCard(card) {
+  prepareSelectableCards(card.parentElement || card);
+  if (!card.dataset.selectable) { card.dataset.selectable='1'; card.setAttribute('role','button'); card.setAttribute('tabindex','0'); }
+  const group = card.parentElement
+    ? [...card.parentElement.querySelectorAll(SELECTABLE_CARD)].filter(c => selectableCardFrom(c))
+    : [card];
+  toggleSelectedCard(card, group.length ? group : [card]);
+}
+/* تفويض على document: الاختيار كيبقى خدام بعد أي إعادة رسم (تبديل الفترة، بحث، تنقل) */
+let selectableDelegated = false;
+function bindSelectableCards(root) {
+  prepareSelectableCards(root);
+  if (selectableDelegated || typeof document === 'undefined' || !document.addEventListener) return;
+  selectableDelegated = true;
+  document.addEventListener('click', (e) => {
+    const card = selectableCardFrom(e.target);
+    if (card) pickSelectableCard(card);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const card = selectableCardFrom(e.target);
+    if (card && e.target === card) { e.preventDefault(); pickSelectableCard(card); }
   });
 }
 function thumbHtml(p) {
@@ -2386,6 +2409,7 @@ function viewReports(el) {
   const rf = $('#repFrom',el), rt = $('#repTo',el);
   if (rf) rf.onchange = () => { UI.reportFrom = rf.value; syncRouteHash(); viewReports(el); };
   if (rt) rt.onchange = () => { UI.reportTo = rt.value; syncRouteHash(); viewReports(el); };
+  bindSelectableCards(el);
   $('#addExpense',el).onclick = () => openExpenseForm();
   $('#repDayClose',el).onclick = () => openDayClose(UI.reportPeriod);
   $$('[data-del-exp]',el).forEach(b=>b.onclick=async()=>{

@@ -285,6 +285,24 @@ const tests=`
     ok('card re-tap deselects', toggleSelectedCard(c3,group)===false&&
       !c3.classList.contains('selected')&&c3.attrs['aria-pressed']==='false');
   }
+  // الإطار العنبري: تفويض كيبقى خدام بعد إعادة الرسم (تبديل الفترة)
+  {
+    const mk=()=>{const cls=new Set();const el={tagName:'DIV',dataset:{},attrs:{},parentElement:null,
+      classList:{add:c=>cls.add(c),remove:c=>cls.delete(c),contains:c=>cls.has(c)},
+      setAttribute(k,v){this.attrs[k]=v},hasAttribute(k){return k in this.attrs},
+      querySelector:()=>null,closest(sel){return sel.includes('stat-card')?this:null}};return el;};
+    const parent={querySelectorAll:()=>cards};
+    const cards=[mk(),mk()]; cards.forEach(c=>c.parentElement=parent);
+    ok('selectable from target', selectableCardFrom(cards[0])===cards[0]);
+    pickSelectableCard(cards[1]);
+    ok('delegated pick selects', cards[1].classList.contains('selected')&&cards[1].attrs['aria-pressed']==='true');
+    // محاكاة إعادة رسم الفترة: بطاقات جداد بلا ربط مباشر، نفس مسار التفويض
+    const fresh=[mk(),mk()]; const fp={querySelectorAll:()=>fresh}; fresh.forEach(c=>c.parentElement=fp);
+    pickSelectableCard(selectableCardFrom(fresh[0]));
+    ok('select after period re-render', fresh[0].classList.contains('selected'));
+    pickSelectableCard(fresh[1]);
+    ok('select moves after re-render', fresh[1].classList.contains('selected')&&!fresh[0].classList.contains('selected'));
+  }
   // صافي نقدي موحّد: نفس أرقام فيديو حمزة (ملخص الفترة vs الفلوس والتقارير)
   {
     const keep={sales:S.sales,purchases:S.purchases,supplierPayments:S.supplierPayments,
@@ -382,6 +400,8 @@ const cssOk=[
   ['selection in app colors', css.includes('::selection{background:var(--teal-800)')],
   ['selected stat card frame+lift', /\.stat-card\.selected\{[^}]*inset 0 0 0 2px var\(--amber-500\)[^}]*translateY\(-3px\)/.test(css)],
   ['selected hero stat frame+lift', /\.hero-stat\.selected\{[^}]*translateY\(-3px\)/.test(css)],
+  ['selected card frame+lift app-wide', /\.card\.selected,\.plan-card\.selected\{[^}]*inset 0 0 0 2px var\(--amber-500\)[^}]*translateY\(-3px\)/.test(css)],
+  ['row/quick amber press frame', /button\.row-item:active,\.quick-btn:active\{[^}]*var\(--amber-500\)/.test(css)],
 ];
 cssOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' css: '+n));
 if(cssOk.some(([,c])=>!c)) process.exitCode=1;
