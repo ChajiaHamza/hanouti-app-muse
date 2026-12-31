@@ -3508,7 +3508,7 @@ const activeProducts = () => S.products.filter(p => !p.deleted);
 const activeCustomers = () => S.customers.filter(c => !c.deleted);
 /* حدود الخطط كتتطبق بالصح. اللي عندو أكثر من قبل ما كيتمسح ليه والو —
    غير الزيادة كتوقف حتى يرقّي الخطة. */
-const PLAN_LIMITS = {basic:{products:100, customers:50}, pro:{products:500, customers:500}};
+const PLAN_LIMITS = {basic:{products:100, customers:50}, pro:{products:500, customers:100}};
 const PLAN_FEATURES = {basic:{}, pro:{fullReports:1, csv:1, heldCarts:1}, business:{fullReports:1, csv:1, heldCarts:1}};
 const planFeature = (f) => !!(PLAN_FEATURES[S?.meta?.plan] || {})[f];
 async function planFeatureDialog(what) {
@@ -5832,7 +5832,7 @@ const PLANS = [
      ['تقارير الشهر وفترات خاصة',0],['تصدير Excel (CSV)',0],['السلات المعلّقة',0],
      ['مزامنة بين الهواتف',0]]},
   {id:'pro', name:'الاحترافية', price:199, tagline:'للتاجر اللي خدام كل نهار', featured:true,
-   feats:[['حتى 500 منتوج',1],['حتى 500 زبون كريدي',1],
+   feats:[['حتى 500 منتوج',1],['حتى 100 زبون كريدي',1],
      ['تقارير كاملة وفترات خاصة',1],['تصدير Excel (CSV)',1],['السلات المعلّقة',1],
      ['حد الكريدي والشيكات (ملي يتزادو)',1],['تنبيهات نقص السلعة والصلاحية',1],
      ['مزامنة بين جوج هواتف','soon'],['نسخ احتياطي تلقائي مشفّر','soon'],['دعم بالواتساب',1]]},
