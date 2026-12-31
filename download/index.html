@@ -89,7 +89,7 @@ footer{text-align:center;padding:26px 20px 54px;color:var(--ink2);font-weight:70
   <div class="dl" id="download">
     <button class="btn" id="dlBtn">⬇ <span data-i="dl">حمّل التطبيق</span></button>
     <div class="bar" id="bar"><i id="barFill"></i></div>
-    <div class="meta" id="meta">Android · v50 · 3.7 MB</div>
+    <div class="meta" id="meta">Android · v51 · 3.7 MB</div>
     <a class="web" href="../" data-i="web">أو جرّب نسخة الويب مباشرة ←</a>
   </div>
   <a class="scroll" href="#new"><span data-i="scroll">كل ما هو جديد</span> ⌄</a>
@@ -110,7 +110,7 @@ footer{text-align:center;padding:26px 20px 54px;color:var(--ink2);font-weight:70
 </main>
 <footer>
   <div data-i="foot">حانوتي — صُنع للتجار المغاربة 🇲🇦</div>
-  <div class="hash">SHA-256 (APK v50): 8fb53c330616e3377949f9b3f0a52e141bea00fa69b27b719ce4a30d464c98e3</div>
+  <div class="hash">SHA-256 (APK v51): 36475e447c51e87fcd963a1f8309252b5df54c74bc1ce42c41862f7f32d9b7da</div>
 </footer>
 <script>
 const I={
@@ -118,6 +118,7 @@ ar:{name:"حانوتي",tag:"حانوتك كامل في جيبك: المنتوج
 fr:{name:"Hanouti",tag:"Votre boutique entière dans la poche : produits, vente par scan, crédit et argent — même sans internet.",dl:"Télécharger l'app",web:"Ou essayer la version web →",scroll:"Toutes les nouveautés",f1:"Produits & stock",f2:"Vente par scan",f3:"Crédit & clients",f4:"Argent & rapports",f5:"Confidentialité",new:"Toutes les nouveautés",newsub:"Les dernières mises à jour de l'application, de la plus récente à la plus ancienne.",foot:"Hanouti — fait pour les commerçants marocains 🇲🇦",prep:"Préparation du téléchargement…",done:"Téléchargé ! Ouvrez le fichier et installez ✅",err:"Problème de téléchargement, réessayez."},
 en:{name:"Hanouti",tag:"Your whole shop in your pocket: products, scan-to-sell, credit and money — works even offline.",dl:"Download the app",web:"Or try the web version →",scroll:"What's new",f1:"Products & stock",f2:"Scan to sell",f3:"Credit & customers",f4:"Money & reports",f5:"Privacy & security",new:"What's new",newsub:"The latest updates that reached the app, newest first.",foot:"Hanouti — made for Moroccan traders 🇲🇦",prep:"Preparing your download…",done:"Downloaded! Open the file and install ✅",err:"Download problem, please try again."}};
 const REL=[
+{v:"v51 · APK",d:"31 دجنبر 2026",t:{ar:"إصلاح الترجمة الفرنسية والإنجليزية",fr:"Correction des traductions FR/EN",en:"French/English translation fix"},items:{ar:["الترجمة ولات بالجمل الكاملة، ماشي تبديل كلمات وسط الجمل","أسماء المنتوجات والزبناء ما كتتمسش بالترجمة","فيه آخر تحديثات الويب (v49) وكيثبت فوق النسخة اللي قبلو"],fr:["Traduction par phrases complètes, plus de mots remplacés au milieu","Les noms de produits et clients ne sont jamais traduits","Inclut les nouveautés web (v49), s'installe par-dessus"],en:["Full-sentence translation, no more mid-sentence word swaps","Product and customer names are never translated","Includes web updates (v49), installs over previous"]}},
 {v:"v50 · APK",d:"31 دجنبر 2026",t:{ar:"أحدث نسخة أندرويد",fr:"Dernière version Android",en:"Latest Android build"},items:{ar:["التطبيق كيتحل وكيخدم في التيليفون، بأيقونة وشاشة فتح «حانوتي»","فيه آخر تحديثات الويب كاملة (v48)","كيثبت فوق النسخة اللي قبلو بلا ما تحيّدها"],fr:["L'app s'ouvre et fonctionne sur le téléphone, avec l'icône et l'écran de démarrage Hanouti","Contient toutes les dernières nouveautés web (v48)","S'installe par-dessus la version précédente"],en:["The app opens and runs on the phone, with Hanouti icon and splash screen","Includes all the latest web updates (v48)","Installs over the previous version"]}},
 {v:"v48",d:"31 دجنبر 2026",t:{ar:"التحديث التلقائي واللغات",fr:"Mise à jour auto & langues",en:"Auto-update & languages"},items:{ar:["إصلاح زر التحديث التلقائي","اللغات وحدة تحت لاخرة: العربية، Français، English","زر «منتوج / زبون جديد» واضح وسريع"],fr:["Correction du bouton de mise à jour automatique","Langues l'une sous l'autre : العربية, Français, English","Bouton « nouveau produit / client » clair et rapide"],en:["Fixed the automatic update button","Languages listed one under another: العربية, Français, English","Clear, fast “new product / customer” button"]}},
 {v:"v47",d:"31 دجنبر 2026",t:{ar:"تحديث التطبيق من الداخل",fr:"Mise à jour depuis l'app",en:"In-app updates"},items:{ar:["فحص التحديثات تلقائياً ويدوياً من «المزيد»","التطبيق كامل بالعربية وFrançais وEnglish"],fr:["Vérification des mises à jour auto et manuelle depuis « Plus »","Application complète en arabe, français et anglais"],en:["Automatic and manual update checks from “More”","Full app in Arabic, French and English"]}},
@@ -145,13 +146,13 @@ btn.onclick=async()=>{
  try{
   let b64="";
   for(let part=1;part<=10;part++){
-   const res=await fetch("apk-v50.part"+String(part).padStart(2,"0")+".b64");if(!res.ok)throw 0;
+   const res=await fetch("apk-v51.part"+String(part).padStart(2,"0")+".b64");if(!res.ok)throw 0;
    b64+=(await res.text()).replace(/\s+/g,"");fill.style.width=Math.round(part/10*92)+"%";
   }
   const bin=atob(b64),bytes=new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
   fill.style.width="100%";
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.android.package-archive"}));a.download="hanouti-v50.apk";a.click();
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.android.package-archive"}));a.download="hanouti-v51.apk";a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);meta.textContent=I[lang].done;
  }catch(e){meta.textContent=I[lang].err}
  btn.disabled=false;setTimeout(()=>{bar.style.display="none";fill.style.width="0"},2500);
