@@ -1,6 +1,6 @@
 {
-  "webVersion": 67,
+  "webVersion": 68,
   "apkVersion": 67,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "v67: الصنف والوحدة خانات مغلقة في فورم المنتوج — APK v67 موقّع بمفتاح الإصدار الرسمي"
+  "notes": "v68: شيبات الأصناف جنب بعضها في سطر واحد، «نسيت الـPIN» بكلمة سر الحساب من شاشة القفل، والتحقق من كود التفعيل في كل تشغيل — APK v67"
 }

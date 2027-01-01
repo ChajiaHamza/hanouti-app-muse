@@ -626,6 +626,7 @@ const tests=`
     ok('settings disclosure pin locks ui only', elSet.innerHTML.includes('كيقفل غير واجهة التطبيق'));
     ok('settings disclosure local data not encrypted', elSet.innerHTML.includes('ما مشفّراش') &&
       elSet.innerHTML.includes('خلي تلفونك مقفل'));
+    ok('settings disclosure recommends encrypted backup', elSet.innerHTML.includes('دير نسخة احتياطية مشفّرة'));
   }
   // v41: «نسيت كلمة السر» بكود الاسترجاع (بلا سيرفر، بلا رابط إيميل وهمي)
   {
@@ -746,6 +747,69 @@ const tests=`
       elRec.innerHTML.includes('id="recoveryCodeBtn"')&&elRec.innerHTML.includes('دير كود استرجاع'));
     S=keepS2;
   }
+  // v68: PIN reset بكلمة سر الحساب + تفعيل متحقّق كل تشغيل + proto
+  {
+    const keepS3=S;
+    // أ) نسيت الـPIN: كلمة سر الحساب بوحدها، والغلطات في عدّاد PIN
+    S=blankState();
+    S.settings.accountEmail='pin@test.ma';
+    S.settings.accountPassSalt='acc-salt';
+    S.settings.accountPassHash=await hashPin('accountpass1','acc-salt');
+    S.settings.pinSalt='pin-salt';
+    S.settings.pinHash=await hashPin('1234','pin-salt',1000);
+    let pr=await resetPinWithAccountPassword('wrongpass','5678','5678');
+    ok('pin reset wrong account pass rejected + counted', !!pr.error&&S.settings.pinFails===1);
+    pr=await resetPinWithAccountPassword('accountpass1','567','567');
+    ok('pin reset bad new pin rejected, no fail burned', !!pr.error&&S.settings.pinFails===1);
+    pr=await resetPinWithAccountPassword('accountpass1','5678','8765');
+    ok('pin reset confirm mismatch rejected, no fail burned', !!pr.error&&S.settings.pinFails===1);
+    pr=await resetPinWithAccountPassword('accountpass1','5678','5678');
+    ok('pin reset with account pass ok + counter reset', pr.ok===true&&S.settings.pinFails===0);
+    ok('old pin dead after reset', (await verifyPin('1234'))===false);
+    S.settings.pinFails=0; S.settings.pinLockedUntil=0;
+    ok('new pin works after reset', (await verifyPin('5678'))===true);
+    S.settings.accountPassHash=null;
+    pr=await resetPinWithAccountPassword('accountpass1','9999','9999');
+    ok('pin reset without account pass refused', !!pr.error&&pr.noAccountPassword===true);
+    ok('forgot password + pin reset screens exist',
+      typeof showForgotPassword==='function'&&typeof showPinReset==='function');
+    // ب) التفعيل: business مكتوبة يدوياً بلا كود صالح ما كتدخلش
+    S=blankState(); S.meta.plan='business'; S.meta.activation=null;
+    ok('manual business without code downgraded', (await verifyStoredActivation())===false&&S.meta.plan==='basic');
+    S.meta.plan='pro';
+    S.meta.activation={plan:'pro',expiryAt:Date.now()+86400000,serial:'ABCD1234'};
+    ok('legacy paid without code downgraded + flagged for re-entry',
+      (await verifyStoredActivation())===false&&S.meta.plan==='basic'&&S.meta.activation.legacyNoCode===true);
+    S.meta.plan='business';
+    S.meta.activation={plan:'business',expiryAt:Date.now()+86400000,serial:'ABCD1234',
+      code:'HNT1-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA'};
+    ok('forged activation code downgraded', (await verifyStoredActivation())===false&&S.meta.plan==='basic');
+    S=blankState();
+    ok('basic/trial untouched by activation check', (await verifyStoredActivation())===false&&S.meta.plan==='basic'&&S.meta.activation===null);
+    S.meta.plan='business'; S.meta.activation=null; enforceActivationExpiry();
+    ok('render enforce downgrades unverified paid plan', S.meta.plan==='basic');
+    ok('activation sanitize drops junk fields',
+      sanitizeActivation({plan:'pro',expiryAt:'123',serial:'x',evil:1,code:'bogus'}).code===undefined&&
+      !('evil' in sanitizeActivation({plan:'pro',expiryAt:1})));
+    // ج) سجل أمان الجهاز كيغلب على state مبدّلة (خطة + PIN)
+    const tampered=blankState(); tampered.meta.plan='business'; tampered.settings.pinHash=null;
+    const secReal=blankState(); secReal.meta.plan='basic';
+    secReal.settings.pinHash='real-pin'; secReal.settings.pinSalt='real-salt';
+    applyDeviceSecurity(tampered, deviceSecurityOf(secReal));
+    ok('device security overrides tampered state plan+pin',
+      tampered.meta.plan==='basic'&&tampered.settings.pinHash==='real-pin');
+    // د) مفاتيح __proto__/constructor/prototype كيتمسحو قبل الدمج
+    const evil=JSON.parse('{"meta":{"plan":"basic","__proto__":{"polluted":1}},' +
+      '"settings":{"constructor":{"prototype":{"polluted":2}}},' +
+      '"products":[{"id":"p1","name":"x","__proto__":{"polluted":3}}]}');
+    const cleaned=normalizeState(evil);
+    ok('proto keys stripped everywhere, no pollution',
+      cleaned&&({}).polluted===undefined&&
+      !Object.prototype.hasOwnProperty.call(cleaned.meta,'__proto__')&&
+      !Object.prototype.hasOwnProperty.call(cleaned.settings,'constructor')&&
+      !Object.prototype.hasOwnProperty.call(cleaned.products[0],'__proto__'));
+    S=keepS3;
+  }
   // شنو كتبيع؟ أنواع المحلات وأصنافها
   {
     ok('shop types cover droguerie+electronics', SHOP_TYPES.some(t=>t.id==='droguerie')&&SHOP_TYPES.some(t=>t.id==='electronics'));
@@ -865,6 +929,9 @@ const cssOk=[
   ['lang list vertical full-width options', /\.lang-list\{display:flex;flex-direction:column;gap:10px\}/.test(css) && /\.lang-option\{[^}]*width:100%[^}]*min-height:60px/.test(css)],
   ['lang selected amber frame + teal tint + check', /\.lang-option\.selected\{[^}]*var\(--amber-500\)[^}]*background:var\(--teal-50\)/.test(css) && /\.lang-check\{[^}]*border-radius:50%/.test(css)],
   ['animated numbers tabular', css.includes('font-variant-numeric:tabular-nums')],
+  ['category chips inline-flex auto width wrap gap 8', /\.chips\{display:flex;flex-wrap:wrap;gap:8px/.test(css) && /\.chip\{display:inline-flex;[^}]*width:auto;flex:0 1 auto;[^}]*max-width:100%/.test(css)],
+  ['suggest chips same arrangement as filter chips', /\.suggest-chips\{display:flex;flex-wrap:wrap;gap:8px/.test(css) && /\.suggest-chip\{display:inline-flex;[^}]*width:auto;flex:0 1 auto;[^}]*max-width:100%/.test(css)],
+  ['open picker panel spans full form row', css.includes('.field-row .field:has(>.picker-panel:not([hidden])){grid-column:1/-1}')],
   ['reduced motion kills sheet/view anim', /prefers-reduced-motion[\s\S]*\.sheet[\s\S]*animation:none/.test(css)],
 ];
 cssOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' css: '+n));
@@ -896,10 +963,10 @@ if(syncOk.some(([,c])=>!c)) process.exitCode=1;
 
 const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8'));
 const updOk=[
- ['version.json web 67 apk 67', ver.webVersion===67&&ver.apkVersion===67],
- ['app version web67 apk67', appSrc.includes('APP_VERSION = {web: 67, apk: 67}')],
+ ['version.json web 68 apk 67', ver.webVersion===68&&ver.apkVersion===67],
+ ['app version web68 apk67', appSrc.includes('APP_VERSION = {web: 68, apk: 67}')],
  ['picker panels hidden until tap', appSrc.includes('id="catPanel" hidden') && appSrc.includes('id="unitPanel" hidden') && appSrc.includes('fCatBtn') && appSrc.includes('fUnitBtn')],
- ['sw cache v67 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v67'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
+ ['sw cache v68 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v68'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
  ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
  ['plan totals end in 99 (99/299/599/1199, 199/599/1199/2399, 349/1049/2099/4199)', appSrc.includes('Math.ceil((plan.price * months + 1) / 50) * 50 - 1') && [99,199,349].every((price,i)=>[1,3,6,12].map(m=>m<=1?price:Math.ceil((price*m+1)/50)*50-1).join('/')===['99/299/599/1199','199/599/1199/2399','349/1049/2099/4199'][i])],
  ['plan card headline = total for selected duration (99->299 at 3mo)', appSrc.includes('<span class="num">${planTotal(plan,months)}</span>') && appSrc.includes("months===12?'درهم/سنة'") && !appSrc.includes('المجموع للمدة المختارة')],
@@ -921,6 +988,9 @@ const updOk=[
  ['i18n leftovers seq443 composed with t()', appSrc.includes("${t('بقات')} ${fmt(p.qty)}") && appSrc.includes("${t('الصلاحية:')}") && appSrc.includes("${t('الحد')}") && appSrc.includes("'كاينة غير في خطة الأعمال. رقّي ليها باش تفتحها.'") && appSrc.includes('upgrade-compare') && appSrc.includes('upgrade-hero') && appSrc.includes('"الصلاحية:":{"fr"')],
  ['theme dark/light/system persisted + system listener', appSrc.includes("const THEME_KEY = 'hanouti:theme'") && appSrc.includes("dataset.themePref") && appSrc.includes("prefers-color-scheme: dark") && appSrc.includes("id=\"moreTheme\"") && appSrc.includes('openThemeSheet')],
  ['theme css dark vars + print stays light', fs.readFileSync(path.join(__dirname,'..','styles.css'),'utf8').includes(':root[data-theme="dark"]') && fs.readFileSync(path.join(__dirname,'..','styles.css'),'utf8').includes('.pdoc,.qr-label,.receipt')],
+ ['lock screen forgot pin + forgot password path', appSrc.includes('id="lockForgotPin"') && appSrc.includes('نسيت كلمة السر حتى هي؟') && appSrc.includes('resetPinWithAccountPassword')],
+ ['activation code stored + reverified on launch', appSrc.includes('await verifyStoredActivation();') && appSrc.includes('code: String(code).trim()')],
+ ['device security applied every load', appSrc.includes('const sec = await DB.get(DEVICE_SECURITY_KEY);') && appSrc.includes('restoredSecurity = applyDeviceSecurity(S, sec);')],
  ['weekly backup reminder home + snooze 7d', appSrc.includes('backupReminderDue') && appSrc.includes('7 * DAY') && appSrc.includes('snoozeBackupReminder') && appSrc.includes('backupNowBtn')],
 ];
 updOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' update/i18n: '+n));
