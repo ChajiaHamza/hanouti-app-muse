@@ -166,24 +166,25 @@ const tests=`
   // حدود الخطة الأساسية
   const savedPlan=S.meta.plan, savedProducts=S.products, savedCustomers=S.customers;
   S.meta.plan='basic';
-  S.products=Array.from({length:100},(_,i)=>({id:'p'+i,deleted:false}));
-  ok('basic product limit blocks 101st', canAddProduct().ok===false && canAddProduct().error.includes('100'));
-  S.products=S.products.slice(0,99);
+  S.products=Array.from({length:50},(_,i)=>({id:'p'+i,deleted:false}));
+  ok('basic product limit blocks 51st', canAddProduct().ok===false && canAddProduct().error.includes('50'));
+  S.products=S.products.slice(0,49);
   ok('basic product under limit ok', canAddProduct().ok===true);
   S.customers=Array.from({length:50},(_,i)=>({id:'c'+i,deleted:false}));
   ok('basic customer limit blocks 51st', canAddCustomer().ok===false && canAddCustomer().error.includes('50'));
   S.customers=S.customers.slice(0,49);
   ok('basic customer under limit ok', canAddCustomer().ok===true);
-  ok('basic no fullReports/csv/held', !planFeature('fullReports') && !planFeature('csv') && !planFeature('heldCarts'));
+  ok('basic today only, no week/month/csv/held/statement gate', !planFeature('statement') && !planFeature('weekReports') && !planFeature('monthReports') && !planFeature('csv') && !planFeature('heldCarts'));
   S.meta.plan='pro';
-  ok('pro under 500/100 ok + features', canAddProduct().ok===true && canAddCustomer().ok===true && planFeature('fullReports') && planFeature('csv') && planFeature('heldCarts') && !planFeature('customPeriod'));
-  S.products=Array.from({length:500},(_,i)=>({id:'p'+i,deleted:false}));
-  ok('pro product limit 500 blocks', canAddProduct().ok===false && canAddProduct().error.includes('500'));
+  ok('pro under 100/100 ok + features', canAddProduct().ok===true && canAddCustomer().ok===true && planFeature('weekReports') && planFeature('statement') && !planFeature('monthReports') && planFeature('csv') && planFeature('heldCarts') && !planFeature('customPeriod'));
+  S.products=Array.from({length:100},(_,i)=>({id:'p'+i,deleted:false}));
+  ok('pro product limit 100 blocks', canAddProduct().ok===false && canAddProduct().error.includes('100'));
   S.customers=Array.from({length:100},(_,i)=>({id:'c'+i,deleted:false}));
   ok('pro customer limit 100 blocks', canAddCustomer().ok===false && canAddCustomer().error.includes('100'));
   S.meta.plan='business';
   ok('business unlimited', canAddProduct().ok===true);
-  S.meta.plan='business'; ok('business custom period only plan3', planFeature('customPeriod') && planFeature('fullReports'));
+  S.meta.plan='business'; ok('business month+custom+cheques business-only', planFeature('customPeriod') && planFeature('monthReports') && planFeature('weekReports') && planFeature('cheques'));
+  ok('cheques import sanitization', (()=>{const n=normalizeState({...blankState(),cheques:[{id:'x"y',direction:'evil',status:'evil',person:'أ',amount:'500',dueDate:'123'},{id:'bad',amount:-5}]}); return n.cheques.length===1 && n.cheques[0].direction==='received' && n.cheques[0].status==='pending' && n.cheques[0].amount===500 && /^[A-Za-z0-9_-]+$/.test(n.cheques[0].id);})());
   S.products=savedProducts; S.customers=savedCustomers; S.meta.plan=savedPlan;
   // جدول الخطط صادق: اللي ما خدامش قريباً
   const soonFeats=PLANS.flatMap(pl=>pl.feats.filter(f=>f[1]==='soon').map(f=>f[0]));
@@ -894,11 +895,12 @@ if(syncOk.some(([,c])=>!c)) process.exitCode=1;
 
 const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8'));
 const updOk=[
- ['version.json web 62 apk 62', ver.webVersion===62&&ver.apkVersion===62],
- ['app version web62 apk62', appSrc.includes('APP_VERSION = {web: 62, apk: 62}')],
- ['sw cache v61 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v62'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
+ ['version.json web 63 apk 63', ver.webVersion===63&&ver.apkVersion===63],
+ ['app version web63 apk63', appSrc.includes('APP_VERSION = {web: 63, apk: 63}')],
+ ['sw cache v61 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v63'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
  ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
  ['plan totals end in 99 (99/299/599/1199, 199/599/1199/2399, 349/1049/2099/4199)', appSrc.includes('Math.ceil((plan.price * months + 1) / 50) * 50 - 1') && [99,199,349].every((price,i)=>[1,3,6,12].map(m=>m<=1?price:Math.ceil((price*m+1)/50)*50-1).join('/')===['99/299/599/1199','199/599/1199/2399','349/1049/2099/4199'][i])],
+ ['plan card headline = total for selected duration (99->299 at 3mo)', appSrc.includes('<span class="num">${planTotal(plan,months)}</span>') && appSrc.includes("months===12?'درهم/سنة'") && !appSrc.includes('المجموع للمدة المختارة')],
  ['apkUrl download page', ver.apkUrl==='https://chajiahamza.github.io/hanouti-app-muse/download/'],
  ['zxing fallback scan QR+EAN stop tracks manual', appSrc.includes('loadZxing') && appSrc.includes('BrowserMultiFormatReader') && appSrc.includes('BarcodeFormat.EAN_13') && appSrc.includes('stopTracks') && fs.existsSync(path.join(__dirname,'..','vendor','zxing.min.js'))],
  ['no substring i18n regex', !appSrc.includes('i18nRegex') && !appSrc.includes('_i18nRx')],
