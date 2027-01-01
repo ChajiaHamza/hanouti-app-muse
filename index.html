@@ -3498,7 +3498,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 57, apk: 57};
+const APP_VERSION = {web: 60, apk: 59};
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
 const UPDATE_PREFS_KEY = 'hanouti:update-prefs';
@@ -6807,7 +6807,28 @@ function enforceActivationExpiry() {
     S.meta.plan = 'basic'; S.meta.planSince = Date.now(); save();
   }
 }
+/* تفعيل الخطة كيبدا من واتساب حمزة: الزبون كيضغط على الخطة، كيتحل
+   واتساب برسالة واجدة فيها الخطة والمدة والثمن واسم الحانوت، وحمزة
+   كيصيفط ليه كود التفعيل من بعد الخلاص. الرقم هو رقم التواصل الرسمي
+   ديال «حانوتي» اللي عطاه حمزة بنفسو باش يتنشر في التطبيق. */
+const SUPPORT_WHATSAPP = '212635070498';
+function planWhatsAppUrl(plan, months) {
+  const total = plan.price * months;
+  const duration = months === 12 ? 'سنة كاملة (12 شهر)' : 'شهر واحد';
+  const shop = (S.settings.shopName || '').trim();
+  const owner = (S.settings.ownerName || '').trim();
+  const lines = [
+    'السلام حمزة، بغيت نفعّل خطة ' + plan.name + ' في تطبيق حانوتي.',
+    'المدة: ' + duration,
+    'الثمن: ' + total + ' درهم',
+  ];
+  if (shop && shop !== 'حانوتي') lines.push('اسم الحانوت: ' + shop);
+  if (owner) lines.push('الاسم: ' + owner);
+  lines.push('صيفط ليا كود التفعيل من فضلك.');
+  return 'https://wa.me/' + SUPPORT_WHATSAPP + '?text=' + encodeURIComponent(lines.join('\n'));
+}
 function viewPlans(el) {
+  const months = UI.planMonths === 12 ? 12 : 1;
   el.innerHTML = `
     <div class="page-head"><div><div class="page-title">الاشتراك</div>
       <div class="page-sub">أسبوعين تجربة مجانية · الخلاص السنوي = 12 شهر كاملين بلا تخفيض · الخلاص بواتساب والتفعيل بكود</div></div></div>
@@ -6818,6 +6839,10 @@ function viewPlans(el) {
         ? `<div class="small" style="margin-bottom:10px">خطتك مفعّلة حتى <b>${new Date(S.meta.activation.expiryAt).toLocaleDateString()}</b></div>` : ''}
       <textarea id="activationCode" rows="3" dir="ltr" style="width:100%;text-align:left" placeholder="HNT1-XXXX-XXXX-…"></textarea>
       <button class="btn btn-amber btn-block" id="activateBtn" style="margin-top:10px">${icon('check')} فعّل الكود</button>
+    </div>
+    <div class="chips" style="padding:0 0 16px;justify-content:center">
+      <button class="chip ${months===1?'active':''}" data-months="1">شهري</button>
+      <button class="chip ${months===12?'active':''}" data-months="12">سنوي (12 شهر)</button>
     </div>
     <div style="display:flex;flex-direction:column;gap:20px">
     ${PLANS.map(plan => {
@@ -6833,19 +6858,16 @@ function viewPlans(el) {
         <ul class="plan-feats">${plan.feats.map(([f,ok])=> ok==='soon'
           ? `<li class="soon">${icon('clock')}<span>${f}</span><span class="badge amber">قريباً</span></li>`
           : `<li class="${ok?'':'no'}">${icon(ok?'check':'x')}<span>${f}</span></li>`).join('')}</ul>
-        ${current
-          ? `<button class="btn btn-ghost btn-block" disabled>${icon('check')} هادي هي خطتك دابا</button>`
-          : `<button class="btn ${plan.featured?'btn-amber':'btn-primary'} btn-block" data-plan="${plan.id}">
-               ${t(plan.price > PLANS.find(p=>p.id===S.meta.plan).price ? 'ترقية' : 'اختيار')} ${t('خطة')} ${t(plan.name)}</button>`}
+        <a class="btn ${plan.featured?'btn-amber':'btn-primary'} btn-block" target="_blank" rel="noopener"
+           href="${planWhatsAppUrl(plan, months)}">${icon('whatsapp')} ${current ? 'جدّد' : 'فعّل'} خطة ${esc(t(plan.name))} بواتساب — <span class="num">${plan.price*months}</span> درهم/${months===12?'سنة':'شهر'}</a>
       </div>`;
     }).join('')}
     </div>
     <div class="info-box" style="margin-top:20px">${icon('info')}
-      <span>الدفع الإلكتروني غادي يتفعّل قريباً. دابا تقدر تبدّل الخطة هنا للتجربة، والتفعيل الحقيقي غادي يكون من بعد ما يتوفر الدفع. واللي مكتوب حداها «قريباً» مازال ما خداماش — ما كنبيعوهاش كأنها موجودة.</span></div>`;
-  $$('[data-plan]',el).forEach(b=>b.onclick=()=>{
-    const box = $('#activationCode', el);
-    box.scrollIntoView({behavior:'smooth', block:'center'}); box.focus();
-    toast('خلّص بواتساب وخود كود التفعيل، ومن بعد دخّلو هنا');
+      <span>الخلاص كيكون بواتساب: ضغط على الخطة اللي بغيتي، غادي يتحل واتساب برسالة واجدة، ومن بعد الخلاص غادي يوصلك كود التفعيل تدخّلو هنا. واللي مكتوب حداها «قريباً» مازال ما خداماش — ما كنبيعوهاش كأنها موجودة.</span></div>`;
+  $$('[data-months]',el).forEach(b=>b.onclick=()=>{
+    UI.planMonths = parseInt(b.dataset.months, 10) === 12 ? 12 : 1;
+    viewPlans(el);
   });
   $('#activateBtn', el).onclick = async () => {
     const code = $('#activationCode', el).value;

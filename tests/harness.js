@@ -194,7 +194,7 @@ const tests=`
     (f[0].includes('مزامنة')||f[0].includes('نسخ احتياطي تلقائي')||f[0].includes('حساب لكل بائع')||f[0].includes('تقارير لكل فرع')))));
   const elPlans=makeElStub(); viewPlans(elPlans);
   ok('plans render قريباً badge', elPlans.innerHTML.includes('قريباً'));
-  ok('plans prices 99/199/349 + annual x10 + trial', PLANS.map(x=>x.price).join('/')==='99/199/349' && elPlans.innerHTML.includes('990') && elPlans.innerHTML.includes('1990') && elPlans.innerHTML.includes('3490') && elPlans.innerHTML.includes('تجربة مجانية'));
+  ok('plans prices 99/199/349 + annual x12 + trial', PLANS.map(x=>x.price).join('/')==='99/199/349' && elPlans.innerHTML.includes('1188') && elPlans.innerHTML.includes('2388') && elPlans.innerHTML.includes('4188') && elPlans.innerHTML.includes('تجربة مجانية'));
   // إصلاحات الـsnapshot: الأسرار والتصاور برا النسخة، والرجوع كيحافظ على PIN والحساب
   const snapState=blankState(); snapState.meta.onboarded=true;
   snapState.settings.pinHash='old-hash'; snapState.settings.pinSalt='old-salt';
@@ -772,7 +772,7 @@ const tests=`
   }
   // ترجمة FR/EN: سطر الاشتراك، سطر المزيد المركّب، وملاحظة الخصوصية
   {
-    const subLine='الشهر الأول تجربة مجانية · الخلاص السنوي = 10 شهور عوض 12 · وقّف في أي وقت';
+    const subLine='أسبوعين تجربة مجانية · الخلاص السنوي = 12 شهر كاملين بلا تخفيض · الخلاص بواتساب والتفعيل بكود';
     const privacy='الفحص كيجيب غير رقم آخر نسخة من الموقع الرسمي — معلومات الحانوت والزبناء ما كتخرجش من تلفونك.';
     LANG='fr';
     ok('FR subscription line translated', !/[\u0600-\u06FF]/.test(translateText(subLine)) && translateText(subLine).includes('essai gratuit'));
@@ -894,9 +894,10 @@ if(syncOk.some(([,c])=>!c)) process.exitCode=1;
 
 const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8'));
 const updOk=[
- ['version.json web 57 apk 57', ver.webVersion===57&&ver.apkVersion===57],
- ['app version web57 apk57', appSrc.includes('APP_VERSION = {web: 57, apk: 57}')],
- ['sw cache v57 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v57'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
+ ['version.json web 60 apk 59', ver.webVersion===60&&ver.apkVersion===59],
+ ['app version web60 apk59', appSrc.includes('APP_VERSION = {web: 60, apk: 59}')],
+ ['sw cache v60 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v60'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
+ ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
  ['apkUrl download page', ver.apkUrl==='https://chajiahamza.github.io/hanouti-app-muse/download/'],
  ['zxing fallback scan QR+EAN stop tracks manual', appSrc.includes('loadZxing') && appSrc.includes('BrowserMultiFormatReader') && appSrc.includes('BarcodeFormat.EAN_13') && appSrc.includes('stopTracks') && fs.existsSync(path.join(__dirname,'..','vendor','zxing.min.js'))],
  ['no substring i18n regex', !appSrc.includes('i18nRegex') && !appSrc.includes('_i18nRx')],
