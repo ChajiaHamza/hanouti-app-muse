@@ -1,0 +1,120 @@
+name: Sign Hanouti APK
+
+# Signs the APK with the release key (stored only in repo secrets), then publishes
+# the 10 base64 parts the download page fetches.
+#
+# Trigger: push the APK as base64 - either one file at build/apk-unsigned.b64,
+#          or parts at build/apk-unsigned.part*.b64 (build/version.txt works too),
+#          or run this workflow manually from the Actions tab.
+#
+# Secrets required (Settings -> Secrets and variables -> Actions):
+#   ANDROID_KEYSTORE_B64   the release keystore file, base64 (one line)
+#   ANDROID_KEYSTORE_PASS  its passphrase
+
+on:
+  push:
+    paths:
+      - build/apk-unsigned.b64
+      - "build/apk-unsigned.part*.b64"
+      - build/version.txt
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sign-apk
+  cancel-in-progress: true
+
+env:
+  EXPECTED_CERT_SHA256: bdb5fac6223bbe216edcacfbfb3d7b551a05a6663bbf3af6833667968043ed70
+  KEY_ALIAS: hanouti
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sign, verify and publish parts
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          if [ -z "${KS_B64:-}" ] || [ -z "${KS_PASS:-}" ]; then
+            echo "::error::ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASS secrets are missing"
+            exit 1
+          fi
+
+          BT=""
+          for d in $(ls -d "$ANDROID_HOME"/build-tools/* | sort -Vr); do
+            if [ -x "$d/apksigner" ] && [ -x "$d/aapt" ] && [ -x "$d/zipalign" ]; then BT="$d"; break; fi
+          done
+          [ -n "$BT" ] || { echo "::error::no usable build-tools"; exit 1; }
+
+          W="$RUNNER_TEMP/w"; mkdir -p "$W"
+          printf '%s' "$KS_B64" | base64 -d > "$W/ks.p12"
+          printf '%s\n' "$KS_PASS" > "$W/ks.pass"
+          if [ -f build/apk-unsigned.b64 ]; then
+            base64 -d build/apk-unsigned.b64 > "$W/app-unsigned.apk"
+          else
+            cat build/apk-unsigned.part*.b64 | base64 -d > "$W/app-unsigned.apk"
+          fi
+          if [ "$(head -c2 "$W/app-unsigned.apk")" != "PK" ]; then
+            echo "::error::the uploaded build is not a complete APK (parts still uploading?)"
+            exit 1
+          fi
+
+          VER="$("$BT/aapt" dump badging "$W/app-unsigned.apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)"
+          [ -n "$VER" ] || { echo "::error::could not read versionCode"; exit 1; }
+          echo "versionCode=$VER"
+
+          "$BT/zipalign" -f -p 4 "$W/app-unsigned.apk" "$W/app-aligned.apk"
+          "$BT/apksigner" sign \
+            --ks "$W/ks.p12" --ks-type PKCS12 --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "file:$W/ks.pass" \
+            --v1-signing-enabled true --v2-signing-enabled true \
+            --out "$W/app-release.apk" "$W/app-aligned.apk"
+
+          "$BT/apksigner" verify --print-certs "$W/app-release.apk" | tee "$W/certs.txt"
+          grep -qi "SHA-256 digest: $EXPECTED_CERT_SHA256" "$W/certs.txt" \
+            || { echo "::error::APK is not signed with the release key"; exit 1; }
+          "$BT/zipalign" -c -p 4 "$W/app-release.apk"
+
+          SHA="$(sha256sum "$W/app-release.apk" | cut -d' ' -f1)"
+          base64 -w0 "$W/app-release.apk" > "$W/apk.b64"
+          SIZE="$(wc -c < "$W/apk.b64")"
+          CHUNK=$(( (SIZE + 9) / 10 ))
+
+          mkdir -p download
+          rm -f "download/apk-v$VER".part*.b64
+          split -b "$CHUNK" -d -a 2 --numeric-suffixes=1 "$W/apk.b64" "$W/p"
+          i=1
+          for f in "$W"/p*; do
+            mv "$f" "download/apk-v$VER.part$(printf '%02d' "$i").b64"
+            i=$((i + 1))
+          done
+          ls -l "download/apk-v$VER".part*.b64
+
+          {
+            echo "### Signed APK v$VER"
+            echo ""
+            echo "- APK SHA-256: \`$SHA\`"
+            echo "- Signer cert SHA-256: \`$EXPECTED_CERT_SHA256\`"
+            echo "- Parts: \`download/apk-v$VER.part01.b64\` .. \`part10.b64\`"
+            echo ""
+            echo "Update download/index.html: part prefix, file name and the footer hash."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          git config user.name "Hanouti release bot"
+          git config user.email "chajiahamza@users.noreply.github.com"
+          git add "download/apk-v$VER".part*.b64
+          if git diff --cached --quiet; then
+            echo "parts unchanged, nothing to commit"
+          else
+            git commit -m "APK v$VER signed with the release key (sha256 $SHA)"
+            git push
+          fi
