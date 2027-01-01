@@ -8455,6 +8455,18 @@ async function init() {
   window.addEventListener('online', () => { updateNetBadge(); maybeAutoUpdateCheck(); });
   window.addEventListener('offline', updateNetBadge);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+  /* ---- معاينة glass: حساب تجريبي محلي بلا سيرفر، باش المعاينة تحل نيشان ---- */
+  if (!Auth.current()) {
+    if (!S.settings.accountPassHash) {
+      S.settings.accountEmail = 'preview@hanouti.app';
+      S.settings.accountPassSalt = randomSalt();
+      S.settings.accountPassHash = await hashPin('hanouti-preview', S.settings.accountPassSalt);
+    }
+    Auth._start('email', S.settings.accountEmail);
+    S.meta.onboarded = true;
+    await DB.set('state', S);
+    await persistDeviceSecurity();
+  }
   /* معاينة: ما كنسجلوش Service Worker باش ما نمسوش التطبيق الحقيقي */
   if (false && 'serviceWorker' in navigator) { /* disabled in preview */ }
   const gate = recoveryGateAction();
