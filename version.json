@@ -1,6 +1,6 @@
 {
   "webVersion": 67,
-  "apkVersion": 66,
+  "apkVersion": 67,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "v67 web: إصلاح ترتيب الصنف والوحدة في فورم المنتوج — APK الحالي v66 حتى يخرج v67 موقّع"
+  "notes": "v67: الصنف والوحدة خانات مغلقة في فورم المنتوج — APK v67 موقّع بمفتاح الإصدار الرسمي"
 }
