@@ -185,6 +185,25 @@ const tests=`
   ok('business unlimited', canAddProduct().ok===true);
   S.meta.plan='business'; ok('business month+custom+cheques business-only', planFeature('customPeriod') && planFeature('monthReports') && planFeature('weekReports') && planFeature('cheques'));
   ok('cheques import sanitization', (()=>{const n=normalizeState({...blankState(),cheques:[{id:'x"y',direction:'evil',status:'evil',person:'أ',amount:'500',dueDate:'123'},{id:'bad',amount:-5}]}); return n.cheques.length===1 && n.cheques[0].direction==='received' && n.cheques[0].status==='pending' && n.cheques[0].amount===500 && /^[A-Za-z0-9_-]+$/.test(n.cheques[0].id);})());
+
+  // تجربة 14 يوم: مزايا الأعمال، عدّاد، قفل من بعد، والـbackup ما كيرجعش البداية
+  S.meta.plan='basic'; S.meta.activation=null; S.settings.hideProfit=true;
+  S.meta.trialStartedAt=Date.now()-5*DAY;
+  ok('trial active = business features + unlimited', trialActive() && effectivePlanId()==='business' && planFeature('cheques') && planFeature('customPeriod') && canAddProduct().ok);
+  ok('trial counter 9 days left', trialDaysLeft()===9 && trialBannerHtml().includes('9') && trialBannerHtml().includes('التجربة'));
+  ok('hideProfit independent of trial', S.settings.hideProfit===true);
+  S.meta.trialStartedAt=Date.now()-15*DAY;
+  ok('trial ended locks (no valid activation)', trialEnded() && !trialActive());
+  const elTrial=makeElStub(); viewTrialEnded(elTrial);
+  ok('trial ended screen code+backup+whatsapp', elTrial.innerHTML.includes('التجربة سالت') && elTrial.innerHTML.includes('trialActivationCode') && elTrial.innerHTML.includes('trialBackupBtn') && elTrial.innerHTML.includes('wa.me'));
+  S.meta.activation={plan:'basic',expiryAt:Date.now()+DAY,serial:'X'};
+  ok('valid activation unlocks after trial', !trialEnded());
+  S.meta.activation=null;
+  ok('backup export keeps trial start, strips activation', (()=>{const b=backupExportState(S); return b.meta.trialStartedAt===S.meta.trialStartedAt && !b.meta.activation;})());
+  ok('import keeps oldest trial start', (()=>{const r=blankState(); r.meta.trialStartedAt=Date.now(); const c=blankState(); c.meta.trialStartedAt=Date.now()-20*DAY; preserveDeviceSettings(r,c); return r.meta.trialStartedAt===c.meta.trialStartedAt;})());
+  ok('normalize sanitizes trial start', normalizeState({...blankState(),meta:{...blankState().meta,trialStartedAt:'evil'}}).meta.trialStartedAt===null);
+  S.meta.trialStartedAt=null;
+  ok('existing shop without trial not locked', !trialEnded() && !trialActive());
   S.products=savedProducts; S.customers=savedCustomers; S.meta.plan=savedPlan;
   // جدول الخطط صادق: اللي ما خدامش قريباً
   const soonFeats=PLANS.flatMap(pl=>pl.feats.filter(f=>f[1]==='soon').map(f=>f[0]));
@@ -963,10 +982,10 @@ if(syncOk.some(([,c])=>!c)) process.exitCode=1;
 
 const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8'));
 const updOk=[
- ['version.json web 68 apk 67', ver.webVersion===68&&ver.apkVersion===67],
- ['app version web68 apk67', appSrc.includes('APP_VERSION = {web: 68, apk: 67}')],
+ ['version.json web 69 apk 67', ver.webVersion===69&&ver.apkVersion===67],
+ ['app version web69 apk69', appSrc.includes('APP_VERSION = {web: 69, apk: 69}')],
  ['picker panels hidden until tap', appSrc.includes('id="catPanel" hidden') && appSrc.includes('id="unitPanel" hidden') && appSrc.includes('fCatBtn') && appSrc.includes('fUnitBtn')],
- ['sw cache v68 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v68'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
+ ['sw cache v69 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v69'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
  ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
  ['plan totals end in 99 (99/299/599/1199, 199/599/1199/2399, 349/1049/2099/4199)', appSrc.includes('Math.ceil((plan.price * months + 1) / 50) * 50 - 1') && [99,199,349].every((price,i)=>[1,3,6,12].map(m=>m<=1?price:Math.ceil((price*m+1)/50)*50-1).join('/')===['99/299/599/1199','199/599/1199/2399','349/1049/2099/4199'][i])],
  ['plan card headline = total for selected duration (99->299 at 3mo)', appSrc.includes('<span class="num">${planTotal(plan,months)}</span>') && appSrc.includes("months===12?'درهم/سنة'") && !appSrc.includes('المجموع للمدة المختارة')],
