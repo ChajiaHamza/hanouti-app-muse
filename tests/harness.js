@@ -195,7 +195,7 @@ const tests=`
   S.meta.trialStartedAt=Date.now()-15*DAY;
   ok('trial ended locks (no valid activation)', trialEnded() && !trialActive());
   const elTrial=makeElStub(); viewTrialEnded(elTrial);
-  ok('trial ended screen code+backup+whatsapp', elTrial.innerHTML.includes('التجربة سالت') && elTrial.innerHTML.includes('trialActivationCode') && elTrial.innerHTML.includes('trialBackupBtn') && elTrial.innerHTML.includes('wa.me'));
+  ok('trial ended screen code+backup+whatsapp', elTrial.innerHTML.includes('انتهت مدة التجربة') && !elTrial.innerHTML.includes('التجربة سالت') && elTrial.innerHTML.includes('trialActivationCode') && elTrial.innerHTML.includes('trialBackupBtn') && elTrial.innerHTML.includes('wa.me'));
   S.meta.activation={plan:'basic',expiryAt:Date.now()+DAY,serial:'X'};
   ok('valid activation unlocks after trial', !trialEnded());
   S.meta.activation=null;
@@ -204,6 +204,20 @@ const tests=`
   ok('normalize sanitizes trial start', normalizeState({...blankState(),meta:{...blankState().meta,trialStartedAt:'evil'}}).meta.trialStartedAt===null);
   S.meta.trialStartedAt=null;
   ok('existing shop without trial not locked', !trialEnded() && !trialActive());
+  // كارط التحديث: كيبان غير ملي كاين جديد، التأجيل 3 أيام، ويمشي بعد التحديث
+  saveUpdatePrefs({auto:true,lastCheck:0,lastAvailable:0,dismissed:0,snoozedVersion:0,snoozedUntil:0});
+  ok('update card hidden when up to date', updateCardLatest()===0 && updateCardHtml()==='');
+  saveUpdatePrefs({auto:true,lastCheck:0,lastAvailable:currentAppVersion()+1,dismissed:0,snoozedVersion:0,snoozedUntil:0});
+  ok('update card shows for newer version', updateCardLatest()===currentAppVersion()+1 && updateCardHtml().includes('updateNowBtn') && updateCardHtml().includes('حدّث دابا'));
+  snoozeUpdateCard(currentAppVersion()+1);
+  ok('update card snoozed 3 days', updateCardLatest()===0 && updateCardLatest(Date.now()+3*DAY+1000)===currentAppVersion()+1);
+  saveUpdatePrefs({auto:true,lastCheck:0,lastAvailable:currentAppVersion(),dismissed:0,snoozedVersion:0,snoozedUntil:0});
+  ok('update card gone after updating', updateCardLatest()===0);
+  // كارط البروفيل فوق «المزيد» + سطر قناة واتساب
+  S.settings.ownerName='مول الحانوت'; S.settings.shopName='حانوت التجربة';
+  const elMore=makeElStub(); viewMore(elMore);
+  ok('profile card above More title with owner/shop/plan/products', elMore.innerHTML.indexOf('profile-card') < elMore.innerHTML.indexOf('page-title') && elMore.innerHTML.includes('مول الحانوت') && elMore.innerHTML.includes('حانوت التجربة') && elMore.innerHTML.includes(activeProducts().length+'') && elMore.innerHTML.includes('سلع'));
+  ok('whatsapp channel row in More', elMore.innerHTML.includes('قناة واتساب') && elMore.innerHTML.includes(WHATSAPP_CHANNEL_URL));
   S.products=savedProducts; S.customers=savedCustomers; S.meta.plan=savedPlan;
   // جدول الخطط صادق: اللي ما خدامش قريباً
   const soonFeats=PLANS.flatMap(pl=>pl.feats.filter(f=>f[1]==='soon').map(f=>f[0]));
@@ -982,10 +996,10 @@ if(syncOk.some(([,c])=>!c)) process.exitCode=1;
 
 const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8'));
 const updOk=[
- ['version.json web 69 apk 69', ver.webVersion===69&&ver.apkVersion===69],
- ['app version web69 apk69', appSrc.includes('APP_VERSION = {web: 69, apk: 69}')],
+ ['version.json web 70 apk 69 until signed', ver.webVersion===70&&ver.apkVersion===69],
+ ['app version web70 apk70', appSrc.includes('APP_VERSION = {web: 70, apk: 70}')],
  ['picker panels hidden until tap', appSrc.includes('id="catPanel" hidden') && appSrc.includes('id="unitPanel" hidden') && appSrc.includes('fCatBtn') && appSrc.includes('fUnitBtn')],
- ['sw cache v69 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v69'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
+ ['sw cache v70 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v70'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
  ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
  ['plan totals end in 99 (99/299/599/1199, 199/599/1199/2399, 349/1049/2099/4199)', appSrc.includes('Math.ceil((plan.price * months + 1) / 50) * 50 - 1') && [99,199,349].every((price,i)=>[1,3,6,12].map(m=>m<=1?price:Math.ceil((price*m+1)/50)*50-1).join('/')===['99/299/599/1199','199/599/1199/2399','349/1049/2099/4199'][i])],
  ['plan card headline = total for selected duration (99->299 at 3mo)', appSrc.includes('<span class="num">${planTotal(plan,months)}</span>') && appSrc.includes("months===12?'درهم/سنة'") && !appSrc.includes('المجموع للمدة المختارة')],
@@ -1011,6 +1025,11 @@ const updOk=[
  ['activation code stored + reverified on launch', appSrc.includes('await verifyStoredActivation();') && appSrc.includes('code: String(code).trim()')],
  ['device security applied every load', appSrc.includes('const sec = await DB.get(DEVICE_SECURITY_KEY);') && appSrc.includes('restoredSecurity = applyDeviceSecurity(S, sec);')],
  ['weekly backup reminder home + snooze 7d', appSrc.includes('backupReminderDue') && appSrc.includes('7 * DAY') && appSrc.includes('snoozeBackupReminder') && appSrc.includes('backupNowBtn')],
+ ['update card above hero + snooze 3d + no floating banner', appSrc.indexOf('${updateCardHtml()}') < appSrc.indexOf('hero-label') && appSrc.includes('UPDATE_REMIND_MS = 3 * DAY') && appSrc.includes('snoozeUpdateCard') && appSrc.includes('id="updateNowBtn"') && !appSrc.includes("className = 'update-banner'")],
+ ['profile card above More title, whole card to settings', appSrc.indexOf('profile-card') < appSrc.indexOf('<div class="page-title">المزيد</div>') && appSrc.includes('<button class="card profile-card" data-go="settings">') && appSrc.includes('activeProducts().length')],
+ ['whatsapp channel row + url in own constant', appSrc.includes("WHATSAPP_CHANNEL_URL = 'https://chat.whatsapp.com/HorYijzTDp0BTFbJle4fy3'") && appSrc.includes('href="${WHATSAPP_CHANNEL_URL}"') && appSrc.includes('قناة واتساب')],
+ ['trial ended renamed', appSrc.includes("t('انتهت مدة التجربة')") && !appSrc.includes('التجربة سالت')],
 ];
+
 updOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' update/i18n: '+n));
 if(updOk.some(([,c])=>!c)) process.exitCode=1;
