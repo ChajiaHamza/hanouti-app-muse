@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>حانوتي — لوحة الأدمن</title>
+<style>
+:root{--teal:#0b3b3a;--teal2:#0f766e;--amber:#f59e0b;--bg:#f4f1ea;--card:#fff;--ink:#17302e;--muted:#6b7a76;--line:#e3ddd0;--red:#b42318;--green:#067647}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+.wrap{max-width:640px;margin:0 auto;padding:18px 14px 48px}
+header{background:linear-gradient(135deg,var(--teal),var(--teal2));color:#fff;border-radius:22px;padding:22px 20px;margin-bottom:16px}
+header h1{margin:0;font-size:1.55rem}header p{margin:6px 0 0;opacity:.88;font-size:.92rem;line-height:1.6}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 2px 10px rgba(20,40,38,.05)}
+h2{margin:0 0 12px;font-size:1.08rem}label{display:block;font-weight:700;font-size:.88rem;margin:12px 0 6px}
+input,select{width:100%;padding:13px 12px;border:1.5px solid var(--line);border-radius:12px;font:inherit;background:#fff;color:var(--ink)}
+input:focus,select:focus{outline:2px solid var(--amber);border-color:transparent}
+.btn{display:block;width:100%;padding:14px;border:0;border-radius:14px;font:inherit;font-weight:800;cursor:pointer;margin-top:14px;background:var(--teal2);color:#fff}
+.btn.amber{background:var(--amber);color:#3a2703}.btn.ghost{background:#eef4f2;color:var(--teal)}.btn.danger{background:#fdecea;color:var(--red)}
+.btn:active{transform:scale(.99)}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 8px;text-align:center}
+.stat b{display:block;font-size:1.35rem;color:var(--teal)}.stat span{font-size:.78rem;color:var(--muted)}
+.note{background:#fff7e6;border:1px solid #f3d9a4;border-radius:14px;padding:12px 14px;line-height:1.7;font-size:.9rem;margin-bottom:14px}
+.err{background:#fdecea;border:1px solid #f5c6c0;color:var(--red);border-radius:12px;padding:10px 12px;margin-top:12px;display:none;line-height:1.6}
+.ok{background:#e7f6ef;border:1px solid #b7e3cc;color:var(--green);border-radius:12px;padding:10px 12px;margin-top:12px;display:none;line-height:1.6}
+code.pub{display:block;direction:ltr;text-align:left;word-break:break-all;background:#0b3b3a;color:#ffe1a8;border-radius:12px;padding:12px;font-size:.78rem;line-height:1.6}
+.client{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px;background:#fff}
+.client h3{margin:0 0 4px;font-size:1rem}.meta{color:var(--muted);font-size:.85rem;line-height:1.7}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.75rem;font-weight:800}
+.badge.on{background:#e7f6ef;color:var(--green)}.badge.off{background:#fdecea;color:var(--red)}.badge.soon{background:#fff3d6;color:#8a5a00}
+.codebox{direction:ltr;text-align:left;word-break:break-all;background:#f4f1ea;border:1px dashed #cbbf9f;border-radius:12px;padding:10px;font-size:.75rem;margin:10px 0;line-height:1.6}
+.actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.actions button,.actions a{padding:10px 4px;border-radius:11px;border:0;font:inherit;font-weight:700;font-size:.83rem;text-align:center;text-decoration:none;cursor:pointer}
+.a-copy{background:#eef4f2;color:var(--teal)}.a-wa{background:#25d366;color:#06351a}.a-del{background:#fdecea;color:var(--red)}
+.hidden{display:none!important}.small{font-size:.85rem;color:var(--muted);line-height:1.7}
+.topbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>حانوتي — لوحة الأدمن</h1><p>خاصة بحمزة بوحدو: توليد أكواد تفعيل الخطط للزبناء بعد الخلاص في واتساب. البيانات والمفتاح كيبقاو في هاد التيليفون، ماشي في سيرفر.</p></header>
+
+<!-- أول مرة -->
+<section id="setup" class="card hidden">
+<h2>أول مرة: صايب رمز الدخول (PIN)</h2>
+<div class="note">اختار PIN من 6 أرقام على الأقل وما تشاركوش مع حتى واحد. غادي يتولّد مفتاح التوقيع في تيليفونك، ومن بعد غادي يبان ليك «المفتاح العام» — هاداك آمن تصيفطو لـ Muse في المجموعة باش يركّبو في التطبيق. المفتاح السرّي ما كيخرجش من التيليفون.</div>
+<label>PIN جديد</label><input id="pin1" type="password" inputmode="numeric" autocomplete="new-password" placeholder="••••••">
+<label>عاود PIN</label><input id="pin2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="••••••">
+<button class="btn amber" id="setupBtn">صايب اللوحة</button>
+<div class="err" id="setupErr"></div>
+<hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+<h2>عندك نسخة احتياطية؟</h2>
+<p class="small">إلا بدّلتي التيليفون ولا تمسحات بيانات المتصفح، رجّع النسخة الاحتياطية اللي نزّلتي قبل.</p>
+<input type="file" id="importFile1" accept="application/json">
+</section>
+
+<!-- القفل -->
+<section id="lock" class="card hidden">
+<h2>دخّل PIN</h2>
+<label>PIN</label><input id="pinUnlock" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••••">
+<button class="btn" id="unlockBtn">حلّ اللوحة</button>
+<div class="err" id="lockErr"></div>
+</section>
+
+<!-- اللوحة -->
+<main id="panel" class="hidden">
+<div class="stats">
+<div class="stat"><b id="stClients">0</b><span>زبون</span></div>
+<div class="stat"><b id="stActive">0</b><span>اشتراك خدام</span></div>
+<div class="stat"><b id="stSoon">0</b><span>كيسالي قريباً</span></div>
+</div>
+
+<div class="note" id="pubNote">
+<b>المفتاح العام (آمن للمشاركة):</b>
+<code class="pub" id="pubKey"></code>
+<button class="btn ghost" id="copyPub">نسخ المفتاح العام</button>
+<p class="small" style="margin:8px 0 0">صيفطو لـ Muse في مجموعة Pachat باش يركّبو في التطبيق. بلا بيه التطبيق ما غاديش يعرف الأكواد ديالك.</p>
+</div>
+
+<section class="card">
+<h2>زيد زبون وعطيه كود التفعيل</h2>
+<label>سمية الحانوت *</label><input id="cShop" placeholder="مثال: حانوت النور">
+<label>رقم التيليفون (واتساب) *</label><input id="cPhone" inputmode="tel" placeholder="06xxxxxxxx">
+<div class="row">
+<div><label>الخطة</label><select id="cPlan">
+<option value="basic">الأساسية — 99 درهم/شهر</option>
+<option value="pro" selected>الاحترافية — 199 درهم/شهر</option>
+<option value="business">الأعمال — 349 درهم/شهر</option>
+</select></div>
+<div><label>المدة</label><select id="cMonths">
+<option value="1">شهر واحد</option><option value="3">3 شهور</option>
+<option value="6">6 شهور</option><option value="12">سنة (خلاص 10 شهور)</option>
+</select></div>
+</div>
+<p class="small" id="priceLine"></p>
+<button class="btn amber" id="addBtn">ولّد كود التفعيل</button>
+<div class="err" id="addErr"></div><div class="ok" id="addOk"></div>
+</section>
+
+<section class="card">
+<h2>الزبناء</h2>
+<input id="search" placeholder="قلّب بالسمية ولا التيليفون…">
+<div style="height:12px"></div>
+<div id="clients"></div>
+<p class="small" id="noClients">ما كاين حتى زبون بعد.</p>
+</section>
+
+<section class="card">
+<h2>النسخة الاحتياطية والأمان</h2>
+<p class="small">النسخة الاحتياطية فيها المفتاح السرّي مشفّر بـ PIN ديالك ولائحة الزبناء. نزّلها وخليها في بلاصة آمنة — بلا بيها، إلا ضاع التيليفون، ما تقدرش تولّد أكواد جداد لنفس التطبيق.</p>
+<div class="topbtns">
+<button class="btn ghost" id="exportBtn" style="margin-top:0">نزّل نسخة احتياطية</button>
+<button class="btn ghost" id="lockBtn" style="margin-top:0">سكّر اللوحة</button>
+</div>
+<label>رجّع نسخة احتياطية</label><input type="file" id="importFile2" accept="application/json">
+<div class="err" id="bkErr"></div><div class="ok" id="bkOk"></div>
+</section>
+</main>
+</div>
+
+<script>
+'use strict';
+/* صيغة كود التفعيل (نفسها في التطبيق):
+   payload = [1, planCode, expiryDaysHi, expiryDaysLo, serial x4]
+   expiryDays = أيام من 2020-01-01 حتى تاريخ الانتهاء
+   التوقيع ECDSA P-256/SHA-256 بالمفتاح السرّي ديال حمزة (في تيليفونو بوحدو)
+   الكود = "HNT1-" + base32(payload + signature) مقسّم كل 4 حروف
+   التطبيق فيه المفتاح العام بوحدو، فحتى واحد ما يقدر يصايب كود مزوّر. */
+const STORE_KEY='hanouti-admin-v1';
+const PLANS={basic:{code:1,name:'الأساسية',price:99},pro:{code:2,name:'الاحترافية',price:199},business:{code:3,name:'الأعمال',price:349}};
+const $=id=>document.getElementById(id);
+const enc=new TextEncoder(), dec=new TextDecoder();
+let vault=null;       // {privateJwk, publicRawB64, clients:[], backupDone}
+let privateKey=null;  // CryptoKey بعد الحلّ
+let pinCache='';
+
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0));};
+const B32='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function base32(bytes){let bits=0,val=0,out='';for(const b of bytes){val=(val<<8)|b;bits+=8;while(bits>=5){out+=B32[(val>>>(bits-5))&31];bits-=5;}}if(bits>0)out+=B32[(val<<(5-bits))&31];return out;}
+function group4(s){return s.replace(/(.{4})/g,'$1-').replace(/-$/,'');}
+function showErr(id,msg){const e=$(id);e.textContent=msg;e.style.display='block';}
+function hideMsg(id){$(id).style.display='none';}
+function showOk(id,msg){const e=$(id);e.textContent=msg;e.style.display='block';}
+
+async function deriveKey(pin,saltB64){
+  const base=await crypto.subtle.importKey('raw',enc.encode(pin),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt:unb64u(saltB64),iterations:210000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function saveVault(){
+  const stored=JSON.parse(localStorage.getItem(STORE_KEY));
+  const key=await deriveKey(pinCache,stored.salt);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(vault)));
+  localStorage.setItem(STORE_KEY,JSON.stringify({v:1,salt:stored.salt,iv:b64u(iv),cipher:b64u(cipher)}));
+}
+async function loadPrivateKey(){
+  privateKey=await crypto.subtle.importKey('jwk',vault.privateJwk,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+}
+function enterPanel(){
+  $('setup').classList.add('hidden');$('lock').classList.add('hidden');$('panel').classList.remove('hidden');
+  $('pubKey').textContent='HNT-PUB-'+vault.publicRawB64;
+  updatePrice();renderClients();
+}
+async function setup(){
+  hideMsg('setupErr');
+  const p1=$('pin1').value.trim(),p2=$('pin2').value.trim();
+  if(p1.length<6)return showErr('setupErr','PIN خاصو يكون 6 أرقام على الأقل.');
+  if(p1!==p2)return showErr('setupErr','PIN ما مطابقش، عاود المحاولة.');
+  const kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+  const privateJwk=await crypto.subtle.exportKey('jwk',kp.privateKey);
+  const publicRaw=await crypto.subtle.exportKey('raw',kp.publicKey);
+  vault={privateJwk,publicRawB64:b64u(publicRaw),clients:[],backupDone:false,createdAt:Date.now()};
+  pinCache=p1;
+  const salt=b64u(crypto.getRandomValues(new Uint8Array(16)));
+  localStorage.setItem(STORE_KEY,JSON.stringify({v:1,salt,iv:'',cipher:''}));
+  await saveVault();await loadPrivateKey();enterPanel();
+}
+async function unlock(){
+  hideMsg('lockErr');
+  const pin=$('pinUnlock').value.trim();
+  try{
+    const stored=JSON.parse(localStorage.getItem(STORE_KEY));
+    const key=await deriveKey(pin,stored.salt);
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64u(stored.iv)},key,unb64u(stored.cipher));
+    vault=JSON.parse(dec.decode(plain));pinCache=pin;
+    await loadPrivateKey();enterPanel();
+  }catch(e){showErr('lockErr','PIN غلط. عاود المحاولة.');}
+}
+function expiryFor(months){
+  const d=new Date();d.setMonth(d.getMonth()+months);
+  return d;
+}
+function priceFor(plan,months){const p=PLANS[plan].price;return months===12?p*10:p*months;}
+function updatePrice(){
+  const plan=$('cPlan').value,months=parseInt($('cMonths').value,10);
+  $('priceLine').textContent='الثمن: '+priceFor(plan,months)+' درهم · كيسالي في '+expiryFor(months).toLocaleDateString('ar-MA');
+}
+async function makeCode(plan,expiryDate){
+  const days=Math.floor((Date.UTC(expiryDate.getFullYear(),expiryDate.getMonth(),expiryDate.getDate())-Date.UTC(2020,0,1))/86400000);
+  const serial=crypto.getRandomValues(new Uint8Array(4));
+  const payload=new Uint8Array([1,PLANS[plan].code,(days>>8)&255,days&255,...serial]);
+  const sig=new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},privateKey,payload));
+  const all=new Uint8Array(payload.length+sig.length);all.set(payload);all.set(sig,payload.length);
+  return {code:'HNT1-'+group4(base32(all)),serial:[...serial].map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase()};
+}
+async function addClient(){
+  hideMsg('addErr');hideMsg('addOk');
+  const shop=$('cShop').value.trim(),phone=$('cPhone').value.replace(/[\s-]/g,'');
+  const plan=$('cPlan').value,months=parseInt($('cMonths').value,10);
+  if(!shop)return showErr('addErr','دخّل سمية الحانوت.');
+  if(!/^(\+212|0)[5-7]\d{8}$/.test(phone))return showErr('addErr','رقم التيليفون ما صحيحش (مثال: 06xxxxxxxx).');
+  const expiry=expiryFor(months);
+  const {code,serial}=await makeCode(plan,expiry);
+  vault.clients.unshift({id:Date.now().toString(36),shop,phone,plan,months,price:priceFor(plan,months),
+    issuedAt:Date.now(),expiryAt:expiry.getTime(),code,serial});
+  await saveVault();renderClients();
+  $('cShop').value='';$('cPhone').value='';
+  showOk('addOk','تصايب الكود لـ '+shop+' ('+PLANS[plan].name+' حتى '+expiry.toLocaleDateString('ar-MA')+'). صيفطو ليه بواتساب من اللائحة لتحت.');
+}
+function waPhone(phone){return phone.startsWith('+')?phone.slice(1):'212'+phone.slice(1);}
+function statusOf(c){
+  const left=Math.ceil((c.expiryAt-Date.now())/86400000);
+  if(left<0)return{cls:'off',txt:'سالا'};
+  if(left<=7)return{cls:'soon',txt:'باقي '+left+' يوم'};
+  return{cls:'on',txt:'خدام'};
+}
+function esc(s){return String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+function renderClients(){
+  const q=($('search').value||'').trim();
+  const list=vault.clients.filter(c=>!q||c.shop.includes(q)||c.phone.includes(q));
+  $('stClients').textContent=vault.clients.length;
+  $('stActive').textContent=vault.clients.filter(c=>c.expiryAt>=Date.now()).length;
+  $('stSoon').textContent=vault.clients.filter(c=>c.expiryAt>=Date.now()&&c.expiryAt-Date.now()<=7*86400000).length;
+  $('noClients').style.display=list.length?'none':'block';
+  $('clients').innerHTML=list.map(c=>{
+    const st=statusOf(c);
+    const msg='السلام '+c.shop+'، شكراً على الاشتراك في حانوتي ('+PLANS[c.plan].name+').\nكود التفعيل ديالك:\n'+c.code+'\nدخّلو في التطبيق: المزيد ← الاشتراك ← عندي كود تفعيل. صالح حتى '+new Date(c.expiryAt).toLocaleDateString('ar-MA')+'.';
+    return '<div class="client"><h3>'+esc(c.shop)+' <span class="badge '+st.cls+'">'+st.txt+'</span></h3>'+
+    '<div class="meta">'+esc(c.phone)+' · خطة '+PLANS[c.plan].name+' · '+c.price+' درهم · حتى '+new Date(c.expiryAt).toLocaleDateString('ar-MA')+'</div>'+
+    '<div class="codebox">'+esc(c.code)+'</div>'+
+    '<div class="actions"><button class="a-copy" data-copy="'+esc(c.code)+'">نسخ الكود</button>'+
+    '<a class="a-wa" target="_blank" rel="noopener" href="https://wa.me/'+waPhone(c.phone)+'?text='+encodeURIComponent(msg)+'">صيفط واتساب</a>'+
+    '<button class="a-del" data-del="'+c.id+'">حذف</button></div></div>';
+  }).join('');
+  document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='تنسخ ✓';setTimeout(()=>b.textContent='نسخ الكود',1500);});
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
+    if(!confirm('تحذف هاد الزبون من اللائحة؟ الكود ديالو غادي يبقى خدام في التطبيق حتى يسالي.'))return;
+    vault.clients=vault.clients.filter(c=>c.id!==b.dataset.del);await saveVault();renderClients();
+  });
+}
+function exportBackup(){
+  const blob=new Blob([localStorage.getItem(STORE_KEY)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='hanouti-admin-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();
+  URL.revokeObjectURL(a.href);
+  vault.backupDone=true;saveVault();
+  showOk('bkOk','تنزّلات النسخة الاحتياطية. خليها في بلاصة آمنة.');
+}
+async function importBackup(file,errId){
+  try{
+    const text=await file.text();const obj=JSON.parse(text);
+    if(obj.v!==1||!obj.salt||!obj.iv||!obj.cipher)throw new Error('bad');
+    localStorage.setItem(STORE_KEY,text);
+    vault=null;privateKey=null;pinCache='';
+    $('setup').classList.add('hidden');$('panel').classList.add('hidden');$('lock').classList.remove('hidden');
+    showErr('lockErr','ترجّعات النسخة الاحتياطية. دخّل PIN ديالها باش تحلّ اللوحة.');
+  }catch(e){showErr(errId,'هاد الملف ماشي نسخة احتياطية صحيحة ديال اللوحة.');}
+}
+$('setupBtn').onclick=setup;
+$('unlockBtn').onclick=unlock;
+$('pinUnlock').onkeydown=e=>{if(e.key==='Enter')unlock();};
+$('addBtn').onclick=addClient;
+$('cPlan').onchange=updatePrice;$('cMonths').onchange=updatePrice;
+$('search').oninput=renderClients;
+$('exportBtn').onclick=exportBackup;
+$('lockBtn').onclick=()=>{vault=null;privateKey=null;pinCache='';$('panel').classList.add('hidden');$('lock').classList.remove('hidden');$('pinUnlock').value='';};
+$('copyPub').onclick=async()=>{await navigator.clipboard.writeText($('pubKey').textContent);$('copyPub').textContent='تنسخ ✓';setTimeout(()=>$('copyPub').textContent='نسخ المفتاح العام',1500);};
+$('importFile1').onchange=e=>{if(e.target.files[0])importBackup(e.target.files[0],'setupErr');};
+$('importFile2').onchange=e=>{if(e.target.files[0])importBackup(e.target.files[0],'bkErr');};
+if(localStorage.getItem(STORE_KEY))$('lock').classList.remove('hidden');else $('setup').classList.remove('hidden');
+</script>
+</body>
+</html>
