@@ -3,8 +3,9 @@ name: Sign Hanouti APK
 # Signs the APK with the release key (stored only in repo secrets), then publishes
 # the 10 base64 parts the download page fetches.
 #
-# Trigger: push an APK (base64, single line) to build/apk-unsigned.b64
-#          or run this workflow manually.
+# Trigger: push the APK as base64 - either one file at build/apk-unsigned.b64,
+#          or parts at build/apk-unsigned.part*.b64 (build/version.txt works too),
+#          or run this workflow manually from the Actions tab.
 #
 # Secrets required (Settings -> Secrets and variables -> Actions):
 #   ANDROID_KEYSTORE_B64   the release keystore file, base64 (one line)
@@ -14,6 +15,7 @@ on:
   push:
     paths:
       - build/apk-unsigned.b64
+      - "build/apk-unsigned.part*.b64"
       - build/version.txt
   workflow_dispatch:
 
@@ -22,7 +24,7 @@ permissions:
 
 concurrency:
   group: sign-apk
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   EXPECTED_CERT_SHA256: bdb5fac6223bbe216edcacfbfb3d7b551a05a6663bbf3af6833667968043ed70
