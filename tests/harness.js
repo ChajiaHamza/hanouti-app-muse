@@ -190,9 +190,9 @@ const tests=`
   const soonFeats=PLANS.flatMap(pl=>pl.feats.filter(f=>f[1]==='soon').map(f=>f[0]));
   ok('plans soon sync/backup/sellers/branches',
     soonFeats.some(f=>f.includes('مزامنة')) && soonFeats.some(f=>f.includes('نسخ احتياطي تلقائي')) &&
-    soonFeats.includes('حساب لكل بائع وصلاحيات') && soonFeats.includes('تقارير لكل فرع وبائع'));
+    soonFeats.some(f=>f.includes('حسابات البائعين')) && soonFeats.includes('تقارير لكل فرع وبائع'));
   ok('plans no soon feat marked done', !PLANS.some(pl=>pl.feats.some(f=>f[1]===1 &&
-    (f[0].includes('مزامنة')||f[0].includes('نسخ احتياطي تلقائي')||f[0].includes('حساب لكل بائع')||f[0].includes('تقارير لكل فرع')))));
+    (f[0].includes('مزامنة')||f[0].includes('نسخ احتياطي تلقائي')||f[0].includes('حسابات البائعين')||f[0].includes('تقارير لكل فرع')))));
   const elPlans=makeElStub(); viewPlans(elPlans);
   ok('plans render قريباً badge', elPlans.innerHTML.includes('قريباً'));
   ok('plans prices 99/199/349 + durations 1/3/6/12 + trial', PLANS.map(x=>x.price).join('/')==='99/199/349' && ['data-months="1"','data-months="3"','data-months="6"','data-months="12"'].every(x=>elPlans.innerHTML.includes(x)) && elPlans.innerHTML.includes('تجربة مجانية'));
@@ -895,9 +895,9 @@ if(syncOk.some(([,c])=>!c)) process.exitCode=1;
 
 const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8'));
 const updOk=[
- ['version.json web 63 apk 63', ver.webVersion===63&&ver.apkVersion===63],
- ['app version web63 apk63', appSrc.includes('APP_VERSION = {web: 63, apk: 63}')],
- ['sw cache v61 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v63'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
+ ['version.json web 64 apk 64', ver.webVersion===64&&ver.apkVersion===64],
+ ['app version web64 apk64', appSrc.includes('APP_VERSION = {web: 64, apk: 64}')],
+ ['sw cache v61 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v64'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
  ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
  ['plan totals end in 99 (99/299/599/1199, 199/599/1199/2399, 349/1049/2099/4199)', appSrc.includes('Math.ceil((plan.price * months + 1) / 50) * 50 - 1') && [99,199,349].every((price,i)=>[1,3,6,12].map(m=>m<=1?price:Math.ceil((price*m+1)/50)*50-1).join('/')===['99/299/599/1199','199/599/1199/2399','349/1049/2099/4199'][i])],
  ['plan card headline = total for selected duration (99->299 at 3mo)', appSrc.includes('<span class="num">${planTotal(plan,months)}</span>') && appSrc.includes("months===12?'درهم/سنة'") && !appSrc.includes('المجموع للمدة المختارة')],

@@ -1,6 +1,6 @@
 {
-  "webVersion": 63,
-  "apkVersion": 63,
+  "webVersion": 64,
+  "apkVersion": 64,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "v63: ثمن البطاقة كيتبدل مع المدة · منتوجات 50/100/بلا حدود · تقارير اليوم/الأسبوع/الشهر حسب الخطة · كشف حساب واتساب (احترافية+) · شيكات (أعمال) — APK v63"
+  "notes": "v64: حسابات البائعين وصلاحياتهم «قريباً» في الاحترافية والأعمال (مع Supabase) + كل مزايا v63 — APK v64"
 }
