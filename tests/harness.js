@@ -894,10 +894,11 @@ if(syncOk.some(([,c])=>!c)) process.exitCode=1;
 
 const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8'));
 const updOk=[
- ['version.json web 61 apk 60', ver.webVersion===61&&ver.apkVersion===60],
- ['app version web61 apk60', appSrc.includes('APP_VERSION = {web: 61, apk: 60}')],
- ['sw cache v61 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v61'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
+ ['version.json web 62 apk 62', ver.webVersion===62&&ver.apkVersion===62],
+ ['app version web62 apk62', appSrc.includes('APP_VERSION = {web: 62, apk: 62}')],
+ ['sw cache v61 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v62'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
  ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
+ ['plan totals end in 99 (99/299/599/1199, 199/599/1199/2399, 349/1049/2099/4199)', appSrc.includes('Math.ceil((plan.price * months + 1) / 50) * 50 - 1') && [99,199,349].every((price,i)=>[1,3,6,12].map(m=>m<=1?price:Math.ceil((price*m+1)/50)*50-1).join('/')===['99/299/599/1199','199/599/1199/2399','349/1049/2099/4199'][i])],
  ['apkUrl download page', ver.apkUrl==='https://chajiahamza.github.io/hanouti-app-muse/download/'],
  ['zxing fallback scan QR+EAN stop tracks manual', appSrc.includes('loadZxing') && appSrc.includes('BrowserMultiFormatReader') && appSrc.includes('BarcodeFormat.EAN_13') && appSrc.includes('stopTracks') && fs.existsSync(path.join(__dirname,'..','vendor','zxing.min.js'))],
  ['no substring i18n regex', !appSrc.includes('i18nRegex') && !appSrc.includes('_i18nRx')],

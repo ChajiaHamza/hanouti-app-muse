@@ -517,7 +517,7 @@ function expiryFor(months){
   const d=new Date();d.setMonth(d.getMonth()+months);
   return d;
 }
-function priceFor(plan,months){return PLANS[plan].price*months;} /* العام = 12 شهر كاملين، بلا تخفيض */
+function priceFor(plan,months){const p=PLANS[plan].price;return months<=1?p:Math.ceil((p*months+1)/50)*50-1;} /* المجموع كيسالي بـ99 ديما */
 function updatePrice(){
   const plan=$('cPlan').value,months=parseInt($('cMonths').value,10);
   $('priceLine').textContent='الثمن: '+priceFor(plan,months)+' درهم · كيسالي في '+expiryFor(months).toLocaleDateString('ar-MA');
