@@ -909,3 +909,25 @@ html[dir="ltr"] .upgrade-arrow svg{transform:rotate(-90deg)}
 .profile-card .chev svg{width:19px;height:19px}
 a.menu-item{text-decoration:none;color:inherit}
 .update-reminder .backup-reminder-head{color:var(--teal-950)}
+
+/* ===== v71: كارط كود التفعيل ===== */
+.activation-card{padding:18px;margin-bottom:20px;border-color:var(--amber-500)}
+.activation-head{display:flex;gap:12px;align-items:flex-start;margin-bottom:14px}
+.activation-head h3{margin:2px 0 4px;font-size:1.12rem;font-weight:900;color:var(--teal-950)}
+.activation-head .small{line-height:1.75}
+.activation-ic{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;flex:none;
+  background:linear-gradient(150deg,var(--amber-500),var(--amber-600));color:#fff;
+  box-shadow:0 8px 20px rgba(185,130,46,.35),inset 0 0 0 2px rgba(255,255,255,.25)}
+.activation-ic svg{width:24px;height:24px}
+.code-field{display:flex;align-items:center;gap:10px;background:var(--sand-50);
+  border:1.5px dashed var(--amber-500);border-radius:14px;padding:0 14px;transition:border-color .15s,box-shadow .15s,background .15s}
+.code-field>svg{width:20px;height:20px;flex:none;color:var(--amber-600)}
+.code-field:focus-within{border-style:solid;border-color:var(--teal-700);background:#fff;box-shadow:0 0 0 3px var(--teal-100)}
+.code-field input{flex:1;min-width:0;height:52px;border:0;outline:0;background:transparent;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.95rem;font-weight:700;
+  letter-spacing:.06em;text-align:left;color:var(--teal-950)}
+.code-field input::placeholder{color:var(--ink-3);font-weight:600}
+.activation-btn{margin-top:12px}
+.activation-field{margin:16px 0 12px;text-align:start}
+:root[data-theme="dark"] .code-field{background:rgba(255,255,255,.04)}
+:root[data-theme="dark"] .code-field:focus-within{background:rgba(255,255,255,.07)}
