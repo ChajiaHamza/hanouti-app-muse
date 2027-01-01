@@ -105,7 +105,7 @@ footer{text-align:center;padding:26px 20px 54px;color:var(--ink2);font-weight:70
   <div class="dl" id="download">
     <button class="btn" id="dlBtn">⬇ <span data-i="dl">حمّل التطبيق</span></button>
     <div class="bar" id="bar"><i id="barFill"></i></div>
-    <div class="meta" id="meta">Android · v65 · 4.0 MB</div>
+    <div class="meta" id="meta">Android · v66 · 4.0 MB</div>
     <a class="web" href="../" data-i="web">أو جرّب نسخة الويب مباشرة ←</a>
   </div>
   <a class="scroll" href="#new"><span data-i="scroll">كل ما هو جديد</span> ⌄</a>
@@ -127,7 +127,7 @@ footer{text-align:center;padding:26px 20px 54px;color:var(--ink2);font-weight:70
 </main>
 <footer>
   <div data-i="foot">حانوتي — صُنع للتجار المغاربة 🇲🇦</div>
-  <div class="hash">SHA-256 (APK v65): df16aebe787230a3a82dbf8beb5c4083d25153347c8d9b96584973d27a24eabe</div>
+  <div class="hash">SHA-256 (APK v66): ef2d515428dbf171abe4f8ace43ab2017ae6e52c34c061ba47841485aaf1233c</div>
 </footer>
 <script>
 const I={
@@ -174,13 +174,13 @@ btn.onclick=async()=>{
  try{
   let b64="";
   for(let part=1;part<=10;part++){
-   const res=await fetch("apk-v65.part"+String(part).padStart(2,"0")+".b64");if(!res.ok)throw 0;
+   const res=await fetch("apk-v66.part"+String(part).padStart(2,"0")+".b64");if(!res.ok)throw 0;
    b64+=(await res.text()).replace(/\s+/g,"");fill.style.width=Math.round(part/10*92)+"%";
   }
   const bin=atob(b64),bytes=new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
   fill.style.width="100%";
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.android.package-archive"}));a.download="hanouti-v65.apk";a.click();
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.android.package-archive"}));a.download="hanouti-v66.apk";a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);meta.textContent=I[lang].done;
  }catch(e){meta.textContent=I[lang].err}
  btn.disabled=false;setTimeout(()=>{bar.style.display="none";fill.style.width="0"},2500);
