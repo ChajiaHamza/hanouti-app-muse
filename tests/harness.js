@@ -982,7 +982,7 @@ if(syncOk.some(([,c])=>!c)) process.exitCode=1;
 
 const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8'));
 const updOk=[
- ['version.json web 69 apk 67', ver.webVersion===69&&ver.apkVersion===67],
+ ['version.json web 69 apk 69', ver.webVersion===69&&ver.apkVersion===69],
  ['app version web69 apk69', appSrc.includes('APP_VERSION = {web: 69, apk: 69}')],
  ['picker panels hidden until tap', appSrc.includes('id="catPanel" hidden') && appSrc.includes('id="unitPanel" hidden') && appSrc.includes('fCatBtn') && appSrc.includes('fUnitBtn')],
  ['sw cache v69 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v69'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
