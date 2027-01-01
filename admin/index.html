@@ -8,42 +8,44 @@
 <script>(function(){try{var pref=localStorage.getItem('hanouti-admin-theme')||'system';var dark=pref==='dark'||(pref==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=dark?'dark':'light';document.documentElement.dataset.themePref=pref;}catch(e){document.documentElement.dataset.theme='light';document.documentElement.dataset.themePref='system';}})();</script>
 <title>حانوتي — لوحة الأدمن</title>
 <style>
-:root{--teal950:#05332f;--teal900:#084d47;--teal800:#0b5f57;--teal700:#0e7468;--teal100:#d9efe9;--teal50:#ecf7f3;--sand50:#fdfaf2;--sand100:#faf3e3;--sand200:#f3e7cb;--amber:#d9a441;--amber600:#b9822e;--amber100:#f7ead0;--bg:#faf3e3;--card:#fff;--ink:#1d2a27;--muted:#4c5d58;--faint:#7d8d87;--line:#e7dfc9;--red:#c0392b;--redbg:#fdeeec;--green:#1e7d4f;--greenbg:#e7f4ec;--shadow:0 2px 10px rgba(8,77,71,.07),0 10px 30px rgba(8,77,71,.06);color-scheme:light}
-:root[data-theme="dark"]{--teal950:#e8f5f1;--teal900:#c7e8df;--teal800:#8fd8c7;--teal700:#4db8a6;--teal100:#173f39;--teal50:#122e2a;--sand50:#16211e;--sand100:#0d1513;--sand200:#22322d;--amber:#e0aa4a;--amber600:#e8b45f;--amber100:#3a2d12;--bg:#0d1513;--card:#182420;--ink:#eef5f2;--muted:#b9cbc4;--faint:#8aa39a;--line:#2a3d37;--red:#ff8a7a;--redbg:#3d1d18;--green:#5fd69a;--greenbg:#17352a;--shadow:0 2px 10px rgba(0,0,0,.35),0 10px 30px rgba(0,0,0,.3);color-scheme:dark}
+:root{--teal950:#05332f;--teal900:#084d47;--teal800:#0b5f57;--teal700:#0e7468;--teal100:#d9efe9;--teal50:#ecf7f3;--sand50:#fdfaf2;--sand100:#faf3e3;--sand200:#f3e7cb;--amber:#d9a441;--amber600:#b9822e;--amber100:#f7ead0;--bg:#faf3e3;--card:#fff;--ink:#1d2a27;--muted:#4c5d58;--faint:#7d8d87;--line:#e7dfc9;--red:#c0392b;--redbg:#fdeeec;--green:#1e7d4f;--greenbg:#e7f4ec;--navbg:rgba(255,255,255,.92);--shadow:0 2px 10px rgba(8,77,71,.07),0 10px 30px rgba(8,77,71,.06);color-scheme:light}
+:root[data-theme="dark"]{--teal950:#e8f5f1;--teal900:#c7e8df;--teal800:#8fd8c7;--teal700:#4db8a6;--teal100:#173f39;--teal50:#122e2a;--sand50:#16211e;--sand100:#0d1513;--sand200:#22322d;--amber:#e0aa4a;--amber600:#e8b45f;--amber100:#3a2d12;--bg:#0d1513;--card:#182420;--ink:#eef5f2;--muted:#b9cbc4;--faint:#8aa39a;--line:#2a3d37;--red:#ff8a7a;--redbg:#3d1d18;--green:#5fd69a;--greenbg:#17352a;--navbg:rgba(24,36,32,.94);--shadow:0 2px 10px rgba(0,0,0,.35),0 10px 30px rgba(0,0,0,.3);color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:"Cairo","Tajawal","Segoe UI",Tahoma,system-ui,sans-serif;background:radial-gradient(900px 420px at 85% -120px,rgba(217,164,65,.16),transparent 60%),radial-gradient(700px 380px at -10% 0,rgba(11,95,87,.10),transparent 55%),var(--bg);color:var(--ink);min-height:100dvh;transition:background-color .25s,color .25s}
 ::selection{background:var(--teal800);color:#fff}
-.wrap{max-width:900px;margin:0 auto;padding:18px 14px 48px}
-header{background:linear-gradient(150deg,#05332f,#0b5f57 75%);color:#fff;border-radius:24px;padding:22px 20px;margin-bottom:16px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.wrap{max-width:980px;margin:0 auto;padding:18px 14px 110px}
+header{background:linear-gradient(150deg,#05332f,#0b5f57 75%);color:#fff;border-radius:24px;padding:20px;margin-bottom:16px;box-shadow:var(--shadow);position:relative;overflow:hidden}
 header::after{content:"";position:absolute;inset-inline-end:-50px;top:-70px;width:190px;height:190px;border-radius:50%;background:radial-gradient(circle,rgba(217,164,65,.45),transparent 70%)}
-.head-row{display:flex;align-items:flex-start;gap:14px;position:relative;z-index:1}
+.head-row{display:flex;align-items:center;gap:14px;position:relative;z-index:1}
 .brand{width:52px;height:52px;flex:none;border-radius:16px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);display:grid;place-items:center;color:#f2c96b}
 .brand svg{width:30px;height:30px}
-header h1{margin:0;font-size:1.55rem;line-height:1.3}header p{margin:6px 0 0;opacity:.9;font-size:.92rem;line-height:1.7;max-width:560px}
-.theme-row{display:flex;align-items:center;gap:10px;margin-top:18px;position:relative;z-index:1;flex-wrap:wrap}
-.theme-row span{font-size:.85rem;font-weight:700;opacity:.9}
-.theme-seg{display:flex;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:4px;gap:2px}
-.theme-seg button{border:0;background:transparent;color:#e8f5f1;font:inherit;font-weight:700;font-size:.85rem;padding:8px 14px;border-radius:999px;cursor:pointer;display:flex;align-items:center;gap:6px;transition:transform .12s,background .2s,color .2s}
-.theme-seg button svg{width:16px;height:16px}
-.theme-seg button:active{transform:scale(.95)}
-.theme-seg button[aria-pressed="true"]{background:var(--amber);color:#3a2703;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+header h1{margin:0;font-size:1.5rem;line-height:1.3}header p{margin:4px 0 0;opacity:.9;font-size:.9rem;line-height:1.65;max-width:600px}
+.acct-chip{margin-inline-start:auto;flex:none;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:7px 13px;font-size:.8rem;font-weight:700;direction:ltr;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;margin-bottom:14px;box-shadow:var(--shadow);transition:background-color .25s,border-color .25s}
-h2{margin:0 0 12px;font-size:1.1rem;color:var(--teal950)}
+.auth{max-width:480px;margin:0 auto}
+h2{margin:0 0 12px;font-size:1.12rem;color:var(--teal950)}
+h3.sec{margin:22px 0 4px;font-size:1rem;color:var(--teal950)}
 label{display:block;font-weight:700;font-size:.88rem;margin:12px 0 6px}
 input,select{width:100%;padding:13px 12px;border:1.5px solid var(--line);border-radius:13px;font:inherit;background:var(--sand50);color:var(--ink)}
 input:focus,select:focus{outline:2px solid var(--amber);border-color:transparent;background:var(--card)}
+input[type="email"]{direction:ltr;text-align:left}
 .btn{display:block;width:100%;padding:14px;border:0;border-radius:14px;font:inherit;font-weight:800;cursor:pointer;margin-top:14px;background:linear-gradient(160deg,#0e7468,#084d47);color:#fff;transition:transform .12s,box-shadow .2s}
 .btn:hover{box-shadow:0 8px 20px rgba(8,77,71,.25)}.btn:active{transform:scale(.98)}
 .btn.amber{background:linear-gradient(160deg,#e8b45f,#d9a441);color:#3a2703}
 .btn.ghost{background:var(--teal50);color:var(--teal800)}
 .btn.danger{background:var(--redbg);color:var(--red)}
+.linkbtn{display:block;margin:14px auto 0;background:none;border:0;font:inherit;font-weight:700;color:var(--teal800);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 button:focus-visible,a:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 10px;text-align:center;box-shadow:var(--shadow)}
-.stat b{display:block;font-size:1.5rem;color:var(--teal800);line-height:1.2}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 10px;text-align:center;box-shadow:var(--shadow)}
+.stat b{display:block;font-size:1.55rem;color:var(--teal800);line-height:1.2}
 .stat span{font-size:.8rem;color:var(--muted)}
 .stat.gold b{color:var(--amber600)}
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.planbox{background:var(--sand50);border:1px solid var(--line);border-radius:16px;padding:14px 8px;text-align:center}
+.planbox b{display:block;font-size:1.25rem;color:var(--teal950)}
+.planbox span{font-size:.78rem;color:var(--muted);line-height:1.6;display:block}
 .note{background:var(--amber100);border:1px solid var(--amber);border-radius:16px;padding:14px 16px;line-height:1.7;font-size:.9rem;margin-bottom:14px}
 .err{background:var(--redbg);border:1px solid var(--red);color:var(--red);border-radius:12px;padding:10px 12px;margin-top:12px;display:none;line-height:1.6}
 .ok{background:var(--greenbg);border:1px solid var(--green);color:var(--green);border-radius:12px;padding:10px 12px;margin-top:12px;display:none;line-height:1.6}
@@ -62,10 +64,30 @@ code.pub{display:block;direction:ltr;text-align:left;word-break:break-all;backgr
 .a-copy{background:var(--teal50);color:var(--teal800)}.a-wa{background:#25d366;color:#06351a}.a-del{background:var(--redbg);color:var(--red)}
 .hidden{display:none!important}.small{font-size:.86rem;color:var(--muted);line-height:1.75}
 .topbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.theme-seg{display:flex;background:var(--sand100);border:1px solid var(--line);border-radius:999px;padding:4px;gap:2px;max-width:420px}
+.theme-seg button{flex:1;border:0;background:transparent;color:var(--muted);font:inherit;font-weight:700;font-size:.88rem;padding:10px 8px;border-radius:999px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:transform .12s,background .2s,color .2s}
+.theme-seg button svg{width:16px;height:16px}
+.theme-seg button:active{transform:scale(.95)}
+.theme-seg button[aria-pressed="true"]{background:var(--amber);color:#3a2703;box-shadow:0 3px 10px rgba(0,0,0,.18)}
+/* التنقّل: لتحت في التيليفون، جنب في الحاسوب */
+nav.mainnav{position:fixed;inset-inline:0;bottom:0;z-index:50;background:var(--navbg);backdrop-filter:blur(14px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+nav.mainnav button{border:0;background:transparent;font:inherit;color:var(--muted);cursor:pointer;border-radius:16px;padding:8px 2px 7px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:.78rem;font-weight:700;transition:transform .12s,background .2s,color .2s}
+nav.mainnav button svg{width:23px;height:23px}
+nav.mainnav button:active{transform:scale(.93)}
+nav.mainnav button[aria-selected="true"]{background:var(--teal50);color:var(--teal800)}
+nav.mainnav button[aria-selected="true"] svg{color:var(--amber600)}
+.view{display:none}.view.active{display:block;animation:fadein .22s ease}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media(min-width:640px){.stats{grid-template-columns:repeat(4,1fr)}.filters{grid-template-columns:2fr 1fr 1fr}}
-@media(min-width:820px){#clients{display:grid;grid-template-columns:1fr 1fr;gap:10px}.client{margin-bottom:0}}
-@media(max-width:420px){.row,.topbtns{grid-template-columns:1fr}.theme-seg button{padding:8px 10px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(min-width:900px){
+  .wrap{padding-bottom:48px}
+  #panel{display:grid;grid-template-columns:210px 1fr;gap:16px;align-items:start}
+  nav.mainnav{position:sticky;top:18px;inset:auto;display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:20px;padding:12px;box-shadow:var(--shadow)}
+  nav.mainnav button{flex-direction:row;justify-content:flex-start;gap:11px;padding:13px 14px;font-size:.95rem;border-radius:14px}
+  #clients{display:grid;grid-template-columns:1fr 1fr;gap:10px}.client{margin-bottom:0}
+}
+@media(max-width:420px){.row,.topbtns{grid-template-columns:1fr}.acct-chip{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -73,54 +95,112 @@ code.pub{display:block;direction:ltr;text-align:left;word-break:break-all;backgr
 <header>
 <div class="head-row">
 <div class="brand" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v10h16V10"/><path d="M3 6l1.5-3h15L21 6c0 2-1.6 3.5-3.5 3.5S14 8 14 6c0 2-1.6 3.5-3.5 3.5S7 8 7 6c0 2-1.6 3.5-3.5 3.5S3 8 3 6Z"/><path d="M9.5 20v-5h5v5"/></svg></div>
-<div><h1>حانوتي — لوحة الأدمن</h1><p>خاصة بحمزة بوحدو: توليد أكواد تفعيل الخطط للزبناء بعد الخلاص في واتساب. البيانات والمفتاح كيبقاو في هاد التيليفون، ماشي في سيرفر، وما كتشوفش بيانات زبناء التجار.</p></div>
+<div><h1>حانوتي — لوحة الأدمن</h1><p>خاصة بحمزة بوحدو: الزبناء، أكواد تفعيل الخطط، والإحصائيات. كلشي كيبقى في هاد الجهاز حتى يتربط السيرفر.</p></div>
+<span class="acct-chip hidden" id="acctChip"></span>
 </div>
-<div class="theme-row"><span>مظهر اللوحة:</span>
-<div class="theme-seg" role="group" aria-label="مظهر اللوحة">
-<button type="button" data-theme-pref="light" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>فاتح</button>
-<button type="button" data-theme-pref="dark" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>داكن</button>
-<button type="button" data-theme-pref="system" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg>النظام</button>
-</div></div>
 </header>
 
-<!-- أول مرة -->
-<section id="setup" class="card hidden">
-<h2>أول مرة: صايب رمز الدخول (PIN)</h2>
-<div class="note">اختار PIN من 6 أرقام على الأقل وما تشاركوش مع حتى واحد. غادي يتولّد مفتاح التوقيع في تيليفونك، ومن بعد غادي يبان ليك «المفتاح العام» — هاداك آمن تصيفطو لـ Muse في المجموعة باش يركّبو في التطبيق. المفتاح السرّي ما كيخرجش من التيليفون.</div>
+<!-- الدخول بالإيميل وكلمة السر -->
+<section id="loginSec" class="card auth hidden">
+<h2>دخول الأدمن</h2>
+<p class="small">دخّل الإيميل وكلمة السر ديالك باش تحلّ اللوحة.</p>
+<label>الإيميل</label><input id="loginEmail" type="email" autocomplete="username" placeholder="name@example.com">
+<label>كلمة السر</label><input id="loginPass" type="password" autocomplete="current-password" placeholder="••••••••">
+<button class="btn amber" id="loginBtn">دخول</button>
+<div class="err" id="loginErr"></div>
+<button class="linkbtn" id="forgotBtn" type="button">نسيت كلمة السر؟ حلّ بـ PIN</button>
+<p class="small" style="margin-top:14px">الحساب محفوظ في هاد الجهاز بوحدو دابا، حتى يتربط Supabase ويولي الدخول من أي جهاز.</p>
+</section>
+
+<!-- أول مرة: صايب الحساب -->
+<section id="acctSetupSec" class="card auth hidden">
+<h2>أول مرة: صايب حساب الأدمن</h2>
+<div class="note" id="acctSetupNote">اختار الإيميل وكلمة السر اللي غادي تدخل بيهم للوحة. الحساب كيتحفظ في هاد الجهاز بوحدو دابا (كلمة السر مشفّرة، ما كتتخزنش كيفما هي)، حتى يتربط Supabase.</div>
+<label>الإيميل</label><input id="acctEmail" type="email" autocomplete="username" placeholder="name@example.com">
+<label>كلمة السر (8 حروف على الأقل)</label><input id="acctPass1" type="password" autocomplete="new-password" placeholder="••••••••">
+<label>عاود كلمة السر</label><input id="acctPass2" type="password" autocomplete="new-password" placeholder="••••••••">
+<button class="btn amber" id="acctSetupBtn">صايب الحساب</button>
+<div class="err" id="acctSetupErr"></div>
+<hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+<h2>عندك نسخة احتياطية؟</h2>
+<p class="small">إلا بدّلتي التيليفون ولا تمسحات بيانات المتصفح، رجّع النسخة الاحتياطية اللي نزّلتي قبل، ومن بعد صايب الحساب ودخّل PIN ديالها مرة وحدة.</p>
+<input type="file" id="importFile1" accept="application/json">
+</section>
+
+<!-- أول مرة: PIN مفتاح التوقيع -->
+<section id="setup" class="card auth hidden">
+<h2>صايب رمز مفتاح التوقيع (PIN)</h2>
+<div class="note">اختار PIN من 6 أرقام على الأقل وما تشاركوش مع حتى واحد. غادي يتولّد مفتاح التوقيع في تيليفونك، ومن بعد غادي يبان ليك «المفتاح العام» في الإعدادات — هاداك آمن تصيفطو لـ Muse في المجموعة باش يركّبو في التطبيق. المفتاح السرّي ما كيخرجش من التيليفون.</div>
 <label>PIN جديد</label><input id="pin1" type="password" inputmode="numeric" autocomplete="new-password" placeholder="••••••">
 <label>عاود PIN</label><input id="pin2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="••••••">
 <button class="btn amber" id="setupBtn">صايب اللوحة</button>
 <div class="err" id="setupErr"></div>
-<hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
-<h2>عندك نسخة احتياطية؟</h2>
-<p class="small">إلا بدّلتي التيليفون ولا تمسحات بيانات المتصفح، رجّع النسخة الاحتياطية اللي نزّلتي قبل.</p>
-<input type="file" id="importFile1" accept="application/json">
 </section>
 
-<!-- القفل -->
-<section id="lock" class="card hidden">
-<h2>دخّل PIN</h2>
+<!-- حلّ مفتاح التوقيع بـ PIN (مرة وحدة / استرجاع) -->
+<section id="lock" class="card auth hidden">
+<h2 id="lockTitle">دخّل PIN</h2>
+<p class="small" id="lockNote">دخّل PIN ديال اللوحة باش تحلّ مفتاح التوقيع.</p>
 <label>PIN</label><input id="pinUnlock" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••••">
 <button class="btn" id="unlockBtn">حلّ اللوحة</button>
 <div class="err" id="lockErr"></div>
 </section>
 
+<!-- كلمة سر جديدة بعد الاسترجاع بـ PIN -->
+<section id="resetSec" class="card auth hidden">
+<h2>صايب كلمة سر جديدة</h2>
+<p class="small">تأكدنا من PIN ديالك. اختار كلمة سر جديدة للحساب.</p>
+<label>كلمة السر الجديدة (8 حروف على الأقل)</label><input id="resetPass1" type="password" autocomplete="new-password" placeholder="••••••••">
+<label>عاود كلمة السر</label><input id="resetPass2" type="password" autocomplete="new-password" placeholder="••••••••">
+<button class="btn amber" id="resetBtn">حفظ كلمة السر ودخول</button>
+<div class="err" id="resetErr"></div>
+</section>
+
 <!-- اللوحة -->
 <main id="panel" class="hidden">
+<nav class="mainnav" role="tablist" aria-label="أقسام لوحة الأدمن">
+<button type="button" role="tab" data-view="stats" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2" transform="translate(-1 0)"/></svg>إحصائيات</button>
+<button type="button" role="tab" data-view="clients" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M17.8 15.3c2 .6 3.3 2.2 3.8 4.7"/></svg>الزبناء</button>
+<button type="button" role="tab" data-view="code" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8 20 3M16.5 6.5l3 3M13.8 9.2l2.4 2.4"/></svg>كود التفعيل</button>
+<button type="button" role="tab" data-view="settings" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z"/></svg>الإعدادات</button>
+</nav>
+
+<div>
+<!-- 1) إحصائيات -->
+<section class="view active" id="view-stats">
 <div class="stats">
 <div class="stat"><b id="stClients">0</b><span>زبون</span></div>
 <div class="stat"><b id="stActive">0</b><span>اشتراك خدام</span></div>
 <div class="stat"><b id="stSoon">0</b><span>كيسالي قريباً (7 أيام)</span></div>
 <div class="stat gold"><b id="stRevenue">0</b><span>درهم — مجموع الاشتراكات الخدامة</span></div>
 </div>
-
-<div class="note" id="pubNote">
-<b>المفتاح العام (آمن للمشاركة):</b>
-<code class="pub" id="pubKey"></code>
-<button class="btn ghost" id="copyPub">نسخ المفتاح العام</button>
-<p class="small" style="margin:8px 0 0">صيفطو لـ Muse في مجموعة Pachat باش يركّبو في التطبيق. بلا بيه التطبيق ما غاديش يعرف الأكواد ديالك.</p>
+<section class="card">
+<h2>الاشتراكات الخدامة بالخطة</h2>
+<div class="plans">
+<div class="planbox"><b id="stBasic">0</b><span>الأساسية<br>99 درهم/شهر · هاتف واحد</span></div>
+<div class="planbox"><b id="stPro">0</b><span>الاحترافية<br>199 درهم/شهر · حتى 2 هواتف</span></div>
+<div class="planbox"><b id="stBusiness">0</b><span>الأعمال<br>349 درهم/شهر · حتى 5 هواتف</span></div>
 </div>
+</section>
+<div class="note"><b>قاعدة الأجهزة:</b> كود التفعيل صالح <b>لهاتف واحد فقط</b> — أول هاتف كيدخّلو كيتربط بيه. أما الحساب فيقدر مولاه يدخل بيه من هاتف آخر على حسب الخطة: الأساسية هاتف واحد، الاحترافية حتى 2، الأعمال حتى 5. ملي كيوصل للحد، الهاتف الجديد كيترفض حتى يحيّد هاتف قديم ولا يرقّي الخطة. الربط الفعلي ديال الأجهزة غادي يخدم مع Supabase.</div>
+</section>
 
+<!-- 2) الزبناء -->
+<section class="view" id="view-clients">
+<section class="card">
+<h2>الزبناء</h2>
+<div class="filters">
+<input id="search" placeholder="قلّب بالسمية ولا التيليفون…">
+<select id="filterStatus" aria-label="تصفية بالحالة"><option value="">كل الحالات</option><option value="on">خدام</option><option value="soon">كيسالي قريباً</option><option value="off">سالا</option></select>
+<select id="filterPlan" aria-label="تصفية بالخطة"><option value="">كل الخطط</option><option value="basic">الأساسية 99</option><option value="pro">الاحترافية 199</option><option value="business">الأعمال 349</option></select>
+</div>
+<div id="clients"></div>
+<p class="small" id="noClients">ما كاين حتى زبون بعد.</p>
+</section>
+</section>
+
+<!-- 3) كود التفعيل -->
+<section class="view" id="view-code">
 <section class="card">
 <h2>زيد زبون وعطيه كود التفعيل</h2>
 <label>سمية الحانوت *</label><input id="cShop" placeholder="مثال: حانوت النور">
@@ -137,32 +217,54 @@ code.pub{display:block;direction:ltr;text-align:left;word-break:break-all;backgr
 </select></div>
 </div>
 <p class="small" id="priceLine"></p>
-<div class="note" style="margin:10px 0 0"><b>قاعدة الأجهزة:</b> كود التفعيل صالح <b>لهاتف واحد فقط</b> — أول هاتف كيدخّلو كيتربط بيه، وما يخدمش في هاتف آخر. أما الحساب فيقدر مولاه يدخل بيه من هاتف آخر على حسب الخطة: الأساسية هاتف واحد، الاحترافية حتى 2، الأعمال حتى 5. ملي كيوصل للحد، الهاتف الجديد كيترفض حتى يحيّد هاتف قديم ولا يرقّي الخطة.</div>
+<div class="note" style="margin:10px 0 0"><b>قاعدة الأجهزة:</b> كود التفعيل صالح <b>لهاتف واحد فقط</b> — أول هاتف كيدخّلو كيتربط بيه، وما يخدمش في هاتف آخر. أما الحساب فيقدر مولاه يدخل بيه من هاتف آخر على حسب الخطة: الأساسية هاتف واحد، الاحترافية حتى 2، الأعمال حتى 5.</div>
 <button class="btn amber" id="addBtn">ولّد كود التفعيل</button>
 <div class="err" id="addErr"></div><div class="ok" id="addOk"></div>
 </section>
+</section>
+
+<!-- 4) الإعدادات -->
+<section class="view" id="view-settings">
+<section class="card">
+<h2>حسابي</h2>
+<p class="small">الإيميل: <b dir="ltr" id="acctEmailShow">—</b><br>الحساب محفوظ في هاد الجهاز بوحدو دابا، حتى يتربط Supabase ويولي الدخول من أي جهاز.</p>
+<h3 class="sec">بدّل كلمة السر</h3>
+<label>كلمة السر الحالية</label><input id="chgPassOld" type="password" autocomplete="current-password" placeholder="••••••••">
+<label>كلمة السر الجديدة (8 حروف على الأقل)</label><input id="chgPass1" type="password" autocomplete="new-password" placeholder="••••••••">
+<label>عاود كلمة السر الجديدة</label><input id="chgPass2" type="password" autocomplete="new-password" placeholder="••••••••">
+<button class="btn ghost" id="chgPassBtn">حفظ كلمة السر الجديدة</button>
+<div class="err" id="chgPassErr"></div><div class="ok" id="chgPassOk"></div>
+</section>
 
 <section class="card">
-<h2>الزبناء</h2>
-<div class="filters">
-<input id="search" placeholder="قلّب بالسمية ولا التيليفون…">
-<select id="filterStatus" aria-label="تصفية بالحالة"><option value="">كل الحالات</option><option value="on">خدام</option><option value="soon">كيسالي قريباً</option><option value="off">سالا</option></select>
-<select id="filterPlan" aria-label="تصفية بالخطة"><option value="">كل الخطط</option><option value="basic">الأساسية 99</option><option value="pro">الاحترافية 199</option><option value="business">الأعمال 349</option></select>
+<h2>مظهر اللوحة</h2>
+<div class="theme-seg" role="group" aria-label="مظهر اللوحة">
+<button type="button" data-theme-pref="light" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>فاتح</button>
+<button type="button" data-theme-pref="dark" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>داكن</button>
+<button type="button" data-theme-pref="system" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg>النظام</button>
 </div>
-<div id="clients"></div>
-<p class="small" id="noClients">ما كاين حتى زبون بعد.</p>
+<p class="small">«النظام» كيتبع مظهر التيليفون ديالك مباشرة.</p>
+</section>
+
+<section class="card">
+<h2>المفتاح العام</h2>
+<p class="small"><b>آمن للمشاركة:</b> صيفطو لـ Muse في مجموعة Pachat باش يركّبو في التطبيق. بلا بيه التطبيق ما غاديش يعرف الأكواد ديالك. المفتاح السرّي كيبقى في هاد الجهاز وما كيبانش هنا.</p>
+<code class="pub" id="pubKey"></code>
+<button class="btn ghost" id="copyPub">نسخ المفتاح العام</button>
 </section>
 
 <section class="card">
 <h2>النسخة الاحتياطية والأمان</h2>
-<p class="small">النسخة الاحتياطية فيها المفتاح السرّي مشفّر بـ PIN ديالك ولائحة الزبناء. نزّلها وخليها في بلاصة آمنة — بلا بيها، إلا ضاع التيليفون، ما تقدرش تولّد أكواد جداد لنفس التطبيق.</p>
+<p class="small">النسخة الاحتياطية فيها المفتاح السرّي مشفّر بـ PIN ديالك ولائحة الزبناء. نزّلها وخليها في بلاصة آمنة — بلا بيها، إلا ضاع التيليفون، ما تقدرش تولّد أكواد جداد لنفس التطبيق. اللوحة ما كتشوفش بيانات زبناء التجار.</p>
 <div class="topbtns">
 <button class="btn ghost" id="exportBtn" style="margin-top:0">نزّل نسخة احتياطية</button>
-<button class="btn ghost" id="lockBtn" style="margin-top:0">سكّر اللوحة</button>
+<button class="btn danger" id="lockBtn" style="margin-top:0">خروج وسكّر اللوحة</button>
 </div>
 <label>رجّع نسخة احتياطية</label><input type="file" id="importFile2" accept="application/json">
 <div class="err" id="bkErr"></div><div class="ok" id="bkOk"></div>
 </section>
+</section>
+</div>
 </main>
 </div>
 
@@ -173,14 +275,24 @@ code.pub{display:block;direction:ltr;text-align:left;word-break:break-all;backgr
    expiryDays = أيام من 2020-01-01 حتى تاريخ الانتهاء
    التوقيع ECDSA P-256/SHA-256 بالمفتاح السرّي ديال حمزة (في تيليفونو بوحدو)
    الكود = "HNT1-" + base32(payload + signature) مقسّم كل 4 حروف
-   التطبيق فيه المفتاح العام بوحدو، فحتى واحد ما يقدر يصايب كود مزوّر. */
+   التطبيق فيه المفتاح العام بوحدو، فحتى واحد ما يقدر يصايب كود مزوّر.
+
+   الدخول: حساب إيميل + كلمة سر محفوظ في هاد الجهاز (hanouti-admin-account-v1):
+   كلمة السر محفوظة PBKDF2-SHA256 (210k) + ملح، ماشي كيفما هي.
+   PIN ديال خزنة التوقيع كيبقى كيفما كان (hanouti-admin-v1)؛ بعد أول دخول
+   ناجح كيتحفظ PIN مشفّر AES-GCM بمفتاح مشتق من كلمة السر، باش الدخول
+   الجاي يكون بالإيميل وكلمة السر بوحدهم. إلا نسى كلمة السر، يقدر يحلّ
+   بـ PIN ويصايب كلمة سر جديدة. الحساب محلي حتى يتربط Supabase. */
 const STORE_KEY='hanouti-admin-v1';
+const ACCOUNT_KEY='hanouti-admin-account-v1';
 const PLANS={basic:{code:1,name:'الأساسية',price:99,devices:1},pro:{code:2,name:'الاحترافية',price:199,devices:2},business:{code:3,name:'الأعمال',price:349,devices:5}};
 const $=id=>document.getElementById(id);
 const enc=new TextEncoder(), dec=new TextDecoder();
 let vault=null;       // {privateJwk, publicRawB64, clients:[], backupDone}
 let privateKey=null;  // CryptoKey بعد الحلّ
 let pinCache='';
+let sessionPassword=''; // في الذاكرة بوحدها، ما كتتحفظش
+let recoverMode=false;
 
 const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const unb64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0));};
@@ -190,10 +302,45 @@ function group4(s){return s.replace(/(.{4})/g,'$1-').replace(/-$/,'');}
 function showErr(id,msg){const e=$(id);e.textContent=msg;e.style.display='block';}
 function hideMsg(id){$(id).style.display='none';}
 function showOk(id,msg){const e=$(id);e.textContent=msg;e.style.display='block';}
+function only(id){
+  ['loginSec','acctSetupSec','setup','lock','resetSec','panel'].forEach(s=>$(s).classList.toggle('hidden',s!==id));
+}
+function hasVault(){return !!localStorage.getItem(STORE_KEY);}
+function loadAccount(){try{return JSON.parse(localStorage.getItem(ACCOUNT_KEY));}catch(e){return null;}}
+function saveAccount(acct){localStorage.setItem(ACCOUNT_KEY,JSON.stringify(acct));}
 
-async function deriveKey(pin,saltB64){
-  const base=await crypto.subtle.importKey('raw',enc.encode(pin),'PBKDF2',false,['deriveKey']);
+async function deriveKey(secret,saltB64){
+  const base=await crypto.subtle.importKey('raw',enc.encode(secret),'PBKDF2',false,['deriveKey']);
   return crypto.subtle.deriveKey({name:'PBKDF2',salt:unb64u(saltB64),iterations:210000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function hashPassword(password,saltB64){
+  const base=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:unb64u(saltB64),iterations:210000,hash:'SHA-256'},base,256);
+  return b64u(bits);
+}
+function safeEqual(a,b){
+  if(a.length!==b.length)return false;
+  let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);
+  return diff===0;
+}
+/* حفظ PIN مشفّر بكلمة السر، باش الدخول الجاي يكون بالإيميل وكلمة السر بوحدهم */
+async function wrapPin(password,pin){
+  const acct=loadAccount();if(!acct)return;
+  const wrapSalt=b64u(crypto.getRandomValues(new Uint8Array(16)));
+  const key=await deriveKey(password,wrapSalt);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(pin));
+  acct.wrapSalt=wrapSalt;acct.wrappedPin={iv:b64u(iv),cipher:b64u(cipher)};
+  saveAccount(acct);
+}
+async function unwrapPin(password){
+  const acct=loadAccount();
+  if(!acct||!acct.wrappedPin||!acct.wrapSalt)return null;
+  try{
+    const key=await deriveKey(password,acct.wrapSalt);
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64u(acct.wrappedPin.iv)},key,unb64u(acct.wrappedPin.cipher));
+    return dec.decode(plain);
+  }catch(e){return null;}
 }
 async function saveVault(){
   const stored=JSON.parse(localStorage.getItem(STORE_KEY));
@@ -202,13 +349,74 @@ async function saveVault(){
   const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(vault)));
   localStorage.setItem(STORE_KEY,JSON.stringify({v:1,salt:stored.salt,iv:b64u(iv),cipher:b64u(cipher)}));
 }
+async function tryUnlockVault(pin){
+  try{
+    const stored=JSON.parse(localStorage.getItem(STORE_KEY));
+    const key=await deriveKey(pin,stored.salt);
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64u(stored.iv)},key,unb64u(stored.cipher));
+    vault=JSON.parse(dec.decode(plain));pinCache=pin;
+    privateKey=await crypto.subtle.importKey('jwk',vault.privateJwk,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+    return true;
+  }catch(e){return false;}
+}
 async function loadPrivateKey(){
   privateKey=await crypto.subtle.importKey('jwk',vault.privateJwk,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
 }
+function showView(name){
+  document.querySelectorAll('nav.mainnav button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.view===name)));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+name));
+  window.scrollTo({top:0});
+}
+document.querySelectorAll('nav.mainnav button').forEach(b=>b.onclick=()=>showView(b.dataset.view));
 function enterPanel(){
-  $('setup').classList.add('hidden');$('lock').classList.add('hidden');$('panel').classList.remove('hidden');
+  recoverMode=false;
+  only('panel');
+  const acct=loadAccount();
+  const email=acct?acct.email:'';
+  $('acctEmailShow').textContent=email||'—';
+  const chip=$('acctChip');chip.textContent=email;chip.classList.toggle('hidden',!email);
   $('pubKey').textContent='HNT-PUB-'+vault.publicRawB64;
-  updatePrice();renderClients();
+  updatePrice();renderClients();showView('stats');
+}
+/* بعد نجاح الحساب: حلّ الخزنة بـ PIN المحفوظ مشفّر، ولا طلب PIN مرة وحدة */
+async function afterAccount(){
+  if(!hasVault()){only('setup');return;}
+  const pin=sessionPassword?await unwrapPin(sessionPassword):null;
+  if(pin&&await tryUnlockVault(pin)){enterPanel();return;}
+  $('lockTitle').textContent='دخّل PIN مرة وحدة';
+  $('lockNote').textContent='عندك لوحة قديمة محمية بـ PIN. دخّلو مرة وحدة باش يتربط بحسابك، ومن بعد الدخول غادي يكون بالإيميل وكلمة السر بوحدهم. البيانات والمفتاح ما غادي يضيعوش.';
+  only('lock');
+}
+async function acctSetup(){
+  hideMsg('acctSetupErr');
+  const email=$('acctEmail').value.trim().toLowerCase();
+  const p1=$('acctPass1').value,p2=$('acctPass2').value;
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return showErr('acctSetupErr','دخّل إيميل صحيح.');
+  if(p1.length<8)return showErr('acctSetupErr','كلمة السر خاصها تكون 8 حروف على الأقل.');
+  if(p1!==p2)return showErr('acctSetupErr','كلمة السر ما مطابقةش، عاود المحاولة.');
+  const salt=b64u(crypto.getRandomValues(new Uint8Array(16)));
+  saveAccount({v:1,email,salt,hash:await hashPassword(p1,salt),fails:0,lockUntil:0,wrapSalt:null,wrappedPin:null,createdAt:Date.now()});
+  sessionPassword=p1;
+  await afterAccount();
+}
+async function login(){
+  hideMsg('loginErr');
+  const acct=loadAccount();
+  if(!acct){only('acctSetupSec');return;}
+  const email=$('loginEmail').value.trim().toLowerCase();
+  const password=$('loginPass').value;
+  const wait=Math.ceil(((acct.lockUntil||0)-Date.now())/1000);
+  if(wait>0)return showErr('loginErr','بزاف ديال المحاولات الغلط. تسنى '+wait+' ثانية وعاود.');
+  const ok=email===acct.email&&safeEqual(await hashPassword(password,acct.salt),acct.hash);
+  if(!ok){
+    acct.fails=(acct.fails||0)+1;
+    if(acct.fails>=5)acct.lockUntil=Date.now()+Math.min(15*60,30*Math.pow(2,acct.fails-5))*1000;
+    saveAccount(acct);
+    return showErr('loginErr','الإيميل ولا كلمة السر غلط. عاود المحاولة.');
+  }
+  acct.fails=0;acct.lockUntil=0;saveAccount(acct);
+  sessionPassword=password;$('loginPass').value='';
+  await afterAccount();
 }
 async function setup(){
   hideMsg('setupErr');
@@ -222,18 +430,45 @@ async function setup(){
   pinCache=p1;
   const salt=b64u(crypto.getRandomValues(new Uint8Array(16)));
   localStorage.setItem(STORE_KEY,JSON.stringify({v:1,salt,iv:'',cipher:''}));
-  await saveVault();await loadPrivateKey();enterPanel();
+  await saveVault();await loadPrivateKey();
+  if(sessionPassword)await wrapPin(sessionPassword,p1);
+  enterPanel();
 }
 async function unlock(){
   hideMsg('lockErr');
   const pin=$('pinUnlock').value.trim();
-  try{
-    const stored=JSON.parse(localStorage.getItem(STORE_KEY));
-    const key=await deriveKey(pin,stored.salt);
-    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64u(stored.iv)},key,unb64u(stored.cipher));
-    vault=JSON.parse(dec.decode(plain));pinCache=pin;
-    await loadPrivateKey();enterPanel();
-  }catch(e){showErr('lockErr','PIN غلط. عاود المحاولة.');}
+  if(!await tryUnlockVault(pin))return showErr('lockErr','PIN غلط. عاود المحاولة.');
+  $('pinUnlock').value='';
+  if(recoverMode){only('resetSec');return;}
+  if(sessionPassword)await wrapPin(sessionPassword,pin);
+  enterPanel();
+}
+async function resetPassword(){
+  hideMsg('resetErr');
+  const p1=$('resetPass1').value,p2=$('resetPass2').value;
+  if(p1.length<8)return showErr('resetErr','كلمة السر خاصها تكون 8 حروف على الأقل.');
+  if(p1!==p2)return showErr('resetErr','كلمة السر ما مطابقةش، عاود المحاولة.');
+  const acct=loadAccount();
+  acct.salt=b64u(crypto.getRandomValues(new Uint8Array(16)));
+  acct.hash=await hashPassword(p1,acct.salt);
+  acct.fails=0;acct.lockUntil=0;saveAccount(acct);
+  sessionPassword=p1;
+  await wrapPin(p1,pinCache);
+  enterPanel();
+}
+async function changePassword(){
+  hideMsg('chgPassErr');hideMsg('chgPassOk');
+  const acct=loadAccount();
+  const old=$('chgPassOld').value,p1=$('chgPass1').value,p2=$('chgPass2').value;
+  if(!safeEqual(await hashPassword(old,acct.salt),acct.hash))return showErr('chgPassErr','كلمة السر الحالية غلط.');
+  if(p1.length<8)return showErr('chgPassErr','كلمة السر الجديدة خاصها تكون 8 حروف على الأقل.');
+  if(p1!==p2)return showErr('chgPassErr','كلمة السر الجديدة ما مطابقةش، عاود المحاولة.');
+  acct.salt=b64u(crypto.getRandomValues(new Uint8Array(16)));
+  acct.hash=await hashPassword(p1,acct.salt);
+  saveAccount(acct);sessionPassword=p1;
+  await wrapPin(p1,pinCache);
+  $('chgPassOld').value='';$('chgPass1').value='';$('chgPass2').value='';
+  showOk('chgPassOk','تبدلات كلمة السر. الدخول الجاي بالجديدة.');
 }
 function expiryFor(months){
   const d=new Date();d.setMonth(d.getMonth()+months);
@@ -264,7 +499,7 @@ async function addClient(){
     issuedAt:Date.now(),expiryAt:expiry.getTime(),code,serial,codeDevice:null,devices:[]});
   await saveVault();renderClients();
   $('cShop').value='';$('cPhone').value='';
-  showOk('addOk','تصايب الكود لـ '+shop+' ('+PLANS[plan].name+' حتى '+expiry.toLocaleDateString('ar-MA')+'). صيفطو ليه بواتساب من اللائحة لتحت.');
+  showOk('addOk','تصايب الكود لـ '+shop+' ('+PLANS[plan].name+' حتى '+expiry.toLocaleDateString('ar-MA')+'). صيفطو ليه بواتساب من قسم الزبناء.');
 }
 function waPhone(phone){return phone.startsWith('+')?phone.slice(1):'212'+phone.slice(1);}
 function statusOf(c){
@@ -278,11 +513,15 @@ function renderClients(){
   const q=($('search').value||'').trim();
   const fs=$('filterStatus').value,fp=$('filterPlan').value;
   const list=vault.clients.filter(c=>(!q||c.shop.includes(q)||c.phone.includes(q))&&(!fp||c.plan===fp)&&(!fs||statusOf(c).cls===fs));
+  const active=vault.clients.filter(c=>c.expiryAt>=Date.now());
   $('stClients').textContent=vault.clients.length;
-  $('stActive').textContent=vault.clients.filter(c=>c.expiryAt>=Date.now()).length;
+  $('stActive').textContent=active.length;
   $('stSoon').textContent=vault.clients.filter(c=>c.expiryAt>=Date.now()&&c.expiryAt-Date.now()<=7*86400000).length;
-  $('stRevenue').textContent=vault.clients.filter(c=>c.expiryAt>=Date.now()).reduce((sum,c)=>sum+(c.price||0),0).toLocaleString('ar-MA');
-  $('noClients').textContent=vault.clients.length?'ما كاين حتى زبون مطابق للقلب/التصفية.':'ما كاين حتى زبون بعد.';
+  $('stRevenue').textContent=active.reduce((sum,c)=>sum+(c.price||0),0).toLocaleString('ar-MA');
+  $('stBasic').textContent=active.filter(c=>c.plan==='basic').length;
+  $('stPro').textContent=active.filter(c=>c.plan==='pro').length;
+  $('stBusiness').textContent=active.filter(c=>c.plan==='business').length;
+  $('noClients').textContent=vault.clients.length?'ما كاين حتى زبون مطابق للقلب/التصفية.':'ما كاين حتى زبون بعد. زيد أول زبون من قسم كود التفعيل.';
   $('noClients').style.display=list.length?'none':'block';
   $('clients').innerHTML=list.map(c=>{
     const st=statusOf(c);
@@ -317,10 +556,35 @@ async function importBackup(file,errId){
     if(obj.v!==1||!obj.salt||!obj.iv||!obj.cipher)throw new Error('bad');
     localStorage.setItem(STORE_KEY,text);
     vault=null;privateKey=null;pinCache='';
-    $('setup').classList.add('hidden');$('panel').classList.add('hidden');$('lock').classList.remove('hidden');
-    showErr('lockErr','ترجّعات النسخة الاحتياطية. دخّل PIN ديالها باش تحلّ اللوحة.');
+    /* PIN ديال النسخة المسترجعة يقدر يكون مختلف: نحيّدو المحفوظ المشفّر */
+    const acct=loadAccount();
+    if(acct){acct.wrappedPin=null;acct.wrapSalt=null;saveAccount(acct);}
+    if(acct&&sessionPassword){
+      $('lockTitle').textContent='دخّل PIN ديال النسخة الاحتياطية';
+      $('lockNote').textContent='ترجّعات النسخة الاحتياطية. دخّل PIN ديالها مرة وحدة باش تتربط بحسابك.';
+      only('lock');
+    }else if(acct){
+      only('loginSec');
+      showErr('loginErr','ترجّعات النسخة الاحتياطية. دخّل بالإيميل وكلمة السر، ومن بعد PIN ديالها مرة وحدة.');
+    }else{
+      only('acctSetupSec');
+      showErr('acctSetupErr','ترجّعات النسخة الاحتياطية. صايب الحساب، ومن بعد دخّل PIN ديالها مرة وحدة.');
+    }
   }catch(e){showErr(errId,'هاد الملف ماشي نسخة احتياطية صحيحة ديال اللوحة.');}
 }
+$('acctSetupBtn').onclick=acctSetup;
+$('loginBtn').onclick=login;
+$('loginPass').onkeydown=e=>{if(e.key==='Enter')login();};
+$('acctPass2').onkeydown=e=>{if(e.key==='Enter')acctSetup();};
+$('forgotBtn').onclick=()=>{
+  if(!hasVault())return showErr('loginErr','ما كاينة حتى خزنة PIN في هاد الجهاز باش تسترجع بيها.');
+  recoverMode=true;
+  $('lockTitle').textContent='الاسترجاع بـ PIN';
+  $('lockNote').textContent='دخّل PIN ديال اللوحة، ومن بعد غادي تصايب كلمة سر جديدة للحساب.';
+  only('lock');
+};
+$('resetBtn').onclick=resetPassword;
+$('chgPassBtn').onclick=changePassword;
 $('setupBtn').onclick=setup;
 $('unlockBtn').onclick=unlock;
 $('pinUnlock').onkeydown=e=>{if(e.key==='Enter')unlock();};
@@ -330,9 +594,15 @@ $('search').oninput=renderClients;
 $('filterStatus').onchange=renderClients;
 $('filterPlan').onchange=renderClients;
 $('exportBtn').onclick=exportBackup;
-$('lockBtn').onclick=()=>{vault=null;privateKey=null;pinCache='';$('panel').classList.add('hidden');$('lock').classList.remove('hidden');$('pinUnlock').value='';};
+$('lockBtn').onclick=()=>{
+  vault=null;privateKey=null;pinCache='';sessionPassword='';recoverMode=false;
+  $('acctChip').classList.add('hidden');
+  const acct=loadAccount();
+  if(acct)$('loginEmail').value=acct.email;
+  only('loginSec');
+};
 $('copyPub').onclick=async()=>{await navigator.clipboard.writeText($('pubKey').textContent);$('copyPub').textContent='تنسخ ✓';setTimeout(()=>$('copyPub').textContent='نسخ المفتاح العام',1500);};
-$('importFile1').onchange=e=>{if(e.target.files[0])importBackup(e.target.files[0],'setupErr');};
+$('importFile1').onchange=e=>{if(e.target.files[0])importBackup(e.target.files[0],'acctSetupErr');};
 $('importFile2').onchange=e=>{if(e.target.files[0])importBackup(e.target.files[0],'bkErr');};
 /* المظهر: فاتح / داكن / النظام — كيتحفظ في هاد الجهاز */
 const THEME_KEY='hanouti-admin-theme';
@@ -351,7 +621,17 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{
   if(document.documentElement.dataset.themePref==='system')applyTheme('system');
 });
 applyTheme(document.documentElement.dataset.themePref||'system');
-if(localStorage.getItem(STORE_KEY))$('lock').classList.remove('hidden');else $('setup').classList.remove('hidden');
+/* البداية: حساب موجود → الدخول؛ ما كاينش → صايب الحساب (والخزنة القديمة كتبقى) */
+(function init(){
+  const acct=loadAccount();
+  if(acct){
+    $('loginEmail').value=acct.email;
+    only('loginSec');
+  }else{
+    if(hasVault())$('acctSetupNote').textContent='عندك لوحة قديمة محمية بـ PIN في هاد الجهاز. صايب حساب الأدمن بالإيميل وكلمة السر، ومن بعد دخّل PIN مرة وحدة باش يتربط بحسابك — البيانات والمفتاح ما غادي يضيعوش. الحساب محفوظ في هاد الجهاز بوحدو حتى يتربط Supabase.';
+    only('acctSetupSec');
+  }
+})();
 </script>
 </body>
 </html>
