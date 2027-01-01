@@ -822,3 +822,44 @@ svg.ic{stroke-width:1.8;vertical-align:middle}
   --red:#c0392b; --red-bg:#fdeeec; --green:#1e7d4f; --green-bg:#e7f4ec;
   color:#1d2a27;
 }
+
+/* ===== رسالة الترقية: نفس هوية التطبيق ===== */
+.upgrade-hero{text-align:center;padding:2px 6px 16px}
+.upgrade-ic{width:72px;height:72px;margin:0 auto 12px;border-radius:24px;display:grid;place-items:center;
+  background:linear-gradient(150deg,var(--amber-500),var(--amber-600));color:#fff;
+  box-shadow:0 12px 28px rgba(185,130,46,.38),inset 0 0 0 2px rgba(255,255,255,.25)}
+.upgrade-ic svg{width:36px;height:36px}
+.upgrade-title{font-size:1.35rem;font-weight:900;color:var(--teal-950);line-height:1.35}
+.upgrade-body{margin:8px auto 0;max-width:420px;color:var(--ink-2);line-height:1.85;font-size:.95rem}
+.upgrade-compare{display:flex;align-items:stretch;gap:10px;margin:4px 0 16px}
+.upgrade-card{flex:1;background:var(--card);border:1.5px solid var(--line);border-radius:var(--radius);
+  padding:14px 12px;text-align:center;box-shadow:var(--shadow);
+  transition:transform .18s cubic-bezier(.34,1.56,.64,1),border-color .15s,box-shadow .15s}
+.upgrade-card.target{border-color:var(--amber-500);
+  background:linear-gradient(170deg,var(--amber-100),var(--card) 65%);
+  box-shadow:inset 0 0 0 2px var(--amber-500),0 12px 28px rgba(8,77,71,.16);transform:translateY(-3px)}
+.upgrade-tag{display:inline-flex;align-items:center;gap:5px;font-size:.72rem;font-weight:800;color:var(--ink-3);
+  background:var(--sand-200);border-radius:999px;padding:3px 10px;margin-bottom:8px}
+.upgrade-tag.gold{background:var(--amber-500);color:#3d2a05}
+.upgrade-tag svg{width:13px;height:13px}
+.upgrade-plan{font-weight:900;font-size:1.08rem;color:var(--teal-950)}
+.upgrade-price{color:var(--ink-2);font-weight:700;font-size:.86rem;margin:2px 0 10px}
+.upgrade-price .num{font-size:1.15rem;font-weight:900;color:var(--teal-800)}
+.upgrade-line{display:flex;align-items:center;justify-content:center;gap:6px;font-size:.84rem;font-weight:700;line-height:1.5}
+.upgrade-line svg{width:16px;height:16px;flex:none}
+.upgrade-line.no{color:var(--ink-3)} .upgrade-line.no svg{color:var(--red)}
+.upgrade-line.yes{color:var(--teal-900)} .upgrade-line.yes svg{color:var(--green)}
+.upgrade-arrow{align-self:center;color:var(--amber-600);display:grid;place-items:center;flex:none}
+.upgrade-arrow svg{width:20px;height:20px;transform:rotate(90deg)}
+html[dir="ltr"] .upgrade-arrow svg{transform:rotate(-90deg)}
+.upgrade-cta{margin-bottom:10px}
+.upgrade-actions{display:flex;gap:10px}
+.upgrade-actions .btn{flex:1}
+.upgrade-note{display:flex;gap:9px;align-items:flex-start;margin-top:16px;padding:12px 14px;border-radius:14px;
+  background:var(--teal-50);border:1px solid var(--line);color:var(--ink-2);font-size:.85rem;line-height:1.75}
+.upgrade-note svg{width:19px;height:19px;flex:none;color:var(--teal-800);margin-top:2px}
+:root[data-theme="dark"] .upgrade-ic{box-shadow:0 12px 28px rgba(0,0,0,.5),inset 0 0 0 2px rgba(255,255,255,.14)}
+:root[data-theme="dark"] .upgrade-card.target{background:linear-gradient(170deg,#2a2110,var(--card) 65%)}
+:root[data-theme="dark"] .upgrade-tag.gold{color:#2a1d04}
+@media(max-width:380px){.upgrade-compare{flex-direction:column}.upgrade-arrow svg{transform:none!important}
+  .upgrade-card.target{transform:none}}

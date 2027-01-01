@@ -195,6 +195,7 @@ const tests=`
     (f[0].includes('مزامنة')||f[0].includes('نسخ احتياطي تلقائي')||f[0].includes('حسابات البائعين')||f[0].includes('تقارير لكل فرع')))));
   const elPlans=makeElStub(); viewPlans(elPlans);
   ok('plans render قريباً badge', elPlans.innerHTML.includes('قريباً'));
+  ok('upgrade dialog design', typeof upgradeDialog==='function' && PLAN_META.pro.price===199 && PLAN_META.business.price===349);
   ok('plans prices 99/199/349 + durations 1/3/6/12 + trial', PLANS.map(x=>x.price).join('/')==='99/199/349' && ['data-months="1"','data-months="3"','data-months="6"','data-months="12"'].every(x=>elPlans.innerHTML.includes(x)) && elPlans.innerHTML.includes('تجربة مجانية'));
   // إصلاحات الـsnapshot: الأسرار والتصاور برا النسخة، والرجوع كيحافظ على PIN والحساب
   const snapState=blankState(); snapState.meta.onboarded=true;
@@ -895,9 +896,9 @@ if(syncOk.some(([,c])=>!c)) process.exitCode=1;
 
 const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8'));
 const updOk=[
- ['version.json web 64 apk 64', ver.webVersion===64&&ver.apkVersion===64],
- ['app version web64 apk64', appSrc.includes('APP_VERSION = {web: 64, apk: 64}')],
- ['sw cache v61 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v64'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
+ ['version.json web 65 apk 65', ver.webVersion===65&&ver.apkVersion===65],
+ ['app version web65 apk65', appSrc.includes('APP_VERSION = {web: 65, apk: 65}')],
+ ['sw cache v61 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v65'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
  ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
  ['plan totals end in 99 (99/299/599/1199, 199/599/1199/2399, 349/1049/2099/4199)', appSrc.includes('Math.ceil((plan.price * months + 1) / 50) * 50 - 1') && [99,199,349].every((price,i)=>[1,3,6,12].map(m=>m<=1?price:Math.ceil((price*m+1)/50)*50-1).join('/')===['99/299/599/1199','199/599/1199/2399','349/1049/2099/4199'][i])],
  ['plan card headline = total for selected duration (99->299 at 3mo)', appSrc.includes('<span class="num">${planTotal(plan,months)}</span>') && appSrc.includes("months===12?'درهم/سنة'") && !appSrc.includes('المجموع للمدة المختارة')],
@@ -916,7 +917,7 @@ const updOk=[
  ['backup/CSV native Files save', appSrc.includes('Capacitor.Plugins.Files') && appSrc.includes('nativeSaveFile(name, text')],
  ['backup export awaits save result before success', appSrc.includes('const res = await downloadFile(fileName') && appSrc.includes('res.unconfirmed') && appSrc.indexOf('await downloadFile(fileName') < appSrc.indexOf('S.settings.lastBackupAt = Date.now()')],
  ['native save returns real path, missing plugin is error', appSrc.includes('res.path') && appSrc.includes('Downloads/Hanouti/') && appSrc.includes('ما فيهاش حفظ الملفات')],
- ['i18n leftovers seq443 composed with t()', appSrc.includes("${t('بقات')} ${fmt(p.qty)}") && appSrc.includes("${t('الصلاحية:')}") && appSrc.includes("${t('الحد')}") && appSrc.includes("t('كاينة غير في خطة الأعمال") && appSrc.includes('"الصلاحية:":{"fr"')],
+ ['i18n leftovers seq443 composed with t()', appSrc.includes("${t('بقات')} ${fmt(p.qty)}") && appSrc.includes("${t('الصلاحية:')}") && appSrc.includes("${t('الحد')}") && appSrc.includes("'كاينة غير في خطة الأعمال. رقّي ليها باش تفتحها.'") && appSrc.includes('upgrade-compare') && appSrc.includes('upgrade-hero') && appSrc.includes('"الصلاحية:":{"fr"')],
  ['theme dark/light/system persisted + system listener', appSrc.includes("const THEME_KEY = 'hanouti:theme'") && appSrc.includes("dataset.themePref") && appSrc.includes("prefers-color-scheme: dark") && appSrc.includes("id=\"moreTheme\"") && appSrc.includes('openThemeSheet')],
  ['theme css dark vars + print stays light', fs.readFileSync(path.join(__dirname,'..','styles.css'),'utf8').includes(':root[data-theme="dark"]') && fs.readFileSync(path.join(__dirname,'..','styles.css'),'utf8').includes('.pdoc,.qr-label,.receipt')],
  ['weekly backup reminder home + snooze 7d', appSrc.includes('backupReminderDue') && appSrc.includes('7 * DAY') && appSrc.includes('snoozeBackupReminder') && appSrc.includes('backupNowBtn')],

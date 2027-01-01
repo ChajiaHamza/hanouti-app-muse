@@ -1,6 +1,6 @@
 {
-  "webVersion": 64,
-  "apkVersion": 64,
+  "webVersion": 65,
+  "apkVersion": 65,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "v64: حسابات البائعين وصلاحياتهم «قريباً» في الاحترافية والأعمال (مع Supabase) + كل مزايا v63 — APK v64"
+  "notes": "v65: رسالة الترقية بتصميم التطبيق (مقارنة الخطط + واتساب) — APK v65"
 }
