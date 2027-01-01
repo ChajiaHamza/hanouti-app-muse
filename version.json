@@ -1,6 +1,6 @@
 {
-  "webVersion": 56,
-  "apkVersion": 55,
+  "webVersion": 57,
+  "apkVersion": 57,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "الويب v56: الطباعة بالأبيض بلا أسود (الترويسة وسطر المجموع) — APK v55 باقي هو الحالي"
+  "notes": "v57: خلفية ورقة الطباعة بيضاء حول الوصل (بلا أسود) والترويسة رجعات كيف كانت — APK v57"
 }

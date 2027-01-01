@@ -427,15 +427,15 @@ button.row-item:active{transform:scale(.985);border-color:var(--amber-500);
 
 /* ===== وثائق الطباعة: العين كتشري قبل اليد ===== */
 .pdoc{font-family:"Cairo","Tajawal",Tahoma,sans-serif;color:var(--ink);direction:rtl;background:#fff}
-.pdoc-head{display:flex;align-items:center;gap:14px;background:#fff;
-  color:var(--ink);border:1.5px solid var(--line);border-radius:16px;padding:16px 20px;position:relative;overflow:hidden}
+.pdoc-head{display:flex;align-items:center;gap:14px;background:linear-gradient(150deg,var(--teal-950),var(--teal-800));
+  color:#fff;border-radius:16px;padding:16px 20px;position:relative;overflow:hidden}
 .pdoc-head::after{content:"";position:absolute;inset-inline:0;bottom:0;height:4px;
   background:repeating-linear-gradient(90deg,var(--amber-500) 0 14px,var(--teal-700) 14px 28px)}
 .pdoc-logo{width:58px;height:58px;border-radius:15px;flex:none;background:#fff}
 .pdoc-brand{font-size:1.55rem;font-weight:900;line-height:1.15}
-.pdoc-brand small{display:block;font-size:.82rem;font-weight:700;color:var(--teal-700)}
-.pdoc-head-meta{margin-inline-start:auto;text-align:end;font-weight:700;font-size:.92rem;color:var(--ink-2);line-height:1.7}
-.pdoc-head-meta b{color:var(--teal-950);font-size:1.05rem}
+.pdoc-brand small{display:block;font-size:.82rem;font-weight:700;color:#bfe3da}
+.pdoc-head-meta{margin-inline-start:auto;text-align:end;font-weight:700;font-size:.92rem;color:#d8f0e8;line-height:1.7}
+.pdoc-head-meta b{color:#fff;font-size:1.05rem}
 .pdoc-title{font-size:1.7rem;font-weight:900;color:var(--teal-950);margin:20px 2px 4px}
 .pdoc-sub{color:var(--ink-2);font-weight:600;margin:0 2px 16px}
 .pdoc-hero{display:flex;align-items:center;justify-content:space-between;gap:16px;
@@ -456,10 +456,10 @@ button.row-item:active{transform:scale(.985);border-color:var(--amber-500);
 .pdoc-table .val small{color:var(--ink-3);font-weight:700;font-size:.8em}
 .pdoc-table tr.hl td{background:var(--teal-50)}
 .pdoc-table tr.hl .lbl{color:var(--teal-900);font-weight:800}
-.pdoc-table tr.grand td{background:#fff;color:var(--ink);font-size:1.18rem;border-top:2px solid var(--amber-500);border-bottom:2px solid var(--amber-500)}
-.pdoc-table tr.grand .lbl{color:var(--teal-900);font-weight:800}
-.pdoc-table tr.grand .val{color:var(--teal-950)}
-.pdoc-table tr.grand .val small{color:var(--amber-600)}
+.pdoc-table tr.grand td{background:var(--teal-900);color:#fff;font-size:1.18rem}
+.pdoc-table tr.grand .lbl{color:#d8f0e8;font-weight:800}
+.pdoc-table tr.grand .val{color:#fff}
+.pdoc-table tr.grand .val small{color:var(--amber-500)}
 .pdoc-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px}
 .pdoc-card{border:1.5px solid var(--line);border-radius:14px;padding:13px 16px;background:var(--sand-50)}
 .pdoc-card .k{font-size:.86rem;font-weight:700;color:var(--ink-2)}
@@ -539,7 +539,12 @@ button.row-item:active{transform:scale(.985);border-color:var(--amber-500);
 @page receipt58{size:58mm 297mm;margin:3mm}
 @media print{
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  /* الورقة بيضاء ديما: بلا هادشي الخلفية حول الوصل كتولي كحلة
+     ملي المظهر داكن (color-scheme:dark على html) */
+  :root{color-scheme:light!important}
+  html{background:#fff!important}
   body{background:#fff!important}
+  .print-root{background:#fff!important}
   .topbar,.bottom-nav,.view,.toast-root,#sheetRoot,.fab,.splash,.lock-screen{display:none!important}
   .print-root{display:block}
   .pdoc{page-break-inside:avoid}
@@ -3493,7 +3498,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 56, apk: 55};
+const APP_VERSION = {web: 57, apk: 57};
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
 const UPDATE_PREFS_KEY = 'hanouti:update-prefs';

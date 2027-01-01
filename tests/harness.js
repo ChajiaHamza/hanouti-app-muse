@@ -848,7 +848,7 @@ const cssOk=[
   ['receipt item name max two lines', /\.receipt-item-name\{[^}]*-webkit-line-clamp:2/.test(css)],
   ['receipt 58 smaller type overrides base', css.indexOf('.pdoc-receipt-58 .pdoc-table{font-size:.78rem}') > css.indexOf('.pdoc-receipt .pdoc-table{font-size:1.08rem}')],
   ['receipt A4 fuller larger type', css.includes('.pdoc-receipt-a4 .pdoc-table{font-size:1.18rem') && css.includes('.pdoc-receipt-a4 .pdoc-logo{width:74px')],
-  ['print docs white, no dark header/grand', /\.pdoc-head\{[^}]*background:#fff/.test(css) && /tr\.grand td\{background:#fff/.test(css) && !css.includes('linear-gradient(150deg,var(--teal-950),var(--teal-800))')],
+  ['print paper white around receipt, header as before', css.includes('html{background:#fff!important}') && css.includes(':root{color-scheme:light!important}') && css.includes('.print-root{background:#fff!important}') && css.includes('linear-gradient(150deg,var(--teal-950),var(--teal-800))') && /tr\.grand td\{background:var\(--teal-900\)/.test(css)],
   ['dashboard amount non-selectable like app', !/\.hero-amount[^}]*user-select:text/.test(css)],
   ['held card + nav badge styles', css.includes('.held-card{padding:16px}') && css.includes('.nav-badge.held-badge')],
   ['recovery code amber dashed non-selectable', /\.recovery-code\{[^}]*var\(--amber-500\)/.test(css) && !/\.recovery-code\{[^}]*user-select:text/.test(css)],
@@ -894,9 +894,9 @@ if(syncOk.some(([,c])=>!c)) process.exitCode=1;
 
 const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8'));
 const updOk=[
- ['version.json web 56 apk 55', ver.webVersion===56&&ver.apkVersion===55],
- ['app version web56 apk55', appSrc.includes('APP_VERSION = {web: 56, apk: 55}')],
- ['sw cache v56 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v56'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
+ ['version.json web 57 apk 57', ver.webVersion===57&&ver.apkVersion===57],
+ ['app version web57 apk57', appSrc.includes('APP_VERSION = {web: 57, apk: 57}')],
+ ['sw cache v57 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v57'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
  ['apkUrl download page', ver.apkUrl==='https://chajiahamza.github.io/hanouti-app-muse/download/'],
  ['zxing fallback scan QR+EAN stop tracks manual', appSrc.includes('loadZxing') && appSrc.includes('BrowserMultiFormatReader') && appSrc.includes('BarcodeFormat.EAN_13') && appSrc.includes('stopTracks') && fs.existsSync(path.join(__dirname,'..','vendor','zxing.min.js'))],
  ['no substring i18n regex', !appSrc.includes('i18nRegex') && !appSrc.includes('_i18nRx')],
