@@ -863,3 +863,20 @@ html[dir="ltr"] .upgrade-arrow svg{transform:rotate(-90deg)}
 :root[data-theme="dark"] .upgrade-tag.gold{color:#2a1d04}
 @media(max-width:380px){.upgrade-compare{flex-direction:column}.upgrade-arrow svg{transform:none!important}
   .upgrade-card.target{transform:none}}
+
+/* ===== v66: التابلت والحاسوب ===== */
+/* الشريط العلوي وشريط التنقل: المحتوى داخل نفس عمود المحتوى (860px) */
+.topbar{padding-inline:max(16px,calc((100% - 860px)/2 + 16px))}
+.bottom-nav{padding-inline:max(0px,calc((100% - 860px)/2))}
+/* شبكة منتوجات البيع/السكان: حدها 4 أعمدة وكارتة عريضة بما يكفي */
+@media(min-width:640px){.pick-grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}}
+@media(min-width:900px){.pick-grid{grid-template-columns:repeat(4,1fr)}}
+.pick-item .pn{overflow-wrap:anywhere}
+.pick-item .tiny{line-height:1.65}
+/* خانات الإعدادات: حد أقصى 520px ماشي عرض العمود كامل */
+.view[data-route="settings"] .page-head,
+.view[data-route="settings"] .section-title,
+.view[data-route="settings"] .card{max-width:520px;margin-inline:auto}
+.view[data-route="settings"] .card + .card{margin-top:12px}
+/* بانر التثبيت في التيليفون ما يبانش في الحاسوب */
+@media(min-width:900px) and (pointer:fine){.install-banner{display:none!important}}

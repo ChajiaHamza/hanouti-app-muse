@@ -326,7 +326,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 65, apk: 65};
+const APP_VERSION = {web: 66, apk: 66};
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
 const UPDATE_PREFS_KEY = 'hanouti:update-prefs';
@@ -1530,6 +1530,7 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); inst
 function render() {
   enforceActivationExpiry();
   const viewEl = $('#view');
+  viewEl.dataset.route = UI.route;
   viewEl.style.animation = 'none'; void viewEl.offsetWidth; viewEl.style.animation = '';
   $('#shopNameLabel').textContent = (!S.settings.shopName || S.settings.shopName === 'حانوتي')
     ? appName() : S.settings.shopName;
@@ -2314,7 +2315,7 @@ function renderSellResults(el, query) {
     <button class="pick-item ${p.qty<=0?'out':''}" data-add="${esc(p.id)}">
       <div class="pn">${esc(p.name)}</div>
       <div class="pp">${money(p.sell)}</div>
-      <div class="tiny">${p.qty<=0?t('سالات — ضغط باش تزيد السلعة'):`${t('بقات')} ${fmt(p.qty)} ${esc(t(p.unit))}`} · ${esc(p.code)}</div>
+      <div class="tiny">${p.qty<=0?t('سالات — ضغط باش تزيد السلعة'):`${t('بقات')} ${fmt(p.qty)} ${esc(t(p.unit))}`} · <span class="code-chip">${esc(p.code)}</span></div>
     </button>`).join('')}</div>`
     : `<div class="card">${emptyState('search','ما لقينا والو','جرّب اسم آخر ولا زيد المنتوج من صفحة المنتوجات.')}</div>`;
   $$('[data-add]', box).forEach(b => b.onclick = () => {
