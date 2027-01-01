@@ -326,7 +326,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 60, apk: 60};
+const APP_VERSION = {web: 61, apk: 60};
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
 const UPDATE_PREFS_KEY = 'hanouti:update-prefs';
@@ -3642,7 +3642,7 @@ function enforceActivationExpiry() {
 const SUPPORT_WHATSAPP = '212635070498';
 function planWhatsAppUrl(plan, months) {
   const total = plan.price * months;
-  const duration = months === 12 ? 'سنة كاملة (12 شهر)' : 'شهر واحد';
+  const duration = {1:'شهر واحد', 3:'3 اشهر', 6:'6 اشهر', 12:'سنة كاملة (12 شهر)'}[months] || 'شهر واحد';
   const shop = (S.settings.shopName || '').trim();
   const owner = (S.settings.ownerName || '').trim();
   const lines = [
@@ -3656,10 +3656,10 @@ function planWhatsAppUrl(plan, months) {
   return 'https://wa.me/' + SUPPORT_WHATSAPP + '?text=' + encodeURIComponent(lines.join('\n'));
 }
 function viewPlans(el) {
-  const months = UI.planMonths === 12 ? 12 : 1;
+  const months = [1,3,6,12].includes(UI.planMonths) ? UI.planMonths : 1;
   el.innerHTML = `
     <div class="page-head"><div><div class="page-title">الاشتراك</div>
-      <div class="page-sub">أسبوعين تجربة مجانية · الخلاص السنوي = 12 شهر كاملين بلا تخفيض · الخلاص بواتساب والتفعيل بكود</div></div></div>
+      <div class="page-sub">أسبوعين تجربة مجانية · المدة: شهر / 3 اشهر / 6 اشهر / سنة · الثمن = الشهري × عدد الاشهر · الخلاص بواتساب والتفعيل بكود</div></div></div>
     <div class="card" style="padding:16px;margin-bottom:20px">
       <h3 style="margin:0 0 6px">عندي كود تفعيل</h3>
       <div class="muted small" style="margin-bottom:10px">خلّصتي بواتساب وخديتي الكود؟ دخّلو هنا وغادي تتفعّل خطتك نيشان، بلا أنترنت.</div>
@@ -3669,8 +3669,10 @@ function viewPlans(el) {
       <button class="btn btn-amber btn-block" id="activateBtn" style="margin-top:10px">${icon('check')} فعّل الكود</button>
     </div>
     <div class="chips" style="padding:0 0 16px;justify-content:center">
-      <button class="chip ${months===1?'active':''}" data-months="1">شهري</button>
-      <button class="chip ${months===12?'active':''}" data-months="12">سنوي (12 شهر)</button>
+      <button class="chip ${months===1?'active':''}" data-months="1">شهر</button>
+      <button class="chip ${months===3?'active':''}" data-months="3">3 اشهر</button>
+      <button class="chip ${months===6?'active':''}" data-months="6">6 اشهر</button>
+      <button class="chip ${months===12?'active':''}" data-months="12">سنة</button>
     </div>
     <div style="display:flex;flex-direction:column;gap:20px">
     ${PLANS.map(plan => {
@@ -3681,20 +3683,20 @@ function viewPlans(el) {
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
           <div><h3 style="font-size:1.25rem;font-weight:900;color:var(--teal-950)">${icon('crown')} ${esc(t(plan.name))}</h3>
           <div class="muted small">${plan.tagline}</div></div>
-          <div style="text-align:end"><div class="plan-price"><bdi class="money-unit"><span class="num">${plan.price}</span> <span class="per">درهم/شهر</span></bdi><div class="tiny muted">ولا <span class="num">${plan.price*12}</span> درهم/سنة</div></div></div>
+          <div style="text-align:end"><div class="plan-price"><bdi class="money-unit"><span class="num">${plan.price}</span> <span class="per">درهم/شهر</span></bdi><div class="tiny muted">المجموع للمدة المختارة: <span class="num">${plan.price*months}</span> درهم</div></div></div>
         </div>
         <ul class="plan-feats">${plan.feats.map(([f,ok])=> ok==='soon'
           ? `<li class="soon">${icon('clock')}<span>${f}</span><span class="badge amber">قريباً</span></li>`
           : `<li class="${ok?'':'no'}">${icon(ok?'check':'x')}<span>${f}</span></li>`).join('')}</ul>
         <a class="btn ${plan.featured?'btn-amber':'btn-primary'} btn-block" target="_blank" rel="noopener"
-           href="${planWhatsAppUrl(plan, months)}">${icon('whatsapp')} ${current ? 'جدّد' : 'فعّل'} خطة ${esc(t(plan.name))} بواتساب — <span class="num">${plan.price*months}</span> درهم/${months===12?'سنة':'شهر'}</a>
+           href="${planWhatsAppUrl(plan, months)}">${icon('whatsapp')} ${current ? 'جدّد' : 'فعّل'} خطة ${esc(t(plan.name))} بواتساب — <span class="num">${plan.price*months}</span> درهم</a>
       </div>`;
     }).join('')}
     </div>
     <div class="info-box" style="margin-top:20px">${icon('info')}
       <span>الخلاص كيكون بواتساب: ضغط على الخطة اللي بغيتي، غادي يتحل واتساب برسالة واجدة، ومن بعد الخلاص غادي يوصلك كود التفعيل تدخّلو هنا. واللي مكتوب حداها «قريباً» مازال ما خداماش — ما كنبيعوهاش كأنها موجودة.</span></div>`;
   $$('[data-months]',el).forEach(b=>b.onclick=()=>{
-    UI.planMonths = parseInt(b.dataset.months, 10) === 12 ? 12 : 1;
+    const m = parseInt(b.dataset.months, 10); UI.planMonths = [1,3,6,12].includes(m) ? m : 1;
     viewPlans(el);
   });
   $('#activateBtn', el).onclick = async () => {

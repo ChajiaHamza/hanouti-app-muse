@@ -194,7 +194,7 @@ const tests=`
     (f[0].includes('مزامنة')||f[0].includes('نسخ احتياطي تلقائي')||f[0].includes('حساب لكل بائع')||f[0].includes('تقارير لكل فرع')))));
   const elPlans=makeElStub(); viewPlans(elPlans);
   ok('plans render قريباً badge', elPlans.innerHTML.includes('قريباً'));
-  ok('plans prices 99/199/349 + annual x12 + trial', PLANS.map(x=>x.price).join('/')==='99/199/349' && elPlans.innerHTML.includes('1188') && elPlans.innerHTML.includes('2388') && elPlans.innerHTML.includes('4188') && elPlans.innerHTML.includes('تجربة مجانية'));
+  ok('plans prices 99/199/349 + durations 1/3/6/12 + trial', PLANS.map(x=>x.price).join('/')==='99/199/349' && ['data-months="1"','data-months="3"','data-months="6"','data-months="12"'].every(x=>elPlans.innerHTML.includes(x)) && elPlans.innerHTML.includes('تجربة مجانية'));
   // إصلاحات الـsnapshot: الأسرار والتصاور برا النسخة، والرجوع كيحافظ على PIN والحساب
   const snapState=blankState(); snapState.meta.onboarded=true;
   snapState.settings.pinHash='old-hash'; snapState.settings.pinSalt='old-salt';
@@ -894,9 +894,9 @@ if(syncOk.some(([,c])=>!c)) process.exitCode=1;
 
 const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8'));
 const updOk=[
- ['version.json web 60 apk 59', ver.webVersion===60&&ver.apkVersion===59],
- ['app version web60 apk59', appSrc.includes('APP_VERSION = {web: 60, apk: 59}')],
- ['sw cache v60 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v60'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
+ ['version.json web 61 apk 60', ver.webVersion===61&&ver.apkVersion===60],
+ ['app version web61 apk60', appSrc.includes('APP_VERSION = {web: 61, apk: 60}')],
+ ['sw cache v61 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v61'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
  ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
  ['apkUrl download page', ver.apkUrl==='https://chajiahamza.github.io/hanouti-app-muse/download/'],
  ['zxing fallback scan QR+EAN stop tracks manual', appSrc.includes('loadZxing') && appSrc.includes('BrowserMultiFormatReader') && appSrc.includes('BarcodeFormat.EAN_13') && appSrc.includes('stopTracks') && fs.existsSync(path.join(__dirname,'..','vendor','zxing.min.js'))],
