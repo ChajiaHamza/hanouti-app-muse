@@ -130,9 +130,9 @@ nav.mainnav button[aria-selected="true"] svg{color:var(--amber600)}
 <!-- أول مرة: PIN مفتاح التوقيع -->
 <section id="setup" class="card auth hidden">
 <h2>صايب رمز مفتاح التوقيع (PIN)</h2>
-<div class="note">اختار PIN من 6 أرقام على الأقل وما تشاركوش مع حتى واحد. غادي يتولّد مفتاح التوقيع في تيليفونك، ومن بعد غادي يبان ليك «المفتاح العام» في الإعدادات — هاداك آمن تصيفطو لـ Muse في المجموعة باش يركّبو في التطبيق. المفتاح السرّي ما كيخرجش من التيليفون.</div>
-<label>PIN جديد</label><input id="pin1" type="password" inputmode="numeric" autocomplete="new-password" placeholder="••••••">
-<label>عاود PIN</label><input id="pin2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="••••••">
+<div class="note">اختار PIN من 8 أرقام على الأقل وما تشاركوش مع حتى واحد. غادي يتولّد مفتاح التوقيع في تيليفونك، ومن بعد غادي يبان ليك «المفتاح العام» في الإعدادات — هاداك آمن تصيفطو لـ Muse في المجموعة باش يركّبو في التطبيق. المفتاح السرّي ما كيخرجش من التيليفون.</div>
+<label>PIN جديد (8 أرقام على الأقل)</label><input id="pin1" type="password" inputmode="numeric" autocomplete="new-password" placeholder="••••••••">
+<label>عاود PIN</label><input id="pin2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="••••••••">
 <button class="btn amber" id="setupBtn">صايب اللوحة</button>
 <div class="err" id="setupErr"></div>
 </section>
@@ -141,7 +141,7 @@ nav.mainnav button[aria-selected="true"] svg{color:var(--amber600)}
 <section id="lock" class="card auth hidden">
 <h2 id="lockTitle">دخّل PIN</h2>
 <p class="small" id="lockNote">دخّل PIN ديال اللوحة باش تحلّ مفتاح التوقيع.</p>
-<label>PIN</label><input id="pinUnlock" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••••">
+<label>PIN</label><input id="pinUnlock" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••••••">
 <button class="btn" id="unlockBtn">حلّ اللوحة</button>
 <div class="err" id="lockErr"></div>
 </section>
@@ -182,7 +182,7 @@ nav.mainnav button[aria-selected="true"] svg{color:var(--amber600)}
 <div class="planbox"><b id="stBusiness">0</b><span>الأعمال<br>349 درهم/شهر · حتى 5 هواتف</span></div>
 </div>
 </section>
-<div class="note"><b>قاعدة الأجهزة:</b> كود التفعيل صالح <b>لهاتف واحد فقط</b> — أول هاتف كيدخّلو كيتربط بيه. أما الحساب فيقدر مولاه يدخل بيه من هاتف آخر على حسب الخطة: الأساسية هاتف واحد، الاحترافية حتى 2، الأعمال حتى 5. ملي كيوصل للحد، الهاتف الجديد كيترفض حتى يحيّد هاتف قديم ولا يرقّي الخطة. الربط الفعلي ديال الأجهزة غادي يخدم مع Supabase.</div>
+<div class="note"><b>قاعدة الأجهزة:</b> الهدف مع Supabase أن كود التفعيل يتربط بأول هاتف كيدخّلو، والحساب يدخل من هواتف على حسب الخطة: الأساسية هاتف واحد، الاحترافية حتى 2، الأعمال حتى 5. <b>أما دابا بلا سيرفر، الكود ما كيتقيّدش بجهاز ويقدر يتعاود في هاتف آخر</b> — ما تقولش للزبون العكس. الربط والرفض الفعليين غادي يخدمو مع Supabase.</div>
 </section>
 
 <!-- 2) الزبناء -->
@@ -213,11 +213,11 @@ nav.mainnav button[aria-selected="true"] svg{color:var(--amber600)}
 </select></div>
 <div><label>المدة</label><select id="cMonths">
 <option value="1">شهر واحد</option><option value="3">3 شهور</option>
-<option value="6">6 شهور</option><option value="12">سنة (خلاص 10 شهور)</option>
+<option value="6">6 شهور</option><option value="12">سنة (12 شهر كاملين)</option>
 </select></div>
 </div>
 <p class="small" id="priceLine"></p>
-<div class="note" style="margin:10px 0 0"><b>قاعدة الأجهزة:</b> كود التفعيل صالح <b>لهاتف واحد فقط</b> — أول هاتف كيدخّلو كيتربط بيه، وما يخدمش في هاتف آخر. أما الحساب فيقدر مولاه يدخل بيه من هاتف آخر على حسب الخطة: الأساسية هاتف واحد، الاحترافية حتى 2، الأعمال حتى 5.</div>
+<div class="note" style="margin:10px 0 0"><b>قاعدة الأجهزة:</b> مع Supabase غادي يتربط الكود بأول هاتف، والحساب على حسب الخطة: الأساسية هاتف واحد، الاحترافية حتى 2، الأعمال حتى 5. <b>دابا بلا سيرفر الكود ما كيتقيّدش بجهاز</b> ويقدر يتعاود في هاتف آخر.</div>
 <button class="btn amber" id="addBtn">ولّد كود التفعيل</button>
 <div class="err" id="addErr"></div><div class="ok" id="addOk"></div>
 </section>
@@ -234,6 +234,13 @@ nav.mainnav button[aria-selected="true"] svg{color:var(--amber600)}
 <label>عاود كلمة السر الجديدة</label><input id="chgPass2" type="password" autocomplete="new-password" placeholder="••••••••">
 <button class="btn ghost" id="chgPassBtn">حفظ كلمة السر الجديدة</button>
 <div class="err" id="chgPassErr"></div><div class="ok" id="chgPassOk"></div>
+<h3 class="sec">بدّل PIN ديال مفتاح التوقيع</h3>
+<p class="small">PIN جديد من 8 أرقام على الأقل. تبديل PIN ما كيبدّلش مفتاح التوقيع ولا المفتاح العام — الأكواد اللي تصايبات قبل كتبقى خدامة، وما خاصكش تعاود تصيفط مفتاح عام جديد.</p>
+<label>PIN الحالي</label><input id="chgPinOld" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••••••">
+<label>PIN الجديد (8 أرقام على الأقل)</label><input id="chgPin1" type="password" inputmode="numeric" autocomplete="new-password" placeholder="••••••••">
+<label>عاود PIN الجديد</label><input id="chgPin2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="••••••••">
+<button class="btn ghost" id="chgPinBtn">حفظ PIN الجديد</button>
+<div class="err" id="chgPinErr"></div><div class="ok" id="chgPinOk"></div>
 </section>
 
 <section class="card">
@@ -347,7 +354,7 @@ async function saveVault(){
   const key=await deriveKey(pinCache,stored.salt);
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(vault)));
-  localStorage.setItem(STORE_KEY,JSON.stringify({v:1,salt:stored.salt,iv:b64u(iv),cipher:b64u(cipher)}));
+  localStorage.setItem(STORE_KEY,JSON.stringify({v:1,salt:stored.salt,iv:b64u(iv),cipher:b64u(cipher),pinFails:stored.pinFails||0,pinLockUntil:stored.pinLockUntil||0}));
 }
 async function tryUnlockVault(pin){
   try{
@@ -421,7 +428,7 @@ async function login(){
 async function setup(){
   hideMsg('setupErr');
   const p1=$('pin1').value.trim(),p2=$('pin2').value.trim();
-  if(p1.length<6)return showErr('setupErr','PIN خاصو يكون 6 أرقام على الأقل.');
+  if(!/^\d{8,}$/.test(p1))return showErr('setupErr','PIN خاصو يكون 8 أرقام على الأقل، أرقام بوحدهم.');
   if(p1!==p2)return showErr('setupErr','PIN ما مطابقش، عاود المحاولة.');
   const kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
   const privateJwk=await crypto.subtle.exportKey('jwk',kp.privateKey);
@@ -434,10 +441,46 @@ async function setup(){
   if(sessionPassword)await wrapPin(sessionPassword,p1);
   enterPanel();
 }
+/* تأخير بعد كل محاولة PIN خاطئة: 5 ثواني وكيتضاعف حتى 15 دقيقة، محفوظ مع الخزنة */
+function pinWaitSeconds(){
+  try{const s=JSON.parse(localStorage.getItem(STORE_KEY));return Math.max(0,Math.ceil(((s&&s.pinLockUntil)||0)-Date.now())/1000);}catch(e){return 0;}
+}
+function recordPinFail(){
+  const s=JSON.parse(localStorage.getItem(STORE_KEY));
+  s.pinFails=(s.pinFails||0)+1;
+  const delay=Math.min(15*60,5*Math.pow(2,s.pinFails-1));
+  s.pinLockUntil=Date.now()+delay*1000;
+  localStorage.setItem(STORE_KEY,JSON.stringify(s));
+  return delay;
+}
+function clearPinFails(){
+  try{const s=JSON.parse(localStorage.getItem(STORE_KEY));if(s&&(s.pinFails||s.pinLockUntil)){s.pinFails=0;s.pinLockUntil=0;localStorage.setItem(STORE_KEY,JSON.stringify(s));}}catch(e){}
+}
+async function changePin(){
+  hideMsg('chgPinErr');hideMsg('chgPinOk');
+  const old=$('chgPinOld').value.trim(),p1=$('chgPin1').value.trim(),p2=$('chgPin2').value.trim();
+  if(old!==pinCache)return showErr('chgPinErr','PIN الحالي غلط.');
+  if(!/^\d{8,}$/.test(p1))return showErr('chgPinErr','PIN الجديد خاصو يكون 8 أرقام على الأقل، أرقام بوحدهم.');
+  if(p1!==p2)return showErr('chgPinErr','PIN الجديد ما مطابقش، عاود المحاولة.');
+  if(p1===old)return showErr('chgPinErr','PIN الجديد هو نفسو الحالي، اختار واحد آخر.');
+  /* نفس الخزنة ونفس مفتاح التوقيع، غير التشفير بـ PIN جديد وملح جديد — المفتاح العام ما كيتبدلش */
+  const salt=b64u(crypto.getRandomValues(new Uint8Array(16)));
+  const key=await deriveKey(p1,salt);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(vault)));
+  localStorage.setItem(STORE_KEY,JSON.stringify({v:1,salt,iv:b64u(iv),cipher:b64u(cipher),pinFails:0,pinLockUntil:0}));
+  pinCache=p1;
+  if(sessionPassword)await wrapPin(sessionPassword,p1);
+  $('chgPinOld').value='';$('chgPin1').value='';$('chgPin2').value='';
+  showOk('chgPinOk','تبدّل PIN. مفتاح التوقيع والمفتاح العام بقاو كيفما هما، والأكواد القديمة خدامة.');
+}
 async function unlock(){
   hideMsg('lockErr');
+  const wait=pinWaitSeconds();
+  if(wait>0)return showErr('lockErr','بزاف ديال المحاولات الغلط. تسنى '+wait+' ثانية وعاود.');
   const pin=$('pinUnlock').value.trim();
-  if(!await tryUnlockVault(pin))return showErr('lockErr','PIN غلط. عاود المحاولة.');
+  if(!await tryUnlockVault(pin)){const d=recordPinFail();return showErr('lockErr','PIN غلط. تسنى '+d+' ثانية قبل ما تعاود.');}
+  clearPinFails();
   $('pinUnlock').value='';
   if(recoverMode){only('resetSec');return;}
   if(sessionPassword)await wrapPin(sessionPassword,pin);
@@ -474,7 +517,7 @@ function expiryFor(months){
   const d=new Date();d.setMonth(d.getMonth()+months);
   return d;
 }
-function priceFor(plan,months){const p=PLANS[plan].price;return months===12?p*10:p*months;}
+function priceFor(plan,months){return PLANS[plan].price*months;} /* العام = 12 شهر كاملين، بلا تخفيض */
 function updatePrice(){
   const plan=$('cPlan').value,months=parseInt($('cMonths').value,10);
   $('priceLine').textContent='الثمن: '+priceFor(plan,months)+' درهم · كيسالي في '+expiryFor(months).toLocaleDateString('ar-MA');
@@ -525,12 +568,12 @@ function renderClients(){
   $('noClients').style.display=list.length?'none':'block';
   $('clients').innerHTML=list.map(c=>{
     const st=statusOf(c);
-    const msg='السلام '+c.shop+'، شكراً على الاشتراك في حانوتي ('+PLANS[c.plan].name+').\nكود التفعيل ديالك:\n'+c.code+'\nدخّلو في التطبيق: المزيد ← الاشتراك ← عندي كود تفعيل. صالح حتى '+new Date(c.expiryAt).toLocaleDateString('ar-MA')+'. الكود صالح لهاتف واحد فقط، دخّلو في الهاتف اللي غادي تخدم بيه.';
+    const msg='السلام '+c.shop+'، شكراً على الاشتراك في حانوتي ('+PLANS[c.plan].name+').\nكود التفعيل ديالك:\n'+c.code+'\nدخّلو في التطبيق: المزيد ← الاشتراك ← عندي كود تفعيل. صالح حتى '+new Date(c.expiryAt).toLocaleDateString('ar-MA')+'. دخّلو في الهاتف اللي غادي تخدم بيه، وما تشاركوش مع حتى واحد.';
     const devLimit=PLANS[c.plan].devices;
     const devCount=Array.isArray(c.devices)?c.devices.length:(c.codeDevice?1:0);
     const devBadge=devCount>=devLimit?'<span class="badge full">وصل لحد الأجهزة '+devCount+'/'+devLimit+'</span>':'<span class="badge dev">الأجهزة '+devCount+'/'+devLimit+'</span>';
     return '<div class="client"><h3>'+esc(c.shop)+' <span class="badge '+st.cls+'">'+st.txt+'</span> '+devBadge+'</h3>'+
-    '<div class="meta">'+esc(c.phone)+' · خطة '+PLANS[c.plan].name+' · '+c.price+' درهم · حتى '+new Date(c.expiryAt).toLocaleDateString('ar-MA')+'<br>الكود لهاتف واحد فقط · الحساب حتى '+devLimit+(devLimit===1?' هاتف':' هواتف')+(devCount===0?' · مازال ما تفعّلش في حتى هاتف':devCount>=devLimit?' · هاتف جديد غادي يترفض حتى يحيّد هاتف قديم ولا يرقّي':'')+'</div>'+
+    '<div class="meta">'+esc(c.phone)+' · خطة '+PLANS[c.plan].name+' · '+c.price+' درهم · حتى '+new Date(c.expiryAt).toLocaleDateString('ar-MA')+'<br>الكود ما كيتقيّدش بجهاز دابا (بلا سيرفر) · الحساب حتى '+devLimit+(devLimit===1?' هاتف':' هواتف')+(devCount===0?' · مازال ما تسجّل حتى جهاز (الربط مع Supabase)':devCount>=devLimit?' · وصل لحد الأجهزة المخطط ليه (الرفض الفعلي مع Supabase)':'')+'</div>'+
     '<div class="codebox">'+esc(c.code)+'</div>'+
     '<div class="actions"><button class="a-copy" data-copy="'+esc(c.code)+'">نسخ الكود</button>'+
     '<a class="a-wa" target="_blank" rel="noopener" href="https://wa.me/'+waPhone(c.phone)+'?text='+encodeURIComponent(msg)+'">صيفط واتساب</a>'+
@@ -585,6 +628,7 @@ $('forgotBtn').onclick=()=>{
 };
 $('resetBtn').onclick=resetPassword;
 $('chgPassBtn').onclick=changePassword;
+$('chgPinBtn').onclick=changePin;
 $('setupBtn').onclick=setup;
 $('unlockBtn').onclick=unlock;
 $('pinUnlock').onkeydown=e=>{if(e.key==='Enter')unlock();};
