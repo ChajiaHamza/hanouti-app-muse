@@ -105,7 +105,7 @@ footer{text-align:center;padding:26px 20px 54px;color:var(--ink2);font-weight:70
   <div class="dl" id="download">
     <button class="btn" id="dlBtn">⬇ <span data-i="dl">حمّل التطبيق</span></button>
     <div class="bar" id="bar"><i id="barFill"></i></div>
-    <div class="meta" id="meta">Android · v59 · 4.0 MB</div>
+    <div class="meta" id="meta">Android · v60 · 4.0 MB</div>
     <a class="web" href="../" data-i="web">أو جرّب نسخة الويب مباشرة ←</a>
   </div>
   <a class="scroll" href="#new"><span data-i="scroll">كل ما هو جديد</span> ⌄</a>
@@ -127,7 +127,7 @@ footer{text-align:center;padding:26px 20px 54px;color:var(--ink2);font-weight:70
 </main>
 <footer>
   <div data-i="foot">حانوتي — صُنع للتجار المغاربة 🇲🇦</div>
-  <div class="hash">SHA-256 (APK v59): 77358908b0defaa071ab3794171a4c1d3d437c6b8504829d98ebf796ae769cb6</div>
+  <div class="hash">SHA-256 (APK v60): bc272f9dfe9474e6b123232467383fbdbf0542a9e7bbfcc10a5191125529e0c4</div>
 </footer>
 <script>
 const I={
@@ -135,6 +135,7 @@ ar:{name:"حانوتي",tag:"حانوتك كامل في جيبك: المنتوج
 fr:{name:"Hanouti",tag:"Votre boutique entière dans la poche : produits, vente par scan, crédit et argent — même sans internet.",dl:"Télécharger l'app",web:"Ou essayer la version web →",scroll:"Toutes les nouveautés",f1:"Produits & stock",f2:"Vente par scan",f3:"Crédit & clients",f4:"Argent & rapports",f5:"Confidentialité",f6:"Reçus et étiquettes",new:"Toutes les nouveautés",newsub:"Les dernières mises à jour de l'application, de la plus récente à la plus ancienne.",foot:"Hanouti — fait pour les commerçants marocains 🇲🇦",prep:"Préparation du téléchargement…",done:"Téléchargé ! Ouvrez le fichier et installez ✅",err:"Problème de téléchargement, réessayez."},
 en:{name:"Hanouti",tag:"Your whole shop in your pocket: products, scan-to-sell, credit and money — works even offline.",dl:"Download the app",web:"Or try the web version →",scroll:"What's new",f1:"Products & stock",f2:"Scan to sell",f3:"Credit & customers",f4:"Money & reports",f5:"Privacy & security",f6:"Receipts and labels",new:"What's new",newsub:"The latest updates that reached the app, newest first.",foot:"Hanouti — made for Moroccan traders 🇲🇦",prep:"Preparing your download…",done:"Downloaded! Open the file and install ✅",err:"Download problem, please try again."}};
 const REL=[
+{v:"v60 · APK",d:"1 يناير 2027",t:{ar:"تفعيل الخطة عبر واتساب",fr:"Activation via WhatsApp",en:"Plan activation via WhatsApp"},items:{ar:["زر تفعيل/تجديد أي خطة كيفتح واتساب حمزة برسالة واجدة فيها الخطة والمدة والثمن","حمزة كيصيفط ليك كود التفعيل من تم"],fr:["Le bouton d'activation/renouvellement ouvre le WhatsApp de Hamza avec un message prêt (formule, durée, prix)","Hamza vous envoie le code d'activation"],en:["Activate/renew any plan opens Hamza's WhatsApp with a ready message (plan, duration, price)","Hamza sends you the activation code from there"]}},
 {v:"v59 · APK",d:"1 يناير 2027",t:{ar:"كود التفعيل والخلاص السنوي",fr:"Code d'activation et prix annuel",en:"Activation code and yearly price"},items:{ar:["الخطة المدفوعة كتتفعل بكود تفعيل من لوحة الأدمن","الخلاص السنوي ولى 12 شهر كاملين بلا تخفيض (1188/2388/4188 درهم)"],fr:["La formule payante s'active avec un code de l'admin","Le prix annuel = 12 mois pleins, sans remise (1188/2388/4188 MAD)"],en:["Paid plan activates with a code from the admin panel","Yearly price is now 12 full months, no discount (1188/2388/4188 MAD)"]}},
 {v:"v57 · APK",d:"1 يناير 2027",t:{ar:"ورقة الطباعة بيضاء",fr:"Page d'impression blanche",en:"White print page"},items:{ar:["خلفية الورقة حول الوصل ولات بيضاء، بلا أسود","ترويسة الوصل وسطر المجموع رجعو كيف كانو"],fr:["Le fond de la page autour du reçu est blanc, sans noir","L'en-tête du reçu et le total sont comme avant"],en:["The page background around the receipt is white, no black","Receipt header and total row are back as before"]}},
 {v:"v55 · APK",d:"31 دجنبر 2026",t:{ar:"النسخة الاحتياطية والوصل",fr:"Sauvegarde et reçu",en:"Backup and receipt"},items:{ar:["تصدير النسخة الاحتياطية كيأكد الحفظ قبل ما يقول نجح","الوصل كيطبع بقياس الورقة المختار 58 ولا 80mm"],fr:["L'export de sauvegarde confirme l'enregistrement avant le succès","Le reçu s'imprime au format choisi 58 ou 80 mm"],en:["Backup export confirms the save before reporting success","Receipt prints at the chosen 58 or 80 mm paper size"]}},
@@ -168,13 +169,13 @@ btn.onclick=async()=>{
  try{
   let b64="";
   for(let part=1;part<=10;part++){
-   const res=await fetch("apk-v59.part"+String(part).padStart(2,"0")+".b64");if(!res.ok)throw 0;
+   const res=await fetch("apk-v60.part"+String(part).padStart(2,"0")+".b64");if(!res.ok)throw 0;
    b64+=(await res.text()).replace(/\s+/g,"");fill.style.width=Math.round(part/10*92)+"%";
   }
   const bin=atob(b64),bytes=new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
   fill.style.width="100%";
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.android.package-archive"}));a.download="hanouti-v59.apk";a.click();
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.android.package-archive"}));a.download="hanouti-v60.apk";a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);meta.textContent=I[lang].done;
  }catch(e){meta.textContent=I[lang].err}
  btn.disabled=false;setTimeout(()=>{bar.style.display="none";fill.style.width="0"},2500);
