@@ -327,7 +327,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 77, apk: 77};
+const APP_VERSION = {web: 78, apk: 77};
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
 const UPDATE_PREFS_KEY = 'hanouti:update-prefs';
@@ -1244,7 +1244,7 @@ const PLAN_META = {basic:{id:'basic', name:'الأساسية', price:99},
   pro:{id:'pro', name:'الاحترافية', price:199},
   business:{id:'business', name:'الأعمال', price:349}};
 function upgradeDialog({need='pro', title, body, currentLine, targetLine}) {
-  const cur = PLAN_META[S?.meta?.plan] || PLAN_META.basic;
+  const cur = PLAN_META[effectivePlanId()] || PLAN_META.basic;
   const tgt = PLAN_META[need] || PLAN_META.pro;
   openSheet(title, `
     <div class="upgrade-hero">
@@ -1628,8 +1628,8 @@ function go(route, params={}) {
 }
 let installPromptEvent = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPromptEvent = e; });
-function activationCodeField(id) {
-  return `<div class="code-field">${icon('key')}<input id="${id}" type="text" dir="ltr" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="HNT1-XXXX-XXXX-…"></div>`;
+function activationCodeField(id, withIcon = true) {
+  return `<div class="code-field">${withIcon ? icon('key') : ''}<input id="${id}" type="text" dir="ltr" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="HNT1-XXXX-XXXX-…"></div>`;
 }
 function viewTrialEnded(el) {
   el.innerHTML = `
@@ -3292,7 +3292,7 @@ function viewMore(el) {
       </span>
     </button>
     <div class="page-head"><div><div class="page-title">المزيد</div>
-      <div class="page-sub"><span data-no-i18n>${esc(S.settings.shopName)}</span> · <span>${t('خطة')}</span> <span>${esc(t(plan.name))}</span></div></div></div>
+      <div class="page-sub"><span data-no-i18n>${esc(S.settings.shopName)}</span> · <span>${t('خطة')}</span> <span>${esc(t(effPlan.name))}</span></div></div></div>
     <div class="menu-list">
       ${item('purchase','truck','دخول السلعة','شراء من مورد وزيادة المخزون')}
       ${item('adjust','scale','الجرد والتعديلات','تالف، ضياع، تصحيح الجرد — كلشي مسجل')}
@@ -3304,7 +3304,7 @@ function viewMore(el) {
     </div>
     <div style="height:14px"></div>
     <div class="menu-list">
-      ${item('plans','crown','الاشتراك',`<span>${t('الخطة الحالية:')}</span> <span>${esc(t(plan.name))}</span> — <span class="num">${plan.price}</span> <span>درهم/شهر</span>`)}
+      ${item('plans','crown','الاشتراك',`<span>${t('الخطة الحالية:')}</span> <span>${esc(t(effPlan.name))}</span> — <span class="num">${effPlan.price}</span> <span>درهم/شهر</span>`)}
       ${item('settings','gear','الإعدادات والأمان','اسم الحانوت، قفل PIN، النسخ الاحتياطي')}
       ${item('update','refresh','تحديث التطبيق',
         `<span>النسخة</span> <span class="num">${currentAppVersion()}</span> · <span>${updatePrefs().auto ? 'التحديث التلقائي خدام' : 'التحديث التلقائي واقف'}</span>`,
@@ -4110,7 +4110,7 @@ function viewPlans(el) {
         ? `<div class="warn-box" style="margin:0 0 10px">${icon('alert')}<span>خطتك كانت مفعّلة من قبل، ولكن خاصك تعاود تدخّل كود التفعيل اللي وصلك بواتساب باش تتأكد في هاد النسخة. بياناتك باقية كيفما هي.</span></div>`
         : S.meta.plan !== 'basic' && S.meta.activation && S.meta.activation.expiryAt > Date.now()
         ? `<div class="small" style="margin-bottom:10px">خطتك مفعّلة حتى <b>${new Date(S.meta.activation.expiryAt).toLocaleDateString()}</b></div>` : ''}
-      ${activationCodeField('activationCode')}
+      ${activationCodeField('activationCode', false)}
       <button class="btn btn-amber btn-block activation-btn" id="activateBtn">${icon('check')} فعّل الكود</button>
     </div>
     <div class="chips" style="padding:0 0 16px;justify-content:center">
@@ -4121,7 +4121,8 @@ function viewPlans(el) {
     </div>
     <div style="display:flex;flex-direction:column;gap:20px">
     ${PLANS.map(plan => {
-      const current = S.meta.plan === plan.id;
+      const current = effectivePlanId() === plan.id;
+      const paid = S.meta.plan === plan.id && hasValidActivation();
       return `<div class="plan-card ${plan.featured?'featured':''} ${current?'current':''}">
         ${plan.featured && !current ? '<span class="plan-tag">الأكثر اختياراً</span>' : ''}
         ${current ? '<span class="plan-tag" style="background:var(--teal-800)">خطتك الحالية</span>' : ''}
@@ -4134,7 +4135,7 @@ function viewPlans(el) {
           ? `<li class="soon">${icon('clock')}<span>${f}</span><span class="badge amber">قريباً</span></li>`
           : `<li class="${ok?'':'no'}">${icon(ok?'check':'x')}<span>${f}</span></li>`).join('')}</ul>
         <a class="btn ${plan.featured?'btn-amber':'btn-primary'} btn-block" target="_blank" rel="noopener"
-           href="${planWhatsAppUrl(plan, months)}">${icon('whatsapp')} ${current ? 'جدّد' : 'فعّل'} خطة ${esc(t(plan.name))} بواتساب — <span class="num">${planTotal(plan,months)}</span> درهم</a>
+           href="${planWhatsAppUrl(plan, months)}">${icon('whatsapp')} ${paid ? 'جدّد' : 'فعّل'} خطة ${esc(t(plan.name))} بواتساب — <span class="num">${planTotal(plan,months)}</span> درهم</a>
       </div>`;
     }).join('')}
     </div>
@@ -4385,7 +4386,7 @@ async function fullDeviceReset() {
   location.reload();
 }
 function viewSettings(el) {
-  const plan = PLANS.find(p=>p.id===S.meta.plan);
+  const plan = PLANS.find(p=>p.id===effectivePlanId()) || PLANS[0];
   el.innerHTML = `
     <div class="page-head"><div><div class="page-title">الإعدادات والأمان</div>
       <div class="page-sub">معلوماتك تبقى عندك — هنا كتحكم فيها</div></div></div>
