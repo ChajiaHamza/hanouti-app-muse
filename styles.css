@@ -1076,3 +1076,40 @@ a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,
 .profile-stat-v{font-size:min(1.28rem,7.5vw);white-space:normal;overflow-wrap:anywhere}
 .profile-stat-v.long{font-size:min(1rem,5.2vw)}
 .profile-stat-k{white-space:normal;overflow-wrap:anywhere}
+
+
+/* تأكيد التفعيل: طابعة حانوتي والوصل كيخرج بدرجات (1.5) */
+.act-print{max-width:340px;margin:0 auto;text-align:center;min-width:0}
+.act-status{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:800;color:var(--teal-950);margin:2px 0 14px;overflow-wrap:anywhere}
+.act-dot{width:10px;height:10px;border-radius:50%;background:var(--amber-500);flex:none;animation:actPulse 0.8s ease-in-out infinite alternate}
+.act-print.done .act-dot{background:var(--green);animation:none}
+@keyframes actPulse{from{opacity:.35;transform:scale(.8)}to{opacity:1;transform:scale(1.15)}}
+.act-printer{background:linear-gradient(160deg,var(--teal-700),var(--teal-950));border-radius:20px 20px 12px 12px;padding:14px 18px 0;box-shadow:var(--shadow-lg);position:relative;z-index:2}
+.act-printer-top{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#e9f4ef;padding-bottom:12px}
+.act-printer-light{width:11px;height:11px;border-radius:50%;background:var(--amber-500);box-shadow:0 0 0 4px rgba(217,164,65,.25);flex:none}
+.act-print.done .act-printer-light{background:#37c978;box-shadow:0 0 0 4px rgba(55,201,120,.25)}
+.act-printer-brand{font-weight:900;font-size:1.05rem;overflow-wrap:anywhere}
+.act-slot{height:12px;border-radius:8px 8px 0 0;background:#03211e;box-shadow:inset 0 3px 6px rgba(0,0,0,.7);margin:0 6px}
+.act-paper-wrap{margin:-2px 14px 0;overflow:hidden;max-height:0;transition:max-height 1.7s steps(7,end)}
+.act-print.printing .act-paper-wrap,.act-print.done .act-paper-wrap{max-height:560px}
+.act-paper{background:#fff;color:#1d2a27;padding:18px 18px 14px;box-shadow:0 14px 30px rgba(5,51,47,.18)}
+.act-teeth{height:10px;background:linear-gradient(-45deg,transparent 7px,#fff 0) 0 0/14px 14px repeat-x,linear-gradient(45deg,transparent 7px,#fff 0) 7px 0/14px 14px repeat-x;filter:drop-shadow(0 6px 6px rgba(5,51,47,.15))}
+.act-logo{width:56px;height:56px;border-radius:15px;display:block;margin:0 auto 6px}
+.act-brand{font-size:1.5rem;font-weight:1000;line-height:1.25;color:#05332f;overflow-wrap:anywhere}
+.act-tag{font-size:.85rem;font-weight:700;color:#0b5f57;overflow-wrap:anywhere}
+.act-shop{margin-top:6px;font-weight:900;color:#1d2a27;overflow-wrap:anywhere}
+.act-dash{border-top:2px dashed #cbbd93;margin:13px 0}
+.act-rc-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:4px 0;font-size:.98rem}
+.act-rc-row span{color:#4c5d58;font-weight:700;text-align:start;overflow-wrap:anywhere}
+.act-rc-row b{color:#05332f;text-align:end;overflow-wrap:anywhere;min-width:0}
+.act-check{width:46px;height:46px;margin:2px auto 4px;border-radius:50%;background:#e7f4ec;color:#1e7d4f;display:flex;align-items:center;justify-content:center;transform:scale(0)}
+.act-check svg.ic{width:26px;height:26px;stroke-width:2.6}
+.act-print.done .act-check{animation:actPop .45s cubic-bezier(.2,1.6,.3,1) both}
+@keyframes actPop{from{transform:scale(0)}to{transform:scale(1)}}
+.act-done-txt{font-weight:1000;color:#1e7d4f;font-size:1.08rem;overflow-wrap:anywhere}
+.act-print .btn{margin-top:18px}
+@media (prefers-reduced-motion: reduce){
+  .act-dot{animation:none}
+  .act-paper-wrap{transition:none;max-height:560px}
+  .act-print.done .act-check{animation:none;transform:scale(1)}
+}

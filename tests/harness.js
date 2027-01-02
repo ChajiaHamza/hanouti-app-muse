@@ -1219,7 +1219,7 @@ const cssOk=[
   ['receipt item name max two lines', /\.receipt-item-name\{[^}]*-webkit-line-clamp:2/.test(css)],
   ['receipt 58 smaller type overrides base', css.indexOf('.pdoc-receipt-58 .pdoc-table{font-size:.78rem}') > css.indexOf('.pdoc-receipt .pdoc-table{font-size:1.08rem}')],
   ['receipt A4 fuller larger type', css.includes('.pdoc-receipt-a4 .pdoc-table{font-size:1.18rem') && css.includes('.pdoc-receipt-a4 .pdoc-logo{width:74px')],
-  ['print paper white around receipt, header as before', css.includes('html{background:#fff!important}') && css.includes(':root{color-scheme:light!important}') && css.includes('.print-root{background:#fff!important}') && css.includes('linear-gradient(150deg,var(--teal-950),var(--teal-800))') && /tr\.grand td\{background:var\(--teal-900\)/.test(css)],
+  ['print paper white around receipt, header as before', css.includes('html{background:#fff!important}') && css.includes(':root,:root[data-theme="dark"]{color-scheme:light!important') && css.includes('.print-root{background:#fff!important}') && css.includes('linear-gradient(150deg,var(--teal-950),var(--teal-800))') && /tr\.grand td\{background:var\(--teal-900\)/.test(css)],
   ['dashboard amount non-selectable like app', !/\.hero-amount[^}]*user-select:text/.test(css)],
   ['held card + nav badge styles', css.includes('.held-card{padding:16px}') && css.includes('.nav-badge.held-badge')],
   ['recovery code amber dashed non-selectable', /\.recovery-code\{[^}]*var\(--amber-500\)/.test(css) && !/\.recovery-code\{[^}]*user-select:text/.test(css)],
@@ -1275,6 +1275,7 @@ const updOk=[
  ['trial banner + greeting comma i18n', appSrc.includes("t('خدام دابا بمزايا خطة الأعمال كاملة.')") && appSrc.includes("LANG==='ar'?'،':','")],
  ['single toast clears previous', appSrc.includes("root.innerHTML = ''") && appSrc.includes('رسالة وحدة في كل مرة')],
  ['print kind explicit to native', appSrc.includes('{...paper, kind}')],
+ ['1.5 activation receipt printer: logo+name+shop+plan, stepped paper, reduced motion', appSrc.includes('function showActivationReceipt(res)') && appSrc.includes('act-logo') && appSrc.includes('showActivationReceipt(res);') && css.includes('.act-paper-wrap') && css.includes('steps(7,end)') && css.includes('.act-teeth') && /prefers-reduced-motion[\s\S]*\.act-paper-wrap\{transition:none/.test(css)],
  ['activation key icon once on plans card', appSrc.includes("activationCodeField('activationCode', false)") && appSrc.includes('withIcon = true')],
  ['plan name unified on effective plan', appSrc.includes('esc(t(effPlan.name))') && appSrc.includes('const current = effectivePlanId() === plan.id') && appSrc.includes("paid ? t('جدّد') : t('فعّل')")],
  ['forgot password email first + verify + honest no-code', appSrc.includes('id="forgotEmailGo"') && appSrc.includes('دخّل الإيميل ديال حسابك باش نتحققو منو') && appSrc.includes('الإيميل ما مطابقش للحساب ديال هاد الجهاز') && appSrc.includes('noCodeStep') && appSrc.includes('codeStep(email)')],
@@ -1283,10 +1284,10 @@ const updOk=[
  ['v86 SOLID pure helpers', appSrc.includes('lockRemainingSec')&&appSrc.includes('canAddToPlan')&&appSrc.includes('activeRecords')&&appSrc.includes('waUrl')&&appSrc.includes('verifyEcdsa')],
  ['v86 shop-bound HNT2 + signed update + audit chain', appSrc.includes('HNT2-')&&appSrc.includes('shopIdHashBytes')&&appSrc.includes('verifyUpdateManifest')&&appSrc.includes('appendAudit')&&appSrc.includes('verifyAuditChain')],
  ['v86 CSP + sw app-only cache', idxHtml.includes('Content-Security-Policy')&&fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('appPath')],
- ['version.json web 105 apk 105 signed v1+v2+sha', ver.webVersion===105&&ver.apkVersion===105&&typeof ver.sig==='string'&&ver.sig.length>40&&typeof ver.sig2==='string'&&/^[0-9a-f]{64}$/.test(ver.apkSha256||'')],
+ ['version.json web 106 apk 106 signed v1+v2+sha', ver.webVersion===106&&ver.apkVersion===106&&typeof ver.sig==='string'&&ver.sig.length>40&&typeof ver.sig2==='string'&&/^[0-9a-f]{64}$/.test(ver.apkSha256||'')],
  ['plan feats + wa button EN/FR i18n v80', appSrc.includes('Customer statement via WhatsApp')&&appSrc.includes('Suivi des chèques')&&appSrc.includes('esc(t(f))')&&appSrc.includes('plan-wa-btn')&&appSrc.includes("t('بواتساب')")],
  ['low-stock row + restock head layout v80', appSrc.includes('row-item low-row')&&appSrc.includes('restock-head')&&css.includes('.row-open .badge')&&css.includes('.section-title{flex-wrap:wrap}')],
- ['app version web105 apk105 label 1.4', appSrc.includes('APP_VERSION = {web: 105, apk: 105}') && appSrc.includes("APP_VERSION_LABEL = '1.4'") && appSrc.includes('versionLabel(currentAppVersion())')],
+ ['app version web106 apk106 label 1.5', appSrc.includes('APP_VERSION = {web: 106, apk: 106}') && appSrc.includes("APP_VERSION_LABEL = '1.5'") && appSrc.includes('versionLabel(currentAppVersion())')],
  ['download legal links styled, no browser blue, 2-col on phone', (()=>{const dl=fs.readFileSync(path.join(__dirname,'..','download/index.html'),'utf8');return dl.includes('class="legal"')&&dl.includes('.legal a{color:var(--teal800);text-decoration:none')&&dl.includes('.legal a:visited{color:var(--teal800)}')&&dl.includes('grid-template-columns:auto auto')&&!dl.includes('<div style="margin:10px 0"><a href="../legal/');})()],
  ['trial clamp oldest evidence + photo migration on open', appSrc.includes('function clampTrialStart')&&appSrc.includes('start = Math.min(start, evidence)')&&appSrc.includes('validTrialStart(state?.meta?.firstRunAt, now)')&&appSrc.includes('validTrialStart(state?.meta?.shopCreatedAt, now)')&&appSrc.includes('if (photoMigrationPending && !stateReadError) await persistState();')],
   ['v97 worker never exits to owner, sign-out only + lock worker password', !appSrc.includes('exitWorkerMode')&&appSrc.includes('function signOutWorker')&&appSrc.includes('الخروج الوحيد')&&appSrc.includes('id="lockSignOut"')&&appSrc.includes('id="lockWorkerPass"')&&appSrc.includes("appendAudit('تسجيل خروج خدام'")],
@@ -1310,7 +1311,7 @@ const updOk=[
  ['v91 scanner 8s BarcodeDetector timer to ZXing', appSrc.includes('scanTimer = setTimeout')&&appSrc.includes('}, 8000);')&&appSrc.includes('clearScanTimer')&&appSrc.includes('bdActive = false;\n        startZxing();')],
  ['v90 scanner BarcodeDetector fallback + QR quiet zone', appSrc.includes('getSupportedFormats')&&appSrc.includes("supported.includes('qr_code')")&&appSrc.includes('startZxing')&&appSrc.includes('quiet = 4')],
  ['picker panels hidden until tap', appSrc.includes('id="catPanel" hidden') && appSrc.includes('id="unitPanel" hidden') && appSrc.includes('fCatBtn') && appSrc.includes('fUnitBtn')],
- ['sw cache v105 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v105'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
+ ['sw cache v106 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v106'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
  ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
  ['plan totals end in 99 (99/299/599/1199, 199/599/1199/2399, 349/1049/2099/4199)', appSrc.includes('Math.ceil((plan.price * months + 1) / 50) * 50 - 1') && [99,199,349].every((price,i)=>[1,3,6,12].map(m=>m<=1?price:Math.ceil((price*m+1)/50)*50-1).join('/')===['99/299/599/1199','199/599/1199/2399','349/1049/2099/4199'][i])],
  ['plan card headline = total for selected duration (99->299 at 3mo)', appSrc.includes('<span class="num">${planTotal(plan,months)}</span>') && appSrc.includes("months===12?'درهم/سنة'") && !appSrc.includes('المجموع للمدة المختارة')],
@@ -1398,8 +1399,8 @@ const updOk=[
     css.includes('.profile-stats{grid-template-columns:repeat(3,minmax(0,1fr))}') &&
     css.includes('.profile-stat-v{font-size:min(1.28rem,7.5vw);white-space:normal;overflow-wrap:anywhere}') &&
     css.includes('.profile-plan,.profile-trial{max-width:100%;white-space:normal;overflow-wrap:anywhere}') &&
-    appSrc.includes('APP_VERSION = {web: 105, apk: 105}') &&
-    appSrc.includes("APP_VERSION_LABEL = '1.4'")],
+    appSrc.includes('APP_VERSION = {web: 106, apk: 106}') &&
+    appSrc.includes("APP_VERSION_LABEL = '1.5'")],
 ];
 
 updOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' update/i18n: '+n));
