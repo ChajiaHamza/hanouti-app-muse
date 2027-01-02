@@ -1,9 +1,9 @@
 {
-  "webVersion": 104,
-  "apkVersion": 104,
+  "webVersion": 105,
+  "apkVersion": 105,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "apkSha256": "a40c80335c69961f97f945d15c51d2cd08c98ca74e071273669abcfc257aeebc",
-  "notes": "1.3: إصلاح زر البيع / سكان في الشريط السفلي.",
-  "sig": "qPrhl4lB404u1GL8MB5lViWZQt8TBoI7Q_zUCUS91WmDC5EbNv0E-VpjjH1nID2z8M5sKrY-C7RfJnhhpfYVOg",
-  "sig2": "IPyw0LPdhMElPEV7837lhLOWZ6jWo5bQfHC3S5-dDm8e17qwzqmTznvKNagYT_k32VeSabzYq9D4-zeHqPO9iA"
+  "apkSha256": "fcdd8dafa9c96809a33a3a6d9e20c2f58f3742915f21247341a1574ecd6cfac3",
+  "notes": "1.4: طباعة ملخص اليوم ما كتخرجش خاوية في المظهر الداكن.",
+  "sig": "Av-YjIdn3D86mdoxNLmf1uCsZkhmjdrjgwEOVH9lSCwu88frvFQLhCNNpw7PAI7SS1LiuW8yo_mVlymuwjJRug",
+  "sig2": "RxnmC5FYbXuieRAyGeJnz00JAhgtS9-ySPnKF713t9aop8DXyXyGlqF0j-GDFX5A40aFogABWEM_jKkrM0TMsQ"
 }
