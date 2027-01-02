@@ -56,9 +56,12 @@ code.pub{display:block;direction:ltr;text-align:left;word-break:break-all;backgr
 .client h3{margin:0 0 4px;font-size:1rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .meta{color:var(--muted);font-size:.86rem;line-height:1.8}
 .badge{display:inline-block;padding:2px 11px;border-radius:999px;font-size:.75rem;font-weight:800}
-.badge.on{background:var(--greenbg);color:var(--green)}.badge.dev{background:var(--teal50);color:var(--teal800)}.badge.full{background:var(--amber100);color:var(--amber600)}.badge.off{background:var(--redbg);color:var(--red)}.badge.soon{background:var(--amber100);color:var(--amber600)}
+.badge.on{background:var(--greenbg);color:var(--green)}.badge.dev{background:var(--teal50);color:var(--teal800)}.badge.full{background:var(--amber100);color:var(--amber600)}.badge.off{background:var(--redbg);color:var(--red)}.badge.soon{background:var(--redbg);color:var(--red)}.badge.cancelled{background:var(--sand200);color:var(--muted)}
 .codebox{direction:ltr;text-align:left;word-break:break-all;background:var(--card);border:1px dashed var(--amber);border-radius:12px;padding:10px;font-size:.75rem;margin:10px 0;line-height:1.6;font-family:ui-monospace,Menlo,monospace}
 .actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.actions2{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;margin-top:8px}
+.actions2 select{padding:10px 6px;border-radius:12px}
+.a-ext{background:var(--amber100);color:var(--amber600)}.a-cancel{background:var(--sand200);color:var(--muted)}
 .actions button,.actions a{padding:11px 4px;border-radius:12px;border:0;font:inherit;font-weight:700;font-size:.84rem;text-align:center;text-decoration:none;cursor:pointer;transition:transform .12s}
 .actions button:active,.actions a:active{transform:scale(.96)}
 .a-copy{background:var(--teal50);color:var(--teal800)}.a-wa{background:#25d366;color:#06351a}.a-del{background:var(--redbg);color:var(--red)}
@@ -173,7 +176,13 @@ nav.mainnav button[aria-selected="true"] svg{color:var(--amber600)}
 <div class="stat"><b id="stActive">0</b><span>اشتراك خدام</span></div>
 <div class="stat"><b id="stSoon">0</b><span>كيسالي قريباً (7 أيام)</span></div>
 <div class="stat gold"><b id="stRevenue">0</b><span>درهم — مجموع الاشتراكات الخدامة</span></div>
+<div class="stat gold"><b id="stMonthIncome">0</b><span>درهم — دخل هاد الشهر</span></div>
+<div class="stat"><b id="stExpiringMonth">0</b><span>كيساليو هاد الشهر</span></div>
 </div>
+<section class="card">
+<h2>كيساليو هاد الشهر</h2>
+<div id="expiringMonthList"><p class="small">حتى واحد ما كيسالي هاد الشهر.</p></div>
+</section>
 <section class="card">
 <h2>الاشتراكات الخدامة بالخطة</h2>
 <div class="plans">
@@ -190,10 +199,11 @@ nav.mainnav button[aria-selected="true"] svg{color:var(--amber600)}
 <section class="card">
 <h2>الزبناء</h2>
 <div class="filters">
-<input id="search" placeholder="قلّب بالسمية ولا التيليفون…">
-<select id="filterStatus" aria-label="تصفية بالحالة"><option value="">كل الحالات</option><option value="on">خدام</option><option value="soon">كيسالي قريباً</option><option value="off">سالا</option></select>
+<input id="search" placeholder="قلّب بالسمية، التيليفون، ولا الكود…">
+<select id="filterStatus" aria-label="تصفية بالحالة"><option value="">كل الحالات</option><option value="on">مفعّل</option><option value="soon">قريب يسالي</option><option value="off">مسالي</option><option value="cancelled">ملغي</option></select>
 <select id="filterPlan" aria-label="تصفية بالخطة"><option value="">كل الخطط</option><option value="basic">الأساسية 99</option><option value="pro">الاحترافية 199</option><option value="business">الأعمال 349</option></select>
 </div>
+<button class="btn ghost" id="exportExcelBtn" style="margin:0 0 14px">صدّر Excel (CSV)</button>
 <div id="clients"></div>
 <p class="small" id="noClients">ما كاين حتى زبون بعد.</p>
 </section>
@@ -539,28 +549,40 @@ async function addClient(){
   const expiry=expiryFor(months);
   const {code,serial}=await makeCode(plan,expiry);
   vault.clients.unshift({id:Date.now().toString(36),shop,phone,plan,months,price:priceFor(plan,months),
-    issuedAt:Date.now(),expiryAt:expiry.getTime(),code,serial,codeDevice:null,devices:[]});
+    issuedAt:Date.now(),expiryAt:expiry.getTime(),code,serial,codeDevice:null,devices:[],cancelled:false,
+    payments:[{at:Date.now(),amount:priceFor(plan,months),months,kind:'new'}]});
   await saveVault();renderClients();
   $('cShop').value='';$('cPhone').value='';
   showOk('addOk','تصايب الكود لـ '+shop+' ('+PLANS[plan].name+' حتى '+expiry.toLocaleDateString('ar-MA')+'). صيفطو ليه بواتساب من قسم الزبناء.');
 }
 function waPhone(phone){return phone.startsWith('+')?phone.slice(1):'212'+phone.slice(1);}
 function statusOf(c){
+  if(c.cancelled)return{cls:'cancelled',txt:'ملغي'};
   const left=Math.ceil((c.expiryAt-Date.now())/86400000);
-  if(left<0)return{cls:'off',txt:'سالا'};
-  if(left<=7)return{cls:'soon',txt:'باقي '+left+' يوم'};
-  return{cls:'on',txt:'خدام'};
+  if(left<0)return{cls:'off',txt:'مسالي'};
+  if(left<=7)return{cls:'soon',txt:'قريب يسالي — باقي '+left+' يوم'};
+  return{cls:'on',txt:'مفعّل'};
+}
+function paymentsOf(c){
+  if(Array.isArray(c.payments)&&c.payments.length)return c.payments;
+  return c.issuedAt?[{at:c.issuedAt,amount:c.price||0,months:c.months||1,kind:'new'}]:[];
 }
 function esc(s){return String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
 function renderClients(){
   const q=($('search').value||'').trim();
   const fs=$('filterStatus').value,fp=$('filterPlan').value;
-  const list=vault.clients.filter(c=>(!q||c.shop.includes(q)||c.phone.includes(q))&&(!fp||c.plan===fp)&&(!fs||statusOf(c).cls===fs));
-  const active=vault.clients.filter(c=>c.expiryAt>=Date.now());
+  const qn=q.replace(/[\s-]/g,'').toUpperCase();
+  const list=vault.clients.filter(c=>(!q||c.shop.includes(q)||c.phone.includes(q)||String(c.code||'').replace(/-/g,'').includes(qn)||String(c.serial||'').includes(qn))&&(!fp||c.plan===fp)&&(!fs||statusOf(c).cls===fs));
+  const active=vault.clients.filter(c=>!c.cancelled&&c.expiryAt>=Date.now());
   $('stClients').textContent=vault.clients.length;
   $('stActive').textContent=active.length;
-  $('stSoon').textContent=vault.clients.filter(c=>c.expiryAt>=Date.now()&&c.expiryAt-Date.now()<=7*86400000).length;
+  $('stSoon').textContent=vault.clients.filter(c=>!c.cancelled&&c.expiryAt>=Date.now()&&c.expiryAt-Date.now()<=7*86400000).length;
   $('stRevenue').textContent=active.reduce((sum,c)=>sum+(c.price||0),0).toLocaleString('ar-MA');
+  const nowD=new Date(),mStart=new Date(nowD.getFullYear(),nowD.getMonth(),1).getTime(),mEnd=new Date(nowD.getFullYear(),nowD.getMonth()+1,1).getTime();
+  $('stMonthIncome').textContent=vault.clients.reduce((sum,c)=>sum+paymentsOf(c).filter(p=>p.at>=mStart&&p.at<mEnd).reduce((a,p)=>a+(p.amount||0),0),0).toLocaleString('ar-MA');
+  const expMonth=vault.clients.filter(c=>!c.cancelled&&c.expiryAt>=mStart&&c.expiryAt<mEnd).sort((a,b)=>a.expiryAt-b.expiryAt);
+  $('stExpiringMonth').textContent=expMonth.length;
+  $('expiringMonthList').innerHTML=expMonth.length?expMonth.map(c=>'<div class="meta"><b>'+esc(c.shop)+'</b> · '+PLANS[c.plan].name+' · كيسالي في '+new Date(c.expiryAt).toLocaleDateString('ar-MA')+' <span class="badge '+statusOf(c).cls+'">'+statusOf(c).txt+'</span></div>').join(''):'<p class="small">حتى واحد ما كيسالي هاد الشهر.</p>';
   $('stBasic').textContent=active.filter(c=>c.plan==='basic').length;
   $('stPro').textContent=active.filter(c=>c.plan==='pro').length;
   $('stBusiness').textContent=active.filter(c=>c.plan==='business').length;
@@ -575,11 +597,42 @@ function renderClients(){
     return '<div class="client"><h3>'+esc(c.shop)+' <span class="badge '+st.cls+'">'+st.txt+'</span> '+devBadge+'</h3>'+
     '<div class="meta">'+esc(c.phone)+' · خطة '+PLANS[c.plan].name+' · '+c.price+' درهم · حتى '+new Date(c.expiryAt).toLocaleDateString('ar-MA')+'<br>الكود ما كيتقيّدش بجهاز دابا (بلا سيرفر) · الحساب حتى '+devLimit+(devLimit===1?' هاتف':' هواتف')+(devCount===0?' · مازال ما تسجّل حتى جهاز (الربط مع Supabase)':devCount>=devLimit?' · وصل لحد الأجهزة المخطط ليه (الرفض الفعلي مع Supabase)':'')+'</div>'+
     '<div class="codebox">'+esc(c.code)+'</div>'+
-    '<div class="actions"><button class="a-copy" data-copy="'+esc(c.code)+'">نسخ الكود</button>'+
-    '<a class="a-wa" target="_blank" rel="noopener" href="https://wa.me/'+waPhone(c.phone)+'?text='+encodeURIComponent(msg)+'">صيفط واتساب</a>'+
-    '<button class="a-del" data-del="'+c.id+'">حذف</button></div></div>';
+    '<div class="actions"><button class="a-wa" data-copy-wa="'+c.id+'">نسخ الكود + واتساب</button>'+
+    '<button class="a-copy" data-copy="'+esc(c.code)+'">نسخ الكود</button>'+
+    '<button class="a-del" data-del="'+c.id+'">حذف</button></div>'+
+    '<div class="actions2"><select data-ext-months="'+c.id+'" aria-label="مدة التمديد"><option value="1">شهر</option><option value="3">3 شهور</option><option value="6">6 شهور</option><option value="12">سنة</option></select>'+
+    '<button class="a-ext" data-extend="'+c.id+'">تمديد الكود</button>'+
+    (c.cancelled?'<button class="a-cancel" data-uncancel="'+c.id+'">رجّع التفعيل</button>':'<button class="a-cancel" data-cancel="'+c.id+'">إلغاء الكود</button>')+
+    '</div></div>';
   }).join('');
   document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='تنسخ ✓';setTimeout(()=>b.textContent='نسخ الكود',1500);});
+  document.querySelectorAll('[data-copy-wa]').forEach(b=>b.onclick=async()=>{
+    const c=vault.clients.find(x=>x.id===b.dataset.copyWa);if(!c)return;
+    try{await navigator.clipboard.writeText(c.code);}catch(e){}
+    const msg='السلام '+c.shop+'، شكراً على الاشتراك في حانوتي ('+PLANS[c.plan].name+').\nكود التفعيل ديالك:\n'+c.code+'\nدخّلو في التطبيق: المزيد ← الاشتراك ← عندي كود تفعيل. صالح حتى '+new Date(c.expiryAt).toLocaleDateString('ar-MA')+'. دخّلو في الهاتف اللي غادي تخدم بيه، وما تشاركوش مع حتى واحد.';
+    window.open('https://wa.me/'+waPhone(c.phone)+'?text='+encodeURIComponent(msg),'_blank','noopener');
+  });
+  document.querySelectorAll('[data-extend]').forEach(b=>b.onclick=async()=>{
+    const c=vault.clients.find(x=>x.id===b.dataset.extend);if(!c)return;
+    const months=parseInt(document.querySelector('[data-ext-months="'+c.id+'"]').value,10)||1;
+    const base=new Date(Math.max(Date.now(),c.expiryAt));
+    base.setMonth(base.getMonth()+months);
+    const made=await makeCode(c.plan,base);
+    c.code=made.code;c.serial=made.serial;c.expiryAt=base.getTime();c.months=months;c.cancelled=false;
+    c.price=priceFor(c.plan,months);
+    c.payments=paymentsOf(c).concat([{at:Date.now(),amount:c.price,months,kind:'extend'}]);
+    await saveVault();renderClients();
+    alert('تمدّد اشتراك '+c.shop+' حتى '+base.toLocaleDateString('ar-MA')+'. الكود الجديد واجد في البطاقة — صيفطو ليه بزر «نسخ الكود + واتساب».');
+  });
+  document.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=async()=>{
+    const c=vault.clients.find(x=>x.id===b.dataset.cancel);if(!c)return;
+    if(!confirm('تلغي كود '+c.shop+' في اللوحة؟\n\nتنبيه صريح: بلا سيرفر، الكود اللي وصل للزبون غادي يبقى خدام في التطبيق حتى يسالي تاريخه — الإلغاء هنا كيعلّم عليه في اللوحة وكيحيّدو من الإحصائيات. الرفض الفعلي غادي يكون مع Supabase.'))return;
+    c.cancelled=true;await saveVault();renderClients();
+  });
+  document.querySelectorAll('[data-uncancel]').forEach(b=>b.onclick=async()=>{
+    const c=vault.clients.find(x=>x.id===b.dataset.uncancel);if(!c)return;
+    c.cancelled=false;await saveVault();renderClients();
+  });
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
     if(!confirm('تحذف هاد الزبون من اللائحة؟ الكود ديالو غادي يبقى خدام في التطبيق حتى يسالي.'))return;
     vault.clients=vault.clients.filter(c=>c.id!==b.dataset.del);await saveVault();renderClients();
@@ -638,6 +691,17 @@ $('search').oninput=renderClients;
 $('filterStatus').onchange=renderClients;
 $('filterPlan').onchange=renderClients;
 $('exportBtn').onclick=exportBackup;
+$('exportExcelBtn').onclick=()=>{
+  const cell=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const rows=[['الحانوت','التيليفون','الخطة','الحالة','الثمن (درهم)','تاريخ الإصدار','تاريخ الانتهاء','الكود','الرقم التسلسلي']];
+  vault.clients.forEach(c=>rows.push([c.shop,c.phone,PLANS[c.plan].name,statusOf(c).txt,c.price||0,
+    c.issuedAt?new Date(c.issuedAt).toLocaleDateString('ar-MA'):'',
+    new Date(c.expiryAt).toLocaleDateString('ar-MA'),c.code,c.serial||'']));
+  const blob=new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='hanouti-clients-'+new Date().toISOString().slice(0,10)+'.csv';a.click();
+  URL.revokeObjectURL(a.href);
+};
 $('lockBtn').onclick=()=>{
   vault=null;privateKey=null;pinCache='';sessionPassword='';recoverMode=false;
   $('acctChip').classList.add('hidden');
