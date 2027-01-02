@@ -1046,3 +1046,17 @@ a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,
 .set-item-title,.set-item-sub{overflow-wrap:anywhere}
 .row-item>*,.card>*{min-width:0}
 .input,select.input,textarea.input{max-width:100%}
+
+/* الإعدادات فخط 200%: ما تخرجش من الشاشة (seq799) */
+.view[data-route="settings"] .menu-list{max-width:520px;margin-inline:auto}
+.view[data-route="settings"] .page-head>*,
+.view[data-route="settings"] .field,
+.view[data-route="settings"] .menu-item>*,
+.view[data-route="settings"] .type-trigger,
+.view[data-route="settings"] .type-trigger>*{min-width:0}
+.view[data-route="settings"] .kv{flex-wrap:wrap}
+.view[data-route="settings"] .kv .v{flex:0 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.view[data-route="settings"] .input{min-width:0}
+.view[data-route="settings"] .set-item-head{flex-wrap:wrap}
+.view[data-route="settings"] .badge{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.view[data-route="settings"] .menu-item{overflow-wrap:anywhere}

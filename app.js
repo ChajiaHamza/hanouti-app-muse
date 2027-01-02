@@ -367,6 +367,8 @@ const APP_VERSION = {web: 101, apk: 101};
 /* الرقم اللي كيشوفو التاجر (قرار حمزة seq791): 1.0 بلاصة 100؛
    الرقم الداخلي كيبقى كيتزاد باش التحديث يتعرف */
 const APP_VERSION_LABEL = '1.0';
+/* الرقم الداخلي -> اللي كيبان: 101 هي 1.0، 102 هي 1.1… (seq799) */
+const versionLabel = (n) => n >= 101 ? '1.' + (n - 101) : String(n);
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const LEGAL_BASE = UPDATE_BASE + 'legal/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
@@ -511,7 +513,7 @@ function updateCardHtml() {
   return `<div class="card backup-reminder update-reminder">
       <div class="backup-reminder-head"><span class="mic">${icon('refresh')}</span>
         <b>${t('كاينة نسخة جديدة من حانوتي')}</b></div>
-      <p class="muted small" style="line-height:1.8;margin:8px 0 12px">${t('النسخة')} <span class="num">${latest}</span> — ${t('ضغط باش تحدّث')}، ${t('والمعلومات ديالك غادي تبقى كيفما هي')}</p>
+      <p class="muted small" style="line-height:1.8;margin:8px 0 12px">${t('النسخة')} <span class="num">${versionLabel(latest)}</span> — ${t('ضغط باش تحدّث')}، ${t('والمعلومات ديالك غادي تبقى كيفما هي')}</p>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <button class="btn btn-primary" id="updateNowBtn">${icon('download')} ${t('حدّث دابا')}</button>
         <button class="btn btn-ghost" id="updateSnoozeBtn">${icon('clock')} ${t('ذكّرني بعد 3 أيام')}</button>
@@ -566,7 +568,7 @@ function viewUpdate(el) {
   const statusHtml = st.status === 'checking'
     ? `<span class="badge teal">${icon('refresh')} كنقلّبو على تحديث…</span>`
     : st.status === 'available'
-    ? `<span class="badge amber">${icon('sparkle')} ${t('كاينة نسخة جديدة')}: <span class="num">${st.latest}</span></span>`
+    ? `<span class="badge amber">${icon('sparkle')} ${t('كاينة نسخة جديدة')}: <span class="num">${versionLabel(st.latest)}</span></span>`
     : st.status === 'uptodate'
     ? `<span class="badge green">${icon('check')} راك في آخر نسخة</span>`
     : st.status === 'offline'
@@ -576,10 +578,10 @@ function viewUpdate(el) {
     : '';
   el.innerHTML = `
     <div class="page-head"><div><div class="page-title">تحديث التطبيق</div>
-      <div class="page-sub">${t('النسخة الحالية')} <span class="num">${cur}</span></div></div></div>
+      <div class="page-sub">${t('النسخة الحالية')} <span class="num">${versionLabel(cur)}</span></div></div></div>
     <div class="card update-card">
       <div class="update-version"><span class="uv-ic">${icon('refresh')}</span>
-        <div><div class="uv-num num">${cur}</div>
+        <div><div class="uv-num num">${versionLabel(cur)}</div>
         <div class="tiny">النسخة الحالية</div></div>
         <span class="uv-status">${statusHtml}</span></div>
       ${st.status === 'available' ? `

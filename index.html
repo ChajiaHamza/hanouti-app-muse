@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'sha256-MgX1+jUrqBOHbMupTrRRVl8GIdzQqtB49qVNGjtGu8Y=' 'sha256-MdhYzkkxD+1PGiVT/f7gtqGAxYu7uNvL3h/KTUYCEAA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://chajiahamza.github.io; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'sha256-MgX1+jUrqBOHbMupTrRRVl8GIdzQqtB49qVNGjtGu8Y=' 'sha256-Oov7/laeL/fpqNYnuxcXE6N2bPfW659atPXszXeIA0k='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://chajiahamza.github.io; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#084d47">
 <meta name="description" content="حانوتي — تطبيق التاجر المغربي: المخزون، البيع، الكريدي والزبناء، يخدم بلا أنترنت.">
@@ -1063,6 +1063,20 @@ a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,
 .set-item-title,.set-item-sub{overflow-wrap:anywhere}
 .row-item>*,.card>*{min-width:0}
 .input,select.input,textarea.input{max-width:100%}
+
+/* الإعدادات فخط 200%: ما تخرجش من الشاشة (seq799) */
+.view[data-route="settings"] .menu-list{max-width:520px;margin-inline:auto}
+.view[data-route="settings"] .page-head>*,
+.view[data-route="settings"] .field,
+.view[data-route="settings"] .menu-item>*,
+.view[data-route="settings"] .type-trigger,
+.view[data-route="settings"] .type-trigger>*{min-width:0}
+.view[data-route="settings"] .kv{flex-wrap:wrap}
+.view[data-route="settings"] .kv .v{flex:0 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.view[data-route="settings"] .input{min-width:0}
+.view[data-route="settings"] .set-item-head{flex-wrap:wrap}
+.view[data-route="settings"] .badge{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.view[data-route="settings"] .menu-item{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -3766,6 +3780,8 @@ const APP_VERSION = {web: 101, apk: 101};
 /* الرقم اللي كيشوفو التاجر (قرار حمزة seq791): 1.0 بلاصة 100؛
    الرقم الداخلي كيبقى كيتزاد باش التحديث يتعرف */
 const APP_VERSION_LABEL = '1.0';
+/* الرقم الداخلي -> اللي كيبان: 101 هي 1.0، 102 هي 1.1… (seq799) */
+const versionLabel = (n) => n >= 101 ? '1.' + (n - 101) : String(n);
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const LEGAL_BASE = UPDATE_BASE + 'legal/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
@@ -3910,7 +3926,7 @@ function updateCardHtml() {
   return `<div class="card backup-reminder update-reminder">
       <div class="backup-reminder-head"><span class="mic">${icon('refresh')}</span>
         <b>${t('كاينة نسخة جديدة من حانوتي')}</b></div>
-      <p class="muted small" style="line-height:1.8;margin:8px 0 12px">${t('النسخة')} <span class="num">${latest}</span> — ${t('ضغط باش تحدّث')}، ${t('والمعلومات ديالك غادي تبقى كيفما هي')}</p>
+      <p class="muted small" style="line-height:1.8;margin:8px 0 12px">${t('النسخة')} <span class="num">${versionLabel(latest)}</span> — ${t('ضغط باش تحدّث')}، ${t('والمعلومات ديالك غادي تبقى كيفما هي')}</p>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <button class="btn btn-primary" id="updateNowBtn">${icon('download')} ${t('حدّث دابا')}</button>
         <button class="btn btn-ghost" id="updateSnoozeBtn">${icon('clock')} ${t('ذكّرني بعد 3 أيام')}</button>
@@ -3965,7 +3981,7 @@ function viewUpdate(el) {
   const statusHtml = st.status === 'checking'
     ? `<span class="badge teal">${icon('refresh')} كنقلّبو على تحديث…</span>`
     : st.status === 'available'
-    ? `<span class="badge amber">${icon('sparkle')} ${t('كاينة نسخة جديدة')}: <span class="num">${st.latest}</span></span>`
+    ? `<span class="badge amber">${icon('sparkle')} ${t('كاينة نسخة جديدة')}: <span class="num">${versionLabel(st.latest)}</span></span>`
     : st.status === 'uptodate'
     ? `<span class="badge green">${icon('check')} راك في آخر نسخة</span>`
     : st.status === 'offline'
@@ -3975,10 +3991,10 @@ function viewUpdate(el) {
     : '';
   el.innerHTML = `
     <div class="page-head"><div><div class="page-title">تحديث التطبيق</div>
-      <div class="page-sub">${t('النسخة الحالية')} <span class="num">${cur}</span></div></div></div>
+      <div class="page-sub">${t('النسخة الحالية')} <span class="num">${versionLabel(cur)}</span></div></div></div>
     <div class="card update-card">
       <div class="update-version"><span class="uv-ic">${icon('refresh')}</span>
-        <div><div class="uv-num num">${cur}</div>
+        <div><div class="uv-num num">${versionLabel(cur)}</div>
         <div class="tiny">النسخة الحالية</div></div>
         <span class="uv-status">${statusHtml}</span></div>
       ${st.status === 'available' ? `
