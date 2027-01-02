@@ -1283,10 +1283,10 @@ const updOk=[
  ['v86 SOLID pure helpers', appSrc.includes('lockRemainingSec')&&appSrc.includes('canAddToPlan')&&appSrc.includes('activeRecords')&&appSrc.includes('waUrl')&&appSrc.includes('verifyEcdsa')],
  ['v86 shop-bound HNT2 + signed update + audit chain', appSrc.includes('HNT2-')&&appSrc.includes('shopIdHashBytes')&&appSrc.includes('verifyUpdateManifest')&&appSrc.includes('appendAudit')&&appSrc.includes('verifyAuditChain')],
  ['v86 CSP + sw app-only cache', idxHtml.includes('Content-Security-Policy')&&fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('appPath')],
- ['version.json web 102 apk 102 signed v1+v2+sha', ver.webVersion===102&&ver.apkVersion===102&&typeof ver.sig==='string'&&ver.sig.length>40&&typeof ver.sig2==='string'&&/^[0-9a-f]{64}$/.test(ver.apkSha256||'')],
+ ['version.json web 103 apk 103 signed v1+v2+sha', ver.webVersion===103&&ver.apkVersion===103&&typeof ver.sig==='string'&&ver.sig.length>40&&typeof ver.sig2==='string'&&/^[0-9a-f]{64}$/.test(ver.apkSha256||'')],
  ['plan feats + wa button EN/FR i18n v80', appSrc.includes('Customer statement via WhatsApp')&&appSrc.includes('Suivi des chèques')&&appSrc.includes('esc(t(f))')&&appSrc.includes('plan-wa-btn')&&appSrc.includes("t('بواتساب')")],
  ['low-stock row + restock head layout v80', appSrc.includes('row-item low-row')&&appSrc.includes('restock-head')&&css.includes('.row-open .badge')&&css.includes('.section-title{flex-wrap:wrap}')],
- ['app version web102 apk102 label 1.1', appSrc.includes('APP_VERSION = {web: 102, apk: 102}') && appSrc.includes("APP_VERSION_LABEL = '1.1'") && appSrc.includes('${APP_VERSION_LABEL}')],
+ ['app version web103 apk103 label 1.2', appSrc.includes('APP_VERSION = {web: 103, apk: 103}') && appSrc.includes("APP_VERSION_LABEL = '1.2'") && appSrc.includes('${APP_VERSION_LABEL}')],
  ['download legal links styled, no browser blue, 2-col on phone', (()=>{const dl=fs.readFileSync(path.join(__dirname,'..','download/index.html'),'utf8');return dl.includes('class="legal"')&&dl.includes('.legal a{color:var(--teal800);text-decoration:none')&&dl.includes('.legal a:visited{color:var(--teal800)}')&&dl.includes('grid-template-columns:auto auto')&&!dl.includes('<div style="margin:10px 0"><a href="../legal/');})()],
  ['trial clamp oldest evidence + photo migration on open', appSrc.includes('function clampTrialStart')&&appSrc.includes('start = Math.min(start, evidence)')&&appSrc.includes('validTrialStart(state?.meta?.firstRunAt, now)')&&appSrc.includes('validTrialStart(state?.meta?.shopCreatedAt, now)')&&appSrc.includes('if (photoMigrationPending && !stateReadError) await persistState();')],
   ['v97 worker never exits to owner, sign-out only + lock worker password', !appSrc.includes('exitWorkerMode')&&appSrc.includes('function signOutWorker')&&appSrc.includes('الخروج الوحيد')&&appSrc.includes('id="lockSignOut"')&&appSrc.includes('id="lockWorkerPass"')&&appSrc.includes("appendAudit('تسجيل خروج خدام'")],
@@ -1310,7 +1310,7 @@ const updOk=[
  ['v91 scanner 8s BarcodeDetector timer to ZXing', appSrc.includes('scanTimer = setTimeout')&&appSrc.includes('}, 8000);')&&appSrc.includes('clearScanTimer')&&appSrc.includes('bdActive = false;\n        startZxing();')],
  ['v90 scanner BarcodeDetector fallback + QR quiet zone', appSrc.includes('getSupportedFormats')&&appSrc.includes("supported.includes('qr_code')")&&appSrc.includes('startZxing')&&appSrc.includes('quiet = 4')],
  ['picker panels hidden until tap', appSrc.includes('id="catPanel" hidden') && appSrc.includes('id="unitPanel" hidden') && appSrc.includes('fCatBtn') && appSrc.includes('fUnitBtn')],
- ['sw cache v102 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v102'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
+ ['sw cache v103 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v103'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
  ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
  ['plan totals end in 99 (99/299/599/1199, 199/599/1199/2399, 349/1049/2099/4199)', appSrc.includes('Math.ceil((plan.price * months + 1) / 50) * 50 - 1') && [99,199,349].every((price,i)=>[1,3,6,12].map(m=>m<=1?price:Math.ceil((price*m+1)/50)*50-1).join('/')===['99/299/599/1199','199/599/1199/2399','349/1049/2099/4199'][i])],
  ['plan card headline = total for selected duration (99->299 at 3mo)', appSrc.includes('<span class="num">${planTotal(plan,months)}</span>') && appSrc.includes("months===12?'درهم/سنة'") && !appSrc.includes('المجموع للمدة المختارة')],
@@ -1398,8 +1398,8 @@ const updOk=[
     css.includes('.profile-stats{grid-template-columns:repeat(3,minmax(0,1fr))}') &&
     css.includes('.profile-stat-v{font-size:min(1.28rem,7.5vw);white-space:normal;overflow-wrap:anywhere}') &&
     css.includes('.profile-plan,.profile-trial{max-width:100%;white-space:normal;overflow-wrap:anywhere}') &&
-    appSrc.includes('APP_VERSION = {web: 102, apk: 102}') &&
-    appSrc.includes("APP_VERSION_LABEL = '1.1'")],
+    appSrc.includes('APP_VERSION = {web: 103, apk: 103}') &&
+    appSrc.includes("APP_VERSION_LABEL = '1.2'")],
 ];
 
 updOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' update/i18n: '+n));
