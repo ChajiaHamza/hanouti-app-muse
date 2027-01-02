@@ -1,6 +1,6 @@
 {
-  "webVersion": 80,
+  "webVersion": 81,
   "apkVersion": 80,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "v80: ترجمات EN/FR للخطط وزر واتساب، إصلاح بطاقة نقص السلعة"
+  "notes": "v81 ويب: شيت ترتيب المنتوجات (الحديثة أولاً افتراضياً)، الأصناف ديال كل حانوت بوحدو، رسالة تنبيه وحدة، صلاحية DUMP محيّدة، قياس ورقة الطباعة صريح. APK باقي v80 حتى يتبنى."
 }

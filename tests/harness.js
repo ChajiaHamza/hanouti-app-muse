@@ -852,14 +852,14 @@ const tests=`
     ok('shop types cover droguerie+electronics', SHOP_TYPES.some(t=>t.id==='droguerie')&&SHOP_TYPES.some(t=>t.id==='electronics'));
     ok('default shop type general', blankState().settings.shopType==='general');
     const keep=S; S=blankState(); S.settings.shopType='droguerie';
-    ok('droguerie categories', shopCategories().includes('صباغة')&&shopCategories().includes('كهرباء'));
+    ok('droguerie suggested categories', suggestedCategories().includes('صباغة')&&suggestedCategories().includes('كهرباء'));
     S.settings.shopType='electronics';
-    ok('electronics categories', shopCategories().includes('هواتف')&&shopCategories().includes('حواسيب'));
+    ok('electronics suggested categories', suggestedCategories().includes('هواتف')&&suggestedCategories().includes('حواسيب'));
     S.settings.shopType='pharmacy';
-    ok('pharmacy type exists with cats', shopCategories().includes('أدوية')&&shopCategories().includes('حفاظات'));
+    ok('pharmacy type exists with suggestions', suggestedCategories().includes('أدوية')&&suggestedCategories().includes('حفاظات'));
     ok('pharmacy units start علبة', shopUnits()[0]==='علبة'&&shopUnits().includes('شريط'));
     S.settings.shopType='produce';
-    ok('produce type exists with cats', shopCategories().includes('خضر')&&shopCategories().includes('فواكه'));
+    ok('produce type exists with suggestions', suggestedCategories().includes('خضر')&&suggestedCategories().includes('فواكه'));
     ok('produce units start كيلو', shopUnits()[0]==='كيلو'&&shopUnits().includes('ربطة'));
     S.settings.shopType='clothing';
     ok('clothing units زوج not كيلو', shopUnits().includes('زوج')&&!shopUnits().includes('كيلو'));
@@ -872,6 +872,37 @@ const tests=`
     ok('every shop type has icon+desc+tint', SHOP_TYPES.every(t=>t.icon&&ICONS[t.icon]&&t.desc&&t.tint));
     ok('shop type trigger shows selected', shopTypeTrigger('x','droguerie').includes('دروگري')&&shopTypeTrigger('x','droguerie').includes('data-value="droguerie"'));
     S=keep;
+  }
+  // الأصناف ديال كل حانوت + شيت الترتيب (seq 663/664)
+  {
+    const keep=S;
+    ok('new shop categories start empty', blankState().settings.categories.length===0);
+    S=blankState(); S.settings.shopType='electronics';
+    ok('suggestions do not fill shop list', shopCategories().length===0 && suggestedCategories().includes('تلفزات'));
+    addShopCategory('تلفزات'); addShopCategory('تلفزات'); addShopCategory('  صنفي  ');
+    ok('add own category once, trimmed', shopCategories().join('|')==='تلفزات|صنفي');
+    removeShopCategory('تلفزات');
+    ok('remove own category', shopCategories().join('|')==='صنفي');
+    const oldShop=blankState(); delete oldShop.settings.categories;
+    oldShop.products=[{id:'p1',code:'HNT-ABC123',name:'x',category:'ألبان',buy:1,sell:2,qty:1,threshold:1,unit:'قطعة'}];
+    ok('old shop derives categories from its products', normalizeState(oldShop).settings.categories.join('|')==='ألبان');
+    const emptied=blankState(); emptied.settings.categories=[];
+    emptied.products=oldShop.products;
+    ok('emptied list stays empty after reload', normalizeState(emptied).settings.categories.length===0);
+    const dirty=blankState(); dirty.settings.categories=[' أ ', '', 'أ', 42, null];
+    ok('import sanitizes categories', normalizeState(dirty).settings.categories.join('|')==='أ|42');
+    S=keep;
+    ok('sort default newest', PRODUCT_SORTS[0].id==='newest' && PRODUCT_SORTS[0].label==='الترتيب: الحديثة أولاً');
+    ok('sort options newest/oldest/name/qty/expiry only',
+      PRODUCT_SORTS.map(x=>x.id).join(',')==='newest,oldest,name,qty,expiry');
+    ok('sort qty label fixed', PRODUCT_SORTS.find(x=>x.id==='qty').label==='الترتيب: الكمية (القليل أولاً)');
+    UI.productSort='price';
+    applyRouteHash('#/products?sort=price');
+    ok('removed sort falls back to newest', UI.productSort==='newest');
+    applyRouteHash('#/products?sort=oldest');
+    ok('oldest sort from hash', UI.productSort==='oldest');
+    UI.productSort='newest';
+    ok('default sort omitted from hash', !routeHash().includes('sort='));
   }
   // ترجمة FR/EN: سطر الاشتراك، سطر المزيد المركّب، وملاحظة الخصوصية
   {
@@ -1005,17 +1036,19 @@ const updOk=[
  ['back button closes sheet via popstate', appSrc.includes('hanoutiSheet') && appSrc.includes('popstate')],
  ['multi-tab warning', appSrc.includes('BroadcastChannel') && appSrc.includes('warnOtherTab')],
  ['trial banner + greeting comma i18n', appSrc.includes("t('خدام دابا بمزايا خطة الأعمال كاملة.')") && appSrc.includes("LANG==='ar'?'،':','")],
+ ['single toast clears previous', appSrc.includes("root.innerHTML = ''") && appSrc.includes('رسالة وحدة في كل مرة')],
+ ['print kind explicit to native', appSrc.includes('{...paper, kind}')],
  ['activation key icon once on plans card', appSrc.includes("activationCodeField('activationCode', false)") && appSrc.includes('withIcon = true')],
  ['plan name unified on effective plan', appSrc.includes('esc(t(effPlan.name))') && appSrc.includes('const current = effectivePlanId() === plan.id') && appSrc.includes("paid ? t('جدّد') : t('فعّل')")],
  ['forgot password email first + verify + honest no-code', appSrc.includes('id="forgotEmailGo"') && appSrc.includes('دخّل الإيميل ديال حسابك باش نتحققو منو') && appSrc.includes('الإيميل ما مطابقش للحساب ديال هاد الجهاز') && appSrc.includes('noCodeStep') && appSrc.includes('codeStep(email)')],
  ['forgot password link always on sign-in', appSrc.includes('id="authForgot"') && !appSrc.includes("hasAccount ? '<button class=\"link-btn\" id=\"authForgot\"") && appSrc.includes('"نسيت كلمة السر؟"')],
  ['activation code compact field both screens', appSrc.includes('activationCodeField')&&!appSrc.includes('textarea id="activationCode"')&&!appSrc.includes('textarea id="trialActivationCode"')],
- ['version.json web 80 apk 80', ver.webVersion===80&&ver.apkVersion===80],
+ ['version.json web 81 apk 81', ver.webVersion===81&&ver.apkVersion===81],
  ['plan feats + wa button EN/FR i18n v80', appSrc.includes('Customer statement via WhatsApp')&&appSrc.includes('Suivi des chèques')&&appSrc.includes('esc(t(f))')&&appSrc.includes('plan-wa-btn')&&appSrc.includes("t('بواتساب')")],
  ['low-stock row + restock head layout v80', appSrc.includes('row-item low-row')&&appSrc.includes('restock-head')&&css.includes('.row-open .badge')&&css.includes('.section-title{flex-wrap:wrap}')],
- ['app version web80 apk80', appSrc.includes('APP_VERSION = {web: 80, apk: 80}')],
+ ['app version web81 apk81', appSrc.includes('APP_VERSION = {web: 81, apk: 81}')],
  ['picker panels hidden until tap', appSrc.includes('id="catPanel" hidden') && appSrc.includes('id="unitPanel" hidden') && appSrc.includes('fCatBtn') && appSrc.includes('fUnitBtn')],
- ['sw cache v80 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v80'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
+ ['sw cache v81 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v81'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
  ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
  ['plan totals end in 99 (99/299/599/1199, 199/599/1199/2399, 349/1049/2099/4199)', appSrc.includes('Math.ceil((plan.price * months + 1) / 50) * 50 - 1') && [99,199,349].every((price,i)=>[1,3,6,12].map(m=>m<=1?price:Math.ceil((price*m+1)/50)*50-1).join('/')===['99/299/599/1199','199/599/1199/2399','349/1049/2099/4199'][i])],
  ['plan card headline = total for selected duration (99->299 at 3mo)', appSrc.includes('<span class="num">${planTotal(plan,months)}</span>') && appSrc.includes("months===12?'درهم/سنة'") && !appSrc.includes('المجموع للمدة المختارة')],
