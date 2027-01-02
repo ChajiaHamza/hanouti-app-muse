@@ -1,7 +1,7 @@
 {
   "webVersion": 93,
-  "apkVersion": 90,
+  "apkVersion": 93,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "v93: إصلاح الوصول لصفحتي سجل التغييرات والخدامة (ROUTES) — الضغط عليهما كان كيرجع للرئيسية.",
-  "sig": "HGSZdWTICu63CSIrffWIBQKXpbXTI5WObgGQYi7mzzoUS17LDMViZL4RV48Bn3-7YovrOoCM8t7s8njmLj1HCA"
+  "notes": "v93: سكان QR كيبدل لـZXing بعد 8 ثواني، وصفحتا الخدامة وسجل التغييرات كيفتحو بلا رجوع للرئيسية.",
+  "sig": "MCeEHmWu19HIRQd8S7QwsTW71dfDfKKcelHpSUuavYNoAMdNGMoS38AGdXlyA__kbIaNkM4iy8qjZhfcxy_2GQ"
 }
