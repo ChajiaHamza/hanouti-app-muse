@@ -63,6 +63,13 @@ h2{font-size:clamp(2rem,7vw,3rem);font-weight:1000;color:var(--teal900);text-ali
 .rel ul{padding-inline-start:20px;color:var(--ink2);font-weight:600;line-height:1.9}
 footer{text-align:center;padding:26px 20px 54px;color:var(--ink2);font-weight:700}
 .hash{font-size:.72rem;word-break:break-all;direction:ltr;opacity:.75;max-width:640px;margin:10px auto 0}
+.legal{margin:12px auto 0;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 10px;font-size:.92rem;line-height:1.9}
+.legal a{color:var(--teal800);text-decoration:none;font-weight:800;white-space:nowrap;padding:2px;border-radius:6px;-webkit-tap-highlight-color:transparent;transition:color .15s}
+.legal a:visited{color:var(--teal800)}
+.legal a:hover,.legal a:active{color:var(--amber2)}
+.legal a:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.legal .sep{color:var(--amber2);font-weight:900;user-select:none}
+@media (max-width:719px){.legal{display:grid;grid-template-columns:auto auto;justify-content:center;column-gap:26px;row-gap:2px}.legal .sep{display:none}.legal a{text-align:center}}
 /* ===== Phone: hero + the 5 cards on one screen, cards always visible ===== */
 @media (max-width:719px){
 .hero{min-height:auto;padding:76px 18px 18px}
@@ -127,7 +134,7 @@ footer{text-align:center;padding:26px 20px 54px;color:var(--ink2);font-weight:70
 </main>
 <footer>
   <div data-i="foot">حانوتي — صُنع للتجار المغاربة 🇲🇦</div>
-  <div style="margin:10px 0"><a href="../legal/privacy.html">سياسة الخصوصية</a> · <a href="../legal/terms.html">شروط الاستخدام</a> · <a href="../legal/cookies.html">الكوكيز</a> · <a href="../legal/delete-account.html">حذف الحساب والبيانات</a></div>
+  <nav class="legal" aria-label="روابط قانونية"><a href="../legal/privacy.html">سياسة الخصوصية</a><span class="sep" aria-hidden="true">·</span><a href="../legal/terms.html">شروط الاستخدام</a><span class="sep" aria-hidden="true">·</span><a href="../legal/cookies.html">الكوكيز</a><span class="sep" aria-hidden="true">·</span><a href="../legal/delete-account.html">حذف الحساب والبيانات</a></nav>
   <div class="hash">SHA-256 (APK v93): 48ce0d86fab21821938022de5444072365dfd4208666e5b385715f4c019b7095</div>
 </footer>
 <script>
