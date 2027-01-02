@@ -3703,7 +3703,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 84, apk: 80};
+const APP_VERSION = {web: 85, apk: 80};
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const LEGAL_BASE = UPDATE_BASE + 'legal/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
@@ -4163,6 +4163,10 @@ function preserveDeviceSettings(restored, current) {
   rs.recoveryAckPending = !!cs.recoveryAckPending;
   rs.authSession = cs.authSession ?? null; rs.lastBackupAt = cs.lastBackupAt ?? null;
   rs.hideProfit = cs.hideProfit ?? true;
+  /* وضع الخدام وصلاحياتو ديال هاد الجهاز: ملف مستورد ما يخرجش منو ولا يوسّعها */
+  rs.workerMode = !!cs.workerMode;
+  rs.workerPerms = Object.assign({profit:false, reports:false, credit:true, settings:false},
+    (cs.workerPerms && typeof cs.workerPerms === 'object') ? cs.workerPerms : {});
   rs.currency = cs.currency || rs.currency;
   rs.receiptPrintSize = cs.receiptPrintSize || rs.receiptPrintSize;
   rs.securityResetNeeded = !!cs.securityResetNeeded;
@@ -4537,6 +4541,18 @@ function normalizeState(state) {
     person: String(c.person||'').slice(0,120), bank: String(c.bank||'').slice(0,80),
     note: String(c.note||'').slice(0,200), amount: round2(Number(c.amount)||0),
     dueDate: Number(c.dueDate)||Number(c.date)||Date.now(), date: Number(c.date)||Number(c.dueDate)||Date.now()}));
+  /* الأثمنة والكميات والمبالغ ما تكونش سالبة، حتى إلا جات من ملف مستورد:
+     ثمن بيع سالب ولا كمية سالبة كيخربو السلة والمخزون والكريدي */
+  const nonNeg = (r, fields) => { for (const f of fields)
+    if (r && r[f] !== undefined && r[f] !== null) r[f] = Math.max(0, Number(r[f]) || 0); };
+  for (const p of out.products) nonNeg(p, ['buy','sell','qty','threshold']);
+  for (const k of ['sales','purchases']) for (const r of out[k]) {
+    nonNeg(r, ['total','paid','subtotal','discount','returnedTotal']);
+    if (Array.isArray(r.items)) for (const l of r.items)
+      if (l && typeof l === 'object') nonNeg(l, ['qty','buy','sell','returnedQty']);
+  }
+  for (const k of ['payments','expenses','returns','supplierPayments'])
+    for (const r of out[k]) nonNeg(r, ['amount']);
   /* ترحيل آمن: المشتريات القديمة كانت مخلّصة كاملة، والمبيعات القديمة بلا تخفيض */
   for (const pu of out.purchases) if (pu && pu.paid === undefined) pu.paid = pu.total || 0;
   for (const sale of out.sales) if (sale) {
@@ -5041,9 +5057,12 @@ function restoreCart() {
     const raw = JSON.parse(sessionStorage.getItem(CART_KEY) || 'null');
     if (!raw || !Array.isArray(raw.cart)) return;
     UI.cart = raw.cart.filter(l => l && productById(l.productId) && !productById(l.productId).deleted
-      && Number(l.qty) > 0).map(l => ({productId: l.productId, qty: Number(l.qty)}));
+      && Number(l.qty) > 0 && productById(l.productId).qty > 0)
+      .map(l => ({productId: l.productId,
+        qty: Math.min(round2(Number(l.qty)), productById(l.productId).qty)}));
     if (['amount','pct'].includes(raw.discountMode)) UI.discountMode = raw.discountMode;
-    UI.discountValue = raw.discountValue ?? '';
+    UI.discountValue = Number.isFinite(Number(raw.discountValue)) && Number(raw.discountValue) > 0
+      ? String(Number(raw.discountValue)) : '';
   } catch {}
 }
 function restoreRouteOnLoad() {
@@ -5124,7 +5143,7 @@ function viewTrialEnded(el) {
 }
 function render() {
   enforceActivationExpiry();
-  const workerBlocked = {reports:'reports', customers:'credit', settings:'settings', plans:'settings', update:'settings'};
+  const workerBlocked = {reports:'reports', archive:'reports', customers:'credit', cheques:'credit', settings:'settings', plans:'settings', update:'settings'};
   if (workerBlocked[UI.route] && !workerCan(workerBlocked[UI.route])) {
     UI.route = 'home';
     setTimeout(() => toast('هاد البلاصة مخفية على الخدام — صاحب الحانوت كيتحكم فيها من الإعدادات', 'error'), 60);
@@ -5786,6 +5805,7 @@ function openProductDetail(id) {
 /* ---------- البيع ---------- */
 function addToCart(productId, qty=1) {
   const p = productById(productId); if (!p || p.deleted) return;
+  qty = Number(qty); if (!(qty > 0) || !Number.isFinite(qty)) return;
   const line = UI.cart.find(l => l.productId === productId);
   const next = (line ? line.qty : 0) + qty;
   if (next > p.qty) { toast(`بقات غير ${fmt(p.qty)} ${p.unit} من «${p.name}»`, 'error'); if (!line && p.qty<=0) return; }
@@ -6204,14 +6224,27 @@ function checkout(type) {
   }
 }
 function completeSale({type, paid, customerId}) {
-  const items = UI.cart.map(l => { const p = productById(l.productId);
-    return {productId:p.id, code:p.code, name:p.name, qty:l.qty, buy:p.buy, sell:p.sell, returnedQty:0}; });
+  /* إعادة تحقق وقت الإتمام: السلة تقدر تكون مبدّلة في التخزين، فالثمن
+     كيتاخد من المنتوج، والكمية موجبة وما تفوتش المخزون، والخلاص محصور */
+  const items = [];
+  for (const l of UI.cart) {
+    const p = productById(l.productId);
+    if (!p || p.deleted || !(Number(l.qty) > 0) || !(p.qty > 0) || !(p.sell >= 0)) continue;
+    items.push({productId:p.id, code:p.code, name:p.name,
+      qty: Math.min(round2(Number(l.qty)), p.qty), buy: Math.max(0, p.buy || 0),
+      sell: p.sell, returnedQty:0});
+  }
+  if (!items.length) { toast('السلة ما صالحاش — راجع المنتوجات والكميات', 'error'); return; }
+  if (type !== 'cash' && type !== 'credit') type = 'cash';
+  if (customerId && !customerById(customerId)) customerId = null;
+  if (type === 'credit' && !customerId) { toast('الكريدي خاصو زبون معروف', 'error'); return; }
   items.forEach(l => { const p = productById(l.productId); p.qty = round2(p.qty - l.qty); stamp(p); });
   S.meta.saleSeq += 1;
   const subtotal = round2(items.reduce((a,l)=>a+l.qty*l.sell,0));
   const discount = cartDiscount();
+  const saleTotal = round2(subtotal - discount);
   const sale = newRec({no:S.meta.saleSeq, date:Date.now(), items, subtotal, discount,
-    total: round2(subtotal - discount), paid: round2(paid),
+    total: saleTotal, paid: Math.min(saleTotal, Math.max(0, round2(Number(paid) || 0))),
     customerId, type, seller: S.settings.ownerName || 'صاحب الحانوت', returnedTotal:0});
   S.sales.push(sale);
   UI.cart = []; UI.discountValue = '';
@@ -7016,10 +7049,15 @@ function viewPurchase(el) {
     sync();
     const supplier = UI.purchaseSupplier.trim();
     if (!supplier) return toast('دخّل اسم المورد', 'error');
-    const items = rows.filter(r=>r.productId && parseFloat(r.qty)>0).map(r=>{
+    if (rows.some(r => r.productId && parseFloat(r.qty) > 0 && !profitHidden()
+        && r.buy !== '' && r.buy != null && !(parseFloat(r.buy) >= 0)))
+      return toast('ثمن الشراء ما يمكنش يكون سالب', 'error');
+    const items = rows.filter(r=>r.productId && parseFloat(r.qty)>0
+      && productById(r.productId) && !productById(r.productId).deleted).map(r=>{
       const p = productById(r.productId);
-      return {productId:p.id, code:p.code, name:p.name, qty:parseFloat(r.qty),
-        buy: round2(profitHidden() ? p.buy : (parseFloat(r.buy) || p.buy))};
+      const buyIn = parseFloat(r.buy);
+      return {productId:p.id, code:p.code, name:p.name, qty:round2(parseFloat(r.qty)),
+        buy: round2(profitHidden() ? p.buy : (buyIn >= 0 && r.buy !== '' ? buyIn : p.buy))};
     });
     if (!items.length) return toast('زيد على الأقل منتوج واحد بالكمية', 'error');
     items.forEach(l => { const p = productById(l.productId);
@@ -8529,6 +8567,11 @@ const Auth = {
     if (!a) return null;
     /* جلسات قديمة بالهاتف ولا بلا حساب ما بقاوش مقبولين: خاص التسجيل */
     if (!['email','google','facebook'].includes(a.method)) {
+      S.settings.authSession = null; save(); return null;
+    }
+    /* جلسة إيميل ما مطابقاش لحساب هاد الجهاز ما مقبولاش */
+    if (a.method === 'email' && S.settings.accountEmail &&
+        String(a.identifier || '').toLowerCase() !== S.settings.accountEmail.toLowerCase()) {
       S.settings.authSession = null; save(); return null;
     }
     return a;

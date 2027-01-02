@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#084d47">
 <script>(function(){try{var pref=localStorage.getItem('hanouti-admin-theme')||'system';var dark=pref==='dark'||(pref==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=dark?'dark':'light';document.documentElement.dataset.themePref=pref;}catch(e){document.documentElement.dataset.theme='light';document.documentElement.dataset.themePref='system';}})();</script>
 <title>حانوتي — لوحة الأدمن</title>
@@ -432,12 +433,39 @@ async function saveVault(){
   const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(vault)));
   localStorage.setItem(STORE_KEY,JSON.stringify({v:1,salt:stored.salt,iv:b64u(iv),cipher:b64u(cipher),pinFails:stored.pinFails||0,pinLockUntil:stored.pinLockUntil||0}));
 }
+/* تنقية الخزنة بعد الحلّ: نسخة مستوردة ما تدخّلش id/خطة/ثمن مزوّرين
+   يكسرو العرض ولا يتحقنو في HTML ديال اللوحة اللي فيها مفتاح التوقيع */
+function sanitizeVault(v){
+  if(!v||typeof v!=='object')return v;
+  const str=(x,n)=>String(x==null?'':x).slice(0,n);
+  const num=x=>{const n=Number(x);return Number.isFinite(n)&&n>=0?n:0;};
+  v.clients=(Array.isArray(v.clients)?v.clients:[]).filter(c=>c&&typeof c==='object').map(c=>({
+    ...c,
+    id:/^[A-Za-z0-9_-]{1,64}$/.test(String(c.id||''))?String(c.id):'c'+Math.random().toString(36).slice(2,10),
+    shop:str(c.shop,120),phone:str(c.phone,32),
+    plan:PLANS[c.plan]?c.plan:'basic',planLabel:c.planLabel?str(c.planLabel,80):null,
+    months:num(c.months),price:num(c.price),issuedAt:num(c.issuedAt),expiryAt:num(c.expiryAt),
+    code:str(c.code,220),serial:str(c.serial,32),cancelled:!!c.cancelled,trial:!!c.trial,
+    devices:Array.isArray(c.devices)?c.devices.slice(0,20):[],
+    payments:(Array.isArray(c.payments)?c.payments:[]).filter(p=>p&&typeof p==='object')
+      .map(p=>({at:num(p.at),amount:num(p.amount),months:num(p.months),kind:str(p.kind,20)}))
+  }));
+  v.customPlans=(Array.isArray(v.customPlans)?v.customPlans:[]).filter(p=>p&&typeof p==='object').map(p=>({
+    id:/^[A-Za-z0-9_-]{1,64}$/.test(String(p.id||''))?String(p.id):'cp'+Math.random().toString(36).slice(2,10),
+    name:str(p.name,80),price:num(p.price),
+    months:Math.min(36,Math.max(1,parseInt(p.months,10)||1)),
+    base:PLANS[p.base]?p.base:'basic'}));
+  v.log=(Array.isArray(v.log)?v.log:[]).filter(e=>e&&typeof e==='object').slice(0,300)
+    .map(e=>({at:num(e.at),action:str(e.action,80),shop:str(e.shop,120),detail:str(e.detail,200)}));
+  if(typeof v.waTemplate!=='string')delete v.waTemplate;
+  return v;
+}
 async function tryUnlockVault(pin){
   try{
     const stored=JSON.parse(localStorage.getItem(STORE_KEY));
     const key=await deriveKey(pin,stored.salt);
     const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64u(stored.iv)},key,unb64u(stored.cipher));
-    vault=JSON.parse(dec.decode(plain));pinCache=pin;
+    vault=sanitizeVault(JSON.parse(dec.decode(plain)));pinCache=pin;
     privateKey=await crypto.subtle.importKey('jwk',vault.privateJwk,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
     return true;
   }catch(e){return false;}
@@ -722,14 +750,14 @@ function renderClients(){
   $('stMonthIncome').textContent=vault.clients.reduce((sum,c)=>sum+paymentsOf(c).filter(p=>p.at>=mStart&&p.at<mEnd).reduce((a,p)=>a+(p.amount||0),0),0).toLocaleString('ar-MA');
   const expMonth=vault.clients.filter(c=>!c.cancelled&&c.expiryAt>=mStart&&c.expiryAt<mEnd).sort((a,b)=>a.expiryAt-b.expiryAt);
   $('stExpiringMonth').textContent=expMonth.length;
-  $('expiringMonthList').innerHTML=expMonth.length?expMonth.map(c=>'<div class="meta"><b>'+esc(c.shop)+'</b> · '+planName(c)+' · كيسالي في '+new Date(c.expiryAt).toLocaleDateString('ar-MA')+' <span class="badge '+statusOf(c).cls+'">'+statusOf(c).txt+'</span></div>').join(''):'<p class="small">حتى واحد ما كيسالي هاد الشهر.</p>';
+  $('expiringMonthList').innerHTML=expMonth.length?expMonth.map(c=>'<div class="meta"><b>'+esc(c.shop)+'</b> · '+esc(planName(c))+' · كيسالي في '+new Date(c.expiryAt).toLocaleDateString('ar-MA')+' <span class="badge '+statusOf(c).cls+'">'+statusOf(c).txt+'</span></div>').join(''):'<p class="small">حتى واحد ما كيسالي هاد الشهر.</p>';
   const newMonth=vault.clients.filter(c=>c.issuedAt>=mStart&&c.issuedAt<mEnd);
   $('stNewMonth').textContent=newMonth.length;
   $('monthlyReport').textContent='هاد الشهر: دخل '+$('stMonthIncome').textContent+' درهم · '+newMonth.length+' زبون جديد ('+newMonth.filter(c=>c.trial).length+' تجربة) · '+expMonth.length+' كيساليو هاد الشهر.';
   const week=vault.clients.filter(c=>!c.cancelled&&c.expiryAt>=Date.now()&&c.expiryAt-Date.now()<=7*86400000).sort((a,b)=>a.expiryAt-b.expiryAt);
   $('expiringWeekList').innerHTML=week.length?week.map(c=>{
-    const msg='السلام '+c.shop+'، اشتراكك في حانوتي ('+planName(c)+') كيسالي في '+new Date(c.expiryAt).toLocaleDateString('ar-MA')+'. بغيتي نجدّد ليك قبل ما يوقف؟';
-    return '<div class="meta"><b>'+esc(c.shop)+'</b> · '+planName(c)+' · كيسالي في '+new Date(c.expiryAt).toLocaleDateString('ar-MA')+' <span class="badge soon">'+statusOf(c).txt+'</span> <a class="a-wa" style="padding:6px 12px;border-radius:10px;text-decoration:none;font-weight:800" target="_blank" rel="noopener" href="https://wa.me/'+waPhone(c.phone)+'?text='+encodeURIComponent(msg)+'">رسالة تمديد</a></div>';
+    const msg='السلام '+c.shop+'، اشتراكك في حانوتي ('+esc(planName(c))+') كيسالي في '+new Date(c.expiryAt).toLocaleDateString('ar-MA')+'. بغيتي نجدّد ليك قبل ما يوقف؟';
+    return '<div class="meta"><b>'+esc(c.shop)+'</b> · '+esc(planName(c))+' · كيسالي في '+new Date(c.expiryAt).toLocaleDateString('ar-MA')+' <span class="badge soon">'+statusOf(c).txt+'</span> <a class="a-wa" style="padding:6px 12px;border-radius:10px;text-decoration:none;font-weight:800" target="_blank" rel="noopener" href="https://wa.me/'+waPhone(c.phone)+'?text='+encodeURIComponent(msg)+'">رسالة تمديد</a></div>';
   }).join(''):'<p class="small">حتى واحد ما كيسالي فـ7 أيام الجاية.</p>';
   const log=Array.isArray(vault.log)?vault.log:[];
   $('adminLog').innerHTML=log.length?log.slice(0,50).map(e=>'<div class="logrow">'+new Date(e.at).toLocaleString('ar-MA')+' — <b>'+esc(e.action)+'</b>'+(e.shop?' · '+esc(e.shop):'')+(e.detail?' · '+esc(e.detail):'')+'</div>').join(''):'<p class="small">ما كاين حتى حدث مسجل بعد.</p>';
@@ -746,14 +774,14 @@ function renderClients(){
     const devCount=Array.isArray(c.devices)?c.devices.length:(c.codeDevice?1:0);
     const devBadge=devCount>=devLimit?'<span class="badge full">وصل لحد الأجهزة '+devCount+'/'+devLimit+'</span>':'<span class="badge dev">الأجهزة '+devCount+'/'+devLimit+'</span>';
     return '<div class="client"><h3>'+esc(c.shop)+' <span class="badge '+st.cls+'">'+st.txt+'</span> '+(c.trial?'<span class="badge trial">تجربة — باقي '+Math.max(0,Math.ceil((c.expiryAt-Date.now())/86400000))+' يوم</span> ':'')+devBadge+'</h3>'+
-    '<div class="meta">'+esc(c.phone)+' · خطة '+planName(c)+' · '+c.price+' درهم · حتى '+new Date(c.expiryAt).toLocaleDateString('ar-MA')+'<br>الكود ما كيتقيّدش بجهاز دابا (بلا سيرفر) · الحساب حتى '+devLimit+(devLimit===1?' هاتف':' هواتف')+(devCount===0?' · مازال ما تسجّل حتى جهاز (الربط مع Supabase)':devCount>=devLimit?' · وصل لحد الأجهزة المخطط ليه (الرفض الفعلي مع Supabase)':'')+'</div>'+
+    '<div class="meta">'+esc(c.phone)+' · خطة '+esc(planName(c))+' · '+esc(c.price)+' درهم · حتى '+new Date(c.expiryAt).toLocaleDateString('ar-MA')+'<br>الكود ما كيتقيّدش بجهاز دابا (بلا سيرفر) · الحساب حتى '+devLimit+(devLimit===1?' هاتف':' هواتف')+(devCount===0?' · مازال ما تسجّل حتى جهاز (الربط مع Supabase)':devCount>=devLimit?' · وصل لحد الأجهزة المخطط ليه (الرفض الفعلي مع Supabase)':'')+'</div>'+
     '<div class="codebox">'+esc(c.code)+'</div>'+
-    '<div class="actions"><button class="a-wa" data-copy-wa="'+c.id+'">نسخ الكود + واتساب</button>'+
-    '<button class="a-copy" data-receipt="'+c.id+'">وصل PDF</button>'+
-    '<button class="a-del" data-del="'+c.id+'">حذف</button></div>'+
-    '<div class="actions2"><select data-ext-months="'+c.id+'" aria-label="مدة التمديد"><option value="1">شهر</option><option value="3">3 شهور</option><option value="6">6 شهور</option><option value="12">سنة</option></select>'+
-    '<button class="a-ext" data-extend="'+c.id+'">تمديد الكود</button>'+
-    (c.cancelled?'<button class="a-cancel" data-uncancel="'+c.id+'">رجّع التفعيل</button>':'<button class="a-cancel" data-cancel="'+c.id+'">إلغاء الكود</button>')+
+    '<div class="actions"><button class="a-wa" data-copy-wa="'+esc(c.id)+'">نسخ الكود + واتساب</button>'+
+    '<button class="a-copy" data-receipt="'+esc(c.id)+'">وصل PDF</button>'+
+    '<button class="a-del" data-del="'+esc(c.id)+'">حذف</button></div>'+
+    '<div class="actions2"><select data-ext-months="'+esc(c.id)+'" aria-label="مدة التمديد"><option value="1">شهر</option><option value="3">3 شهور</option><option value="6">6 شهور</option><option value="12">سنة</option></select>'+
+    '<button class="a-ext" data-extend="'+esc(c.id)+'">تمديد الكود</button>'+
+    (c.cancelled?'<button class="a-cancel" data-uncancel="'+esc(c.id)+'">رجّع التفعيل</button>':'<button class="a-cancel" data-cancel="'+esc(c.id)+'">إلغاء الكود</button>')+
     '</div></div>';
   }).join('');
   document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='تنسخ ✓';setTimeout(()=>b.textContent='نسخ الكود',1500);});
@@ -765,7 +793,7 @@ function renderClients(){
   });
   document.querySelectorAll('[data-extend]').forEach(b=>b.onclick=async()=>{
     const c=vault.clients.find(x=>x.id===b.dataset.extend);if(!c)return;
-    const months=parseInt(document.querySelector('[data-ext-months="'+c.id+'"]').value,10)||1;
+    const months=parseInt(document.querySelector('[data-ext-months="'+esc(c.id)+'"]').value,10)||1;
     const base=new Date(Math.max(Date.now(),c.expiryAt));
     base.setMonth(base.getMonth()+months);
     const made=await makeCode(c.plan,base);
@@ -773,7 +801,7 @@ function renderClients(){
     c.price=priceFor(c.plan,months);
     c.payments=paymentsOf(c).concat([{at:Date.now(),amount:c.price,months,kind:'extend'}]);
     if(months>0)c.trial=false;
-    logEvent('تمديد كود',c,months+' شهور · '+c.price+' درهم · حتى '+base.toLocaleDateString('ar-MA'));
+    logEvent('تمديد كود',c,months+' شهور · '+esc(c.price)+' درهم · حتى '+base.toLocaleDateString('ar-MA'));
     await saveVault();renderClients();
     alert('تمدّد اشتراك '+c.shop+' حتى '+base.toLocaleDateString('ar-MA')+'. الكود الجديد واجد في البطاقة — صيفطو ليه بزر «نسخ الكود + واتساب».');
   });
@@ -820,7 +848,7 @@ function checkExpiryNotify(){
     if(c.cancelled)return;
     const left=c.expiryAt-Date.now();
     if(left>=-86400000&&left<=86400000){
-      const key='hanouti-admin-notified-'+c.id+'-'+today;
+      const key='hanouti-admin-notified-'+esc(c.id)+'-'+today;
       try{
         if(!localStorage.getItem(key)){
           localStorage.setItem(key,'1');
@@ -926,7 +954,9 @@ $('filterStatus').onchange=renderClients;
 $('filterPlan').onchange=renderClients;
 $('exportBtn').onclick=exportBackup;
 $('exportExcelBtn').onclick=()=>{
-  const cell=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const cell=v=>{let s=String(v==null?'':v);
+    if(/^[\s\u0000-\u001f]*[=+\-@|%]/.test(s)&&!/^-?\d+(\.\d+)?$/.test(s.trim()))s="'"+s;
+    return '"'+s.replace(/"/g,'""')+'"';};
   const rows=[['الحانوت','التيليفون','الخطة','الحالة','الثمن (درهم)','تاريخ الإصدار','تاريخ الانتهاء','الكود','الرقم التسلسلي']];
   vault.clients.forEach(c=>rows.push([c.shop,c.phone,PLANS[c.plan].name,statusOf(c).txt,c.price||0,
     c.issuedAt?new Date(c.issuedAt).toLocaleDateString('ar-MA'):'',

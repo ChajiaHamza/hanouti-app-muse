@@ -952,8 +952,59 @@ const tests=`
   snoozeBackupReminder();
   ok('backup reminder snoozed a week', backupReminderDue()===false && backupReminderDue(Date.now()+8*DAY)===true);
   localStorage.removeItem(BACKUP_REMIND_KEY);
+  // v85: completeSale revalidation (tampered cart: negative/huge qty, fake paid)
+  {
+    const p85 = S.products.find(p=>!p.deleted && p.qty>2);
+    const stock85 = p85.qty, sales85 = S.sales.length;
+    UI.cart=[{productId:p85.id,qty:-5}]; UI.discountValue='';
+    completeSale({type:'cash',paid:99999,customerId:null});
+    ok('v85 negative cart qty creates no sale', S.sales.length===sales85 && p85.qty===stock85);
+    UI.cart=[{productId:p85.id,qty:stock85+100}];
+    completeSale({type:'cash',paid:999999,customerId:null});
+    const s85=S.sales[S.sales.length-1];
+    ok('v85 huge qty capped to stock, paid capped to total',
+      S.sales.length===sales85+1 && s85.items[0].qty===stock85 && p85.qty===0 && s85.paid===s85.total && s85.total>=0);
+    UI.cart=[{productId:p85.id,qty:1}];
+    completeSale({type:'credit',paid:0,customerId:'no-such-customer'});
+    ok('v85 credit without real customer rejected', S.sales.length===sales85+1);
+    addToCart(p85.id,-3);
+    ok('v85 addToCart negative qty ignored', !UI.cart.some(l=>l.qty<0));
+  }
+  // v85: normalize clamps negative prices/qty/amounts from imported backup
+  {
+    const raw85=JSON.parse(JSON.stringify(S));
+    raw85.products[0].sell=-50; raw85.products[0].buy=-5; raw85.products[0].qty=-9;
+    raw85.sales[0].total=-100; raw85.sales[0].paid=-1;
+    if(raw85.payments[0]) raw85.payments[0].amount=-7;
+    const n85=normalizeState(raw85);
+    ok('v85 import negative price/qty/total clamped',
+      n85.products[0].sell===0 && n85.products[0].buy===0 && n85.products[0].qty===0 &&
+      n85.sales[0].total===0 && n85.sales[0].paid===0 &&
+      (!n85.payments[0] || n85.payments[0].amount===0));
+  }
+  // v85: import cannot widen worker perms / exit worker mode
+  {
+    const cur85=blankState(); cur85.settings.workerMode=true;
+    cur85.settings.workerPerms={profit:false,reports:false,credit:true,settings:false};
+    const imp85=normalizeState(JSON.parse(JSON.stringify(blankState())));
+    imp85.settings.workerMode=false;
+    imp85.settings.workerPerms={profit:true,reports:true,credit:true,settings:true};
+    preserveDeviceSettings(imp85,cur85);
+    ok('v85 import keeps worker mode+perms',
+      imp85.settings.workerMode===true && imp85.settings.workerPerms.profit===false &&
+      imp85.settings.workerPerms.settings===false);
+  }
+  // v85: email session for another account rejected
+  {
+    S.settings.accountEmail='owner@test.ma';
+    S.settings.authSession={method:'email',identifier:'other@test.ma',at:Date.now()};
+    ok('v85 foreign email session rejected', Auth.current()===null);
+    S.settings.authSession={method:'email',identifier:'owner@test.ma',at:Date.now()};
+    ok('v85 own email session kept', !!Auth.current());
+  }
   const failed=T.filter(t=>!t[1]);
   T.forEach(t=>console.log((t[1]?'PASS':'FAIL')+' '+t[0]));
+
   console.log(T.length+' assertions, '+failed.length+' failed');
   if(failed.length) process.exitCode=1;
 })();`;
@@ -1043,12 +1094,12 @@ const updOk=[
  ['forgot password email first + verify + honest no-code', appSrc.includes('id="forgotEmailGo"') && appSrc.includes('دخّل الإيميل ديال حسابك باش نتحققو منو') && appSrc.includes('الإيميل ما مطابقش للحساب ديال هاد الجهاز') && appSrc.includes('noCodeStep') && appSrc.includes('codeStep(email)')],
  ['forgot password link always on sign-in', appSrc.includes('id="authForgot"') && !appSrc.includes("hasAccount ? '<button class=\"link-btn\" id=\"authForgot\"") && appSrc.includes('"نسيت كلمة السر؟"')],
  ['activation code compact field both screens', appSrc.includes('activationCodeField')&&!appSrc.includes('textarea id="activationCode"')&&!appSrc.includes('textarea id="trialActivationCode"')],
- ['version.json web 84 apk 80', ver.webVersion===84&&ver.apkVersion===80],
+ ['version.json web 85 apk 80', ver.webVersion===85&&ver.apkVersion===80],
  ['plan feats + wa button EN/FR i18n v80', appSrc.includes('Customer statement via WhatsApp')&&appSrc.includes('Suivi des chèques')&&appSrc.includes('esc(t(f))')&&appSrc.includes('plan-wa-btn')&&appSrc.includes("t('بواتساب')")],
  ['low-stock row + restock head layout v80', appSrc.includes('row-item low-row')&&appSrc.includes('restock-head')&&css.includes('.row-open .badge')&&css.includes('.section-title{flex-wrap:wrap}')],
- ['app version web84 apk80', appSrc.includes('APP_VERSION = {web: 84, apk: 80}')],
+ ['app version web85 apk80', appSrc.includes('APP_VERSION = {web: 85, apk: 80}')],
  ['picker panels hidden until tap', appSrc.includes('id="catPanel" hidden') && appSrc.includes('id="unitPanel" hidden') && appSrc.includes('fCatBtn') && appSrc.includes('fUnitBtn')],
- ['sw cache v84 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v84'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
+ ['sw cache v85 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v85'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
  ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
  ['plan totals end in 99 (99/299/599/1199, 199/599/1199/2399, 349/1049/2099/4199)', appSrc.includes('Math.ceil((plan.price * months + 1) / 50) * 50 - 1') && [99,199,349].every((price,i)=>[1,3,6,12].map(m=>m<=1?price:Math.ceil((price*m+1)/50)*50-1).join('/')===['99/299/599/1199','199/599/1199/2399','349/1049/2099/4199'][i])],
  ['plan card headline = total for selected duration (99->299 at 3mo)', appSrc.includes('<span class="num">${planTotal(plan,months)}</span>') && appSrc.includes("months===12?'درهم/سنة'") && !appSrc.includes('المجموع للمدة المختارة')],
@@ -1092,6 +1143,15 @@ const updOk=[
  ['admin 7-18 + duration sections', (()=>{const ad=fs.readFileSync(path.join(__dirname,'..','admin/index.html'),'utf8');return ad.includes('expiringWeekList')&&ad.includes('adminLog')&&ad.includes('backupAlert')&&ad.includes('waTemplate')&&ad.includes('armAutoLock')&&ad.includes('data-receipt')&&ad.includes('customPlans')&&ad.includes('trialBtn')&&ad.includes('monthlyReport')&&ad.includes('durTabs')&&ad.includes("['all','الكل']");})()],
  ['legal pages linked + delete account + alt/focus', appSrc.includes('LEGAL_BASE') && appSrc.includes('حذف الحساب والبيانات — مسح نهائي') && appSrc.includes('alt="${esc(p.name)}"') && css.includes('a:focus-visible') && ['privacy','terms','cookies','delete-account'].every(n=>fs.existsSync(path.join(__dirname,'..','legal',n+'.html')))],
  ['trial ended renamed', appSrc.includes("t('انتهت مدة التجربة')") && !appSrc.includes('التجربة سالت')],
+ ['v85 security: worker archive+cheques blocked, sale revalidated, import keeps worker perms',
+    appSrc.includes("archive:'reports'") && appSrc.includes("cheques:'credit'") &&
+    appSrc.includes('إعادة تحقق وقت الإتمام') && appSrc.includes('rs.workerMode = !!cs.workerMode') &&
+    appSrc.includes('ثمن الشراء ما يمكنش يكون سالب')],
+  ['v85 security: admin CSP + vault sanitize + esc plan/id + csv formula guard',
+    (()=>{const ad=fs.readFileSync(path.join(__dirname,'..','admin/index.html'),'utf8');
+      return ad.includes('Content-Security-Policy') && ad.includes("connect-src 'none'") &&
+      ad.includes('function sanitizeVault') && ad.includes('esc(planName(c))') &&
+      ad.includes('esc(c.id)') && !ad.includes("'+planName(c)+'") && ad.includes('[=+\\-@|%]');})()],
 ];
 
 updOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' update/i18n: '+n));
