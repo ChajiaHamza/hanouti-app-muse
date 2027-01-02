@@ -1,6 +1,6 @@
 {
-  "webVersion": 79,
-  "apkVersion": 77,
+  "webVersion": 80,
+  "apkVersion": 80,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "v79: صلاحيات الخدام، حظر كلمة سر الدخول، زر الرجوع كيسد الشيت، تنبيه التبويبات، ترجمات"
+  "notes": "v80: ترجمات EN/FR للخطط وزر واتساب، إصلاح بطاقة نقص السلعة"
 }
