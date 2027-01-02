@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'sha256-MgX1+jUrqBOHbMupTrRRVl8GIdzQqtB49qVNGjtGu8Y=' 'sha256-Q8VzBmD6hoa1mh8GZmwhajzw9WYXz8j81vFf6BTRL7k='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://chajiahamza.github.io; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'sha256-MgX1+jUrqBOHbMupTrRRVl8GIdzQqtB49qVNGjtGu8Y=' 'sha256-nlyfE2CdYR98TIMKq7SmEjv4Y00P2WA/YJuEmHqFX9g='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://chajiahamza.github.io; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#084d47">
 <meta name="description" content="حانوتي — تطبيق التاجر المغربي: المخزون، البيع، الكريدي والزبناء، يخدم بلا أنترنت.">
@@ -7896,7 +7896,7 @@ function openDayClose(key='today') {
         href="https://wa.me/?text=${encodeURIComponent(dayCloseText(key))}">${icon('whatsapp')} شارك الملخص في واتساب</a>`}
     </div>
     <div class="muted small" style="margin-top:10px;text-align:center;line-height:1.7">غادي يتحل واتساب وتختار شكون تصيفط ليه (راسك، شريكك ولا المحاسب)</div>`, (root) => {
-    $('#dcPrint',root).onclick = () => printHtml(arabicPrint(() => dayClosePrintHtml(key)));
+    $('#dcPrint',root).onclick = () => printHtml(arabicPrint(() => dayClosePrintHtml(key)), 'receipt-thermal58');
   });
 }
 

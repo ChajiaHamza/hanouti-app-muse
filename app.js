@@ -4467,7 +4467,7 @@ function openDayClose(key='today') {
         href="https://wa.me/?text=${encodeURIComponent(dayCloseText(key))}">${icon('whatsapp')} شارك الملخص في واتساب</a>`}
     </div>
     <div class="muted small" style="margin-top:10px;text-align:center;line-height:1.7">غادي يتحل واتساب وتختار شكون تصيفط ليه (راسك، شريكك ولا المحاسب)</div>`, (root) => {
-    $('#dcPrint',root).onclick = () => printHtml(arabicPrint(() => dayClosePrintHtml(key)));
+    $('#dcPrint',root).onclick = () => printHtml(arabicPrint(() => dayClosePrintHtml(key)), 'receipt-thermal58');
   });
 }
 
