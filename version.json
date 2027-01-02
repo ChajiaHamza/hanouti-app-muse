@@ -1,7 +1,7 @@
 {
   "webVersion": 87,
-  "apkVersion": 80,
+  "apkVersion": 87,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "v87 ويب: فحص أمان وتنظيف كود — حدود حجم وتكرارات النسخ الاحتياطية، معرفات عشوائية آمنة، حماية استيراد لوحة الأدمن، حذف كود ميت. APK باقي v80.",
-  "sig": "X_66BK8JS5HRSLfCLSao7G43jbgEE3b9IEqZhC7WBxyWvG1gQtHgN0Vt_Tkyw_OCjChK-EgAtT2b_DuSpJNWKA"
+  "notes": "v87: فحص أمان وتنظيف كود، كود التفعيل مربوط بالحانوت، تحديث موقّع، صفحات قانونية، جولة تعريفية، طباعة حرارية 58/80. APK v87 موقّع بالمفتاح الرسمي.",
+  "sig": "QigVzRZkVFV6T4rc0KyjYQ0HNlKsUm76NiKkZ8UDyNl2kk-yAjqyx_mKbPnquvael58xRIJSCtaEfcF1X6HvJw"
 }
