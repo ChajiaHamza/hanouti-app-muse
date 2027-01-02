@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'sha256-MgX1+jUrqBOHbMupTrRRVl8GIdzQqtB49qVNGjtGu8Y=' 'sha256-B91X/hxx2POcoQ7/AGx873z0FA+vqLLGf2yqLWmH3bc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://chajiahamza.github.io; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'sha256-MgX1+jUrqBOHbMupTrRRVl8GIdzQqtB49qVNGjtGu8Y=' 'sha256-uX7NzAqFdBeMaNcBC9MtAgs2d8MNJAoAx7cMrIrkB7s='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://chajiahamza.github.io; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#084d47">
 <meta name="description" content="حانوتي — تطبيق التاجر المغربي: المخزون، البيع، الكريدي والزبناء، يخدم بلا أنترنت.">
@@ -7385,7 +7385,7 @@ function viewMore(el) {
       ${item('workers','users','الخدامة','زيد خدام، صلاحياتهم ونشاطهم')}
       ${item('changelog','shield','سجل التغييرات','تغييرات صاحب الحانوت والخدامة بجوج')}
       ${item('update','refresh','تحديث التطبيق',
-        `<span>النسخة</span> <span class="num">${APP_VERSION_LABEL}</span> · <span>${updatePrefs().auto ? 'التحديث التلقائي خدام' : 'التحديث التلقائي واقف'}</span>`,
+        `<span>النسخة</span> <span class="num">${versionLabel(currentAppVersion())}</span> · <span>${updatePrefs().auto ? 'التحديث التلقائي خدام' : 'التحديث التلقائي واقف'}</span>`,
         updateState.status === 'available' || updatePrefs().lastAvailable > currentAppVersion()
           ? '<span class="badge amber">كاينة نسخة جديدة</span>' : '')}
       <a class="menu-item" href="${WHATSAPP_CHANNEL_URL}" target="_blank" rel="noopener"><span class="mic">${icon('whatsapp')}</span>

@@ -3962,7 +3962,7 @@ function viewMore(el) {
       ${item('workers','users','الخدامة','زيد خدام، صلاحياتهم ونشاطهم')}
       ${item('changelog','shield','سجل التغييرات','تغييرات صاحب الحانوت والخدامة بجوج')}
       ${item('update','refresh','تحديث التطبيق',
-        `<span>النسخة</span> <span class="num">${APP_VERSION_LABEL}</span> · <span>${updatePrefs().auto ? 'التحديث التلقائي خدام' : 'التحديث التلقائي واقف'}</span>`,
+        `<span>النسخة</span> <span class="num">${versionLabel(currentAppVersion())}</span> · <span>${updatePrefs().auto ? 'التحديث التلقائي خدام' : 'التحديث التلقائي واقف'}</span>`,
         updateState.status === 'available' || updatePrefs().lastAvailable > currentAppVersion()
           ? '<span class="badge amber">كاينة نسخة جديدة</span>' : '')}
       <a class="menu-item" href="${WHATSAPP_CHANNEL_URL}" target="_blank" rel="noopener"><span class="mic">${icon('whatsapp')}</span>
