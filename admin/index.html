@@ -99,6 +99,24 @@ nav.mainnav button[aria-selected="true"] svg{color:var(--amber600)}
 }
 @media(max-width:420px){.row,.topbtns{grid-template-columns:1fr}.acct-chip{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Glass: غير لوحة الأدمن — التطبيق كيبقى كيفما هو بلا glass */
+body{background:
+  radial-gradient(700px 420px at 85% -80px,rgba(217,164,65,.35),transparent 60%),
+  radial-gradient(640px 460px at -10% 30%,rgba(14,116,104,.28),transparent 60%),
+  radial-gradient(560px 420px at 110% 90%,rgba(11,95,87,.22),transparent 60%),
+  var(--bg);background-attachment:fixed}
+.card,.stat,.client,.planbox,header,nav.mainnav{
+  background:color-mix(in srgb,var(--card) 68%,transparent);
+  -webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);
+  border:1px solid color-mix(in srgb,#fff 45%,var(--line));
+  box-shadow:0 8px 32px rgba(5,51,47,.14),inset 0 1px 0 rgba(255,255,255,.35)}
+header{background:linear-gradient(150deg,rgba(5,51,47,.82),rgba(11,95,87,.72) 75%)}
+:root[data-theme="dark"] .card,:root[data-theme="dark"] .stat,:root[data-theme="dark"] .client,
+:root[data-theme="dark"] .planbox,:root[data-theme="dark"] nav.mainnav{
+  border-color:rgba(255,255,255,.14);box-shadow:0 8px 32px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.08)}
+input,select,textarea{background:color-mix(in srgb,var(--sand50) 75%,transparent);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 </style>
 </head>
 <body>
