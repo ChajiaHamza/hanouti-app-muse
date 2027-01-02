@@ -1,7 +1,7 @@
 {
-  "webVersion": 89,
+  "webVersion": 90,
   "apkVersion": 89,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "v89: كلمة سر الخدام من عند مول المحل + دخول الخدام بإيميلو/رقمو + أرشيف نشاط الخدامة بالفلترة. APK v89 موقّع بالمفتاح الرسمي.",
-  "sig": "_9ztK0VjJ4E2SAKGUqnd3j9an7PVbWlRNvVnJuXvMHmda_70_MBiSOgNP8WIvl1M9QwvJ1RjjqMX429USn8tUA"
+  "notes": "v90 ويب: إصلاح السكان (رجوع لـZXing إلا فشل BarcodeDetector) + هامش أبيض حول QR باش يتقرا في الوضع الليلي والطباعة. APK باقي v89.",
+  "sig": "gh8_iHJw1lXql30Z2iKuZDKP6l4M2FaJ4qwfCB-rqoUkUWg2btdkHPE6yRiaYUsRDm4Om5ILzMBEdqaLfVtWJQ"
 }

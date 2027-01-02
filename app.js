@@ -339,7 +339,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 89, apk: 89};
+const APP_VERSION = {web: 90, apk: 89};
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const LEGAL_BASE = UPDATE_BASE + 'legal/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
@@ -1599,10 +1599,10 @@ function qrSvg(text, size=160) {
   try {
     const qr = qrcode(0, 'M');
     qr.addData(text); qr.make();
-    const n = qr.getModuleCount(), cell = size / n;
+    const n = qr.getModuleCount(), quiet = 4, cell = size / (n + quiet * 2), off = quiet * cell;
     let rects = '';
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++)
-      if (qr.isDark(r,c)) rects += `<rect x="${(c*cell).toFixed(1)}" y="${(r*cell).toFixed(1)}" width="${(cell+0.6).toFixed(1)}" height="${(cell+0.6).toFixed(1)}"/>`;
+      if (qr.isDark(r,c)) rects += `<rect x="${(off + c*cell).toFixed(1)}" y="${(off + r*cell).toFixed(1)}" width="${(cell+0.6).toFixed(1)}" height="${(cell+0.6).toFixed(1)}"/>`;
     return `<svg viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="QR ${esc(text)}"><rect width="${size}" height="${size}" fill="#fff"/><g fill="#05332f">${rects}</g></svg>`;
   } catch { return `<div class="tiny">${esc(text)}</div>`; }
 }
@@ -2840,17 +2840,11 @@ async function startScanner(el) {
     else if (p) { addToCart(p.id); renderCart(el); toast(`تزاد «${p.name}»`); }
     else toast(`هاد الكود (${raw}) ما معروفش — زيدو كباركود في صفحة المنتوج`, 'error');
   };
-  if ('BarcodeDetector' in window) {
-    const detector = new BarcodeDetector({formats:['qr_code','ean_13','ean_8','code_128','code_39']});
-    const loop = async () => {
-      if (!alive || UI.route !== 'sell') { stopTracks(); return; }
-      try { for (const c of await detector.detect(video)) onCode(c.rawValue); } catch {}
-      if (alive) setTimeout(loop, 220);
-    };
-    loop();
-    return;
-  }
-  // WebView / Safari: no BarcodeDetector — decode with vendored ZXing (QR + EAN + Code128/39)
+  let zxingStarted = false;
+  const startZxing = async () => {
+  if (zxingStarted || !alive) return;
+  zxingStarted = true;
+  // WebView / Safari / BarcodeDetector failure — decode with vendored ZXing (QR + EAN + Code128/39)
   try {
     const ZX = await loadZxing();
     if (!alive) { stopTracks(); return; }
@@ -2865,6 +2859,25 @@ async function startScanner(el) {
   } catch {
     if (alive) { stopTracks(); toast('السكان بالكاميرا ما خدمش هنا — قلب بالاسم ولا الكود', 'error'); viewSell(el); $('#sellQ', el)?.focus(); }
   }
+  };
+  if ('BarcodeDetector' in window) {
+    try {
+      const supported = typeof BarcodeDetector.getSupportedFormats === 'function'
+        ? await BarcodeDetector.getSupportedFormats() : [];
+      if (!supported.includes('qr_code')) throw new Error('qr_code unsupported');
+      const formats = ['qr_code','ean_13','ean_8','code_128','code_39'].filter(f => supported.includes(f));
+      const detector = new BarcodeDetector({formats});
+      const loop = async () => {
+        if (!alive || UI.route !== 'sell') { stopTracks(); return; }
+        try { for (const c of await detector.detect(video)) onCode(c.rawValue); }
+        catch { if (alive && UI.route === 'sell') startZxing(); return; }
+        if (alive) setTimeout(loop, 220);
+      };
+      loop();
+      return;
+    } catch { /* constructor / formats failure: fall through to ZXing */ }
+  }
+  startZxing();
 }
 function checkout(type) {
   if (trialEnded()) { render(); return; }
