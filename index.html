@@ -3632,7 +3632,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 74, apk: 73};
+const APP_VERSION = {web: 75, apk: 73};
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
 const UPDATE_PREFS_KEY = 'hanouti:update-prefs';
@@ -4383,6 +4383,9 @@ function normalizeState(state) {
   if (!SHOP_TYPES.some(t => t.id === out.settings.shopType)) out.settings.shopType = 'general';
   for (const f of ['shopName','ownerName','accountEmail','accountPhone','currency'])
     out.settings[f] = String(out.settings[f] ?? '').slice(0, 120);
+  /* اسم الحانوت ما فيهش رقم إصدار: «حانوت التجربة v73» كتبقى «حانوت التجربة» */
+  const cleanShopName = out.settings.shopName.replace(/\s*[-–—]?\s*[\(\[]?\s*v\d+\s*[\)\]]?\s*$/i, '').trim();
+  if (cleanShopName) out.settings.shopName = cleanShopName;
   /* السلات المعلّقة: تنقية من أي ملف مستورد — غير سطور صالحة بكمية موجبة */
   out.heldCarts = out.heldCarts
     .filter(h => h && typeof h === 'object' && Array.isArray(h.items))
