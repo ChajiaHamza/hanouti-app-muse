@@ -1113,12 +1113,12 @@ const updOk=[
  ['v86 SOLID pure helpers', appSrc.includes('lockRemainingSec')&&appSrc.includes('canAddToPlan')&&appSrc.includes('activeRecords')&&appSrc.includes('waUrl')&&appSrc.includes('verifyEcdsa')],
  ['v86 shop-bound HNT2 + signed update + audit chain', appSrc.includes('HNT2-')&&appSrc.includes('shopIdHashBytes')&&appSrc.includes('verifyUpdateManifest')&&appSrc.includes('appendAudit')&&appSrc.includes('verifyAuditChain')],
  ['v86 CSP + sw app-only cache', idxHtml.includes('Content-Security-Policy')&&fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('appPath')],
- ['version.json web 86 apk 80 signed', ver.webVersion===86&&ver.apkVersion===80&&typeof ver.sig==='string'&&ver.sig.length>40],
+ ['version.json web 87 apk 80 signed', ver.webVersion===87&&ver.apkVersion===80&&typeof ver.sig==='string'&&ver.sig.length>40],
  ['plan feats + wa button EN/FR i18n v80', appSrc.includes('Customer statement via WhatsApp')&&appSrc.includes('Suivi des chèques')&&appSrc.includes('esc(t(f))')&&appSrc.includes('plan-wa-btn')&&appSrc.includes("t('بواتساب')")],
  ['low-stock row + restock head layout v80', appSrc.includes('row-item low-row')&&appSrc.includes('restock-head')&&css.includes('.row-open .badge')&&css.includes('.section-title{flex-wrap:wrap}')],
- ['app version web86 apk80', appSrc.includes('APP_VERSION = {web: 86, apk: 80}')],
+ ['app version web87 apk80', appSrc.includes('APP_VERSION = {web: 87, apk: 80}')],
  ['picker panels hidden until tap', appSrc.includes('id="catPanel" hidden') && appSrc.includes('id="unitPanel" hidden') && appSrc.includes('fCatBtn') && appSrc.includes('fUnitBtn')],
- ['sw cache v86 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v86'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
+ ['sw cache v87 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v87'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
  ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
  ['plan totals end in 99 (99/299/599/1199, 199/599/1199/2399, 349/1049/2099/4199)', appSrc.includes('Math.ceil((plan.price * months + 1) / 50) * 50 - 1') && [99,199,349].every((price,i)=>[1,3,6,12].map(m=>m<=1?price:Math.ceil((price*m+1)/50)*50-1).join('/')===['99/299/599/1199','199/599/1199/2399','349/1049/2099/4199'][i])],
  ['plan card headline = total for selected duration (99->299 at 3mo)', appSrc.includes('<span class="num">${planTotal(plan,months)}</span>') && appSrc.includes("months===12?'درهم/سنة'") && !appSrc.includes('المجموع للمدة المختارة')],
@@ -1166,11 +1166,18 @@ const updOk=[
     appSrc.includes("archive:'reports'") && appSrc.includes("cheques:'credit'") &&
     appSrc.includes('إعادة تحقق وقت الإتمام') && appSrc.includes('rs.workerMode = !!cs.workerMode') &&
     appSrc.includes('ثمن الشراء ما يمكنش يكون سالب')],
+  ['v87 audit: backup import bounds + crypto uid + dead code removed',
+    appSrc.includes('MAX_BACKUP_BYTES') && appSrc.includes('validEncryptedBackup') &&
+    appSrc.includes('it <= 2000000') && !appSrc.includes('const moneyTxt') &&
+    !appSrc.includes('const updateIsNewer') && appSrc.includes('no-secure-random')],
+  ['v87 audit: admin import bounds + rollback copy',
+    (()=>{const ad=fs.readFileSync(path.join(__dirname,'..','admin/index.html'),'utf8');
+      return ad.includes('file.size>5*1024*1024') && ad.includes(':before-import');})()],
   ['v85 security: admin CSP + vault sanitize + esc plan/id + csv formula guard',
     (()=>{const ad=fs.readFileSync(path.join(__dirname,'..','admin/index.html'),'utf8');
       return ad.includes('Content-Security-Policy') && ad.includes("connect-src 'none'") &&
       ad.includes('function sanitizeVault') && ad.includes('esc(planName(c))') &&
-      ad.includes('esc(c.id)') && !ad.includes("'+planName(c)+'") && ad.includes('[=+\\-@|%]');})()],
+      ad.includes('esc(c.id)') && ad.includes("esc(planName(c))+' · <b>'") && ad.includes('[=+\\-@|%]');})()],
 ];
 
 updOk.forEach(([n,c])=>console.log((c?'PASS':'FAIL')+' update/i18n: '+n));

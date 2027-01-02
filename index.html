@@ -3459,7 +3459,13 @@ const icon = (n, cls='') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hid
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+const uid = () => {
+  if (crypto?.getRandomValues) {
+    const b = new Uint8Array(9); crypto.getRandomValues(b);
+    return Date.now().toString(36) + [...b].map(x=>x.toString(36).padStart(2,'0')).join('').slice(0,12);
+  }
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+};
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const fmt = (n) => {
   const v = round2(n);
@@ -3467,7 +3473,6 @@ const fmt = (n) => {
 };
 const curUnit = () => _printArabic || LANG === 'ar' ? 'د.م.' : LANG === 'fr' ? 'DH' : 'MAD';
 const money = (n, cls='') => `<bdi class="money-unit ${cls}"><span class="num">${fmt(n)}</span> <span class="cur">${curUnit()}</span></bdi>`;
-const moneyTxt = (n) => `${fmt(n)} ${_printArabic || LANG === 'ar' ? 'درهم' : curUnit()}`;
 /* أرقام متحركة بحال NumberFlow بلا مكتبات: كتعدّ من القيمة القديمة للجديدة */
 const animMoney = (n, key) => `<bdi class="money-unit"><span class="num" data-anim="${key}" data-val="${round2(n)}">${fmt(n)}</span> <span class="cur">${curUnit()}</span></bdi>`;
 const animNum = (n, key) => `<span class="num" data-anim="${key}" data-val="${round2(n)}">${fmt(n)}</span>`;
@@ -3704,7 +3709,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 86, apk: 80};
+const APP_VERSION = {web: 87, apk: 80};
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const LEGAL_BASE = UPDATE_BASE + 'legal/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
@@ -3748,7 +3753,7 @@ const lockRemainingSec = (until, now = Date.now()) => Math.max(0, Math.ceil(((un
 const lockMessage = (sec) => sec > 0 ? `محاولات كثيرة غلط — تسنّى ${sec} ثانية وعاود المحاولة` : '';
 const activeRecords = (list) => (list || []).filter(r => !r.deleted && !r.deletedAt);
 const recordById = (list, id) => (list || []).find(r => r.id === id);
-const waUrl = (number, text) => 'https://wa.me/' + (number || '') + '?text=' + encodeURIComponent(text);
+const waUrl = (number, text) => 'https://wa.me/' + String(number || '').replace(/[^0-9]/g,'') + '?text=' + encodeURIComponent(text);
 /* التحقق ECDSA في بلاصة وحدة (DIP): التفعيل والتحديث كيستعملو نفس الواجهة */
 async function verifyEcdsa(publicKeyB64u, signature, data) {
   if (!crypto?.subtle) return false;
@@ -3766,7 +3771,6 @@ async function verifyUpdateManifest(m) {
   if (sig.length !== 64) return false;
   return verifyEcdsa(UPDATE_PUBLIC_KEY_B64, sig, new TextEncoder().encode(updateManifestCanonical(m)));
 }
-const updateIsNewer = (m, current, native) => !!m && manifestLatest(m, native) > current;
 let updateState = {status: 'idle', latest: null, manifest: null, checking: false};
 function syncUpdateStateFromPrefs() {
   const p = updatePrefs();
@@ -7843,7 +7847,7 @@ async function verifyPin(pin) {
   const stored = S.settings.pinHash;
   let ok = false;
   if (stored.startsWith('pbkdf2$')) {
-    const iterations = parseInt(stored.split('$')[1], 10) || PIN_ITERATIONS;
+    const iterations = Math.min(2000000, Math.max(1, parseInt(stored.split('$')[1], 10) || PIN_ITERATIONS));
     ok = (await hashPin(pin, S.settings.pinSalt, iterations)) === stored;
   } else if ((await legacyHashPin(pin, S.settings.pinSalt)) === stored) {
     /* رمز قديم بصيغة SHA-256: كنقبلوه مرة وحدة وكنرقّيوه لـ PBKDF2 */
@@ -7880,7 +7884,7 @@ function generateRecoveryCode() {
       const b = new Uint8Array(32); crypto.getRandomValues(b);
       for (const x of b) if (x < limit && raw.length < 16) raw += RECOVERY_ALPHABET[x % RECOVERY_ALPHABET.length];
     } else {
-      raw += RECOVERY_ALPHABET[Math.floor(Math.random() * RECOVERY_ALPHABET.length)];
+      throw new Error('no-secure-random');
     }
   }
   return raw.replace(/(.{4})(?=.)/g, '$1-');
@@ -8594,13 +8598,23 @@ function askBackupPassword() {
     });
   });
 }
+const MAX_BACKUP_BYTES = 25 * 1024 * 1024;
+function validEncryptedBackup(data) {
+  const it = Number(data?.kdf?.iterations);
+  const b64 = (v, min, max) => typeof v === 'string' && v.length >= min && v.length <= max && /^[A-Za-z0-9+/=\s]+$/.test(v);
+  return Number.isInteger(it) && it >= 100000 && it <= 2000000
+    && b64(data.kdf.salt, 16, 128) && b64(data.cipher?.iv, 12, 64)
+    && b64(data.data, 16, MAX_BACKUP_BYTES);
+}
 async function importBackup(file) {
   if (!file) return;
   try {
+    if (file.size > MAX_BACKUP_BYTES) throw new Error('too-big');
     const data = JSON.parse(await file.text());
     let state, legacy = false;
     if (data.format === 'encrypted-backup') {
       if (!crypto?.subtle) throw new Error('no-crypto');
+      if (!validEncryptedBackup(data)) throw new Error('bad-kdf');
       const password = await askBackupPassword();
       if (!password) return;
       const key = await backupKey(password, b64decode(data.kdf.salt), data.kdf.iterations || 310000);

@@ -1167,7 +1167,7 @@ function renderClients(){
   const wcEl=$('weekCard');if(wcEl)wcEl.classList.toggle('hidden',!week.length);
   const wcN=$('weekCount');if(wcN)wcN.textContent=week.length?String(week.length):'';
   $('expiringWeekList').innerHTML=week.length?week.map(c=>{
-    const msg='السلام '+c.shop+'، اشتراكك في حانوتي ('+esc(planName(c))+') كيسالي في '+new Date(c.expiryAt).toLocaleDateString('ar-MA')+'. بغيتي نجدّد ليك قبل ما يوقف؟';
+    const msg='السلام '+c.shop+'، اشتراكك في حانوتي ('+planName(c)+') كيسالي في '+new Date(c.expiryAt).toLocaleDateString('ar-MA')+'. بغيتي نجدّد ليك قبل ما يوقف؟';
     return '<div class="meta"><b>'+esc(c.shop)+'</b> · '+esc(planName(c))+' · كيسالي في '+new Date(c.expiryAt).toLocaleDateString('ar-MA')+' <span class="badge soon">'+statusOf(c).txt+'</span> <a class="a-wa" style="padding:6px 12px;border-radius:10px;text-decoration:none;font-weight:800" target="_blank" rel="noopener" href="https://wa.me/'+waPhone(c.phone)+'?text='+encodeURIComponent(msg)+'">رسالة تمديد</a></div>';
   }).join(''):'<p class="small">حتى واحد ما كيسالي فـ7 أيام الجاية.</p>';
   const log=Array.isArray(vault.log)?vault.log:[];
@@ -1285,8 +1285,12 @@ function exportBackup(){
 }
 async function importBackup(file,errId){
   try{
+    if(file.size>5*1024*1024)throw new Error('too-big');
     const text=await file.text();const obj=JSON.parse(text);
-    if(obj.v!==1||!obj.salt||!obj.iv||!obj.cipher)throw new Error('bad');
+    const b64u=(v,min,max)=>typeof v==='string'&&v.length>=min&&v.length<=max&&/^[A-Za-z0-9_\-=]+$/.test(v);
+    if(obj.v!==1||!b64u(obj.salt,16,128)||!b64u(obj.iv,12,64)||!b64u(obj.cipher,32,7*1024*1024))throw new Error('bad');
+    const prevVault=localStorage.getItem(STORE_KEY);
+    if(prevVault)localStorage.setItem(STORE_KEY+':before-import',prevVault);
     localStorage.setItem(STORE_KEY,text);
     vault=null;privateKey=null;pinCache='';
     /* PIN ديال النسخة المسترجعة يقدر يكون مختلف: نحيّدو المحفوظ المشفّر */
