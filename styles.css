@@ -1060,3 +1060,13 @@ a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,
 .view[data-route="settings"] .set-item-head{flex-wrap:wrap}
 .view[data-route="settings"] .badge{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .view[data-route="settings"] .menu-item{overflow-wrap:anywhere}
+/* كارط الملف الشخصي ف«المزيد» فخط 200%: المحتوى والأرقام ما يتقطعوش (seq805) */
+.profile-card{max-width:100%}
+.profile-head>*{min-width:0}
+.profile-owner,.profile-shop{overflow-wrap:anywhere}
+.profile-meta{min-width:0}
+.profile-plan,.profile-trial{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.profile-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+.profile-stat-v{font-size:min(1.28rem,7.5vw);white-space:normal;overflow-wrap:anywhere}
+.profile-stat-v.long{font-size:min(1rem,5.2vw)}
+.profile-stat-k{white-space:normal;overflow-wrap:anywhere}

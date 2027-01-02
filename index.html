@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'sha256-MgX1+jUrqBOHbMupTrRRVl8GIdzQqtB49qVNGjtGu8Y=' 'sha256-Oov7/laeL/fpqNYnuxcXE6N2bPfW659atPXszXeIA0k='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://chajiahamza.github.io; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'sha256-MgX1+jUrqBOHbMupTrRRVl8GIdzQqtB49qVNGjtGu8Y=' 'sha256-B91X/hxx2POcoQ7/AGx873z0FA+vqLLGf2yqLWmH3bc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://chajiahamza.github.io; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#084d47">
 <meta name="description" content="حانوتي — تطبيق التاجر المغربي: المخزون، البيع، الكريدي والزبناء، يخدم بلا أنترنت.">
@@ -1077,6 +1077,16 @@ a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,
 .view[data-route="settings"] .set-item-head{flex-wrap:wrap}
 .view[data-route="settings"] .badge{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .view[data-route="settings"] .menu-item{overflow-wrap:anywhere}
+/* كارط الملف الشخصي ف«المزيد» فخط 200%: المحتوى والأرقام ما يتقطعوش (seq805) */
+.profile-card{max-width:100%}
+.profile-head>*{min-width:0}
+.profile-owner,.profile-shop{overflow-wrap:anywhere}
+.profile-meta{min-width:0}
+.profile-plan,.profile-trial{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.profile-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+.profile-stat-v{font-size:min(1.28rem,7.5vw);white-space:normal;overflow-wrap:anywhere}
+.profile-stat-v.long{font-size:min(1rem,5.2vw)}
+.profile-stat-k{white-space:normal;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -3776,10 +3786,10 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 101, apk: 101};
+const APP_VERSION = {web: 102, apk: 102};
 /* الرقم اللي كيشوفو التاجر (قرار حمزة seq791): 1.0 بلاصة 100؛
    الرقم الداخلي كيبقى كيتزاد باش التحديث يتعرف */
-const APP_VERSION_LABEL = '1.0';
+const APP_VERSION_LABEL = '1.1';
 /* الرقم الداخلي -> اللي كيبان: 101 هي 1.0، 102 هي 1.1… (seq799) */
 const versionLabel = (n) => n >= 101 ? '1.' + (n - 101) : String(n);
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
