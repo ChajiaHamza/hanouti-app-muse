@@ -1015,17 +1015,15 @@ function refreshPlanOptions(){
 async function makeCode(plan,expiryDate,shopId){
   const days=Math.floor((Date.UTC(expiryDate.getFullYear(),expiryDate.getMonth(),expiryDate.getDate())-Date.UTC(2020,0,1))/86400000);
   const serial=crypto.getRandomValues(new Uint8Array(4));
-  const bound=typeof shopId==='string'&&/^shop-[a-z0-9-]{6,40}$/.test(shopId.trim());
-  let payload;
-  if(bound){
-    const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(shopId.trim()))).slice(0,8);
-    payload=new Uint8Array([2,PLANS[plan].code,(days>>8)&255,days&255,...serial,...digest]);
-  }else{
-    payload=new Uint8Array([1,PLANS[plan].code,(days>>8)&255,days&255,...serial]);
-  }
+  /* أكواد جديدة HNT2 مربوطة بالحانوت بوحدها — HNT1 ما كيتولّدش من
+     دابا، والأكواد القديمة كتموت بوحدها ملي يسالي تاريخها */
+  if(!(typeof shopId==='string'&&/^shop-[a-z0-9-]{6,40}$/.test(shopId.trim())))
+    throw new Error('shopId-required');
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(shopId.trim()))).slice(0,8);
+  const payload=new Uint8Array([2,PLANS[plan].code,(days>>8)&255,days&255,...serial,...digest]);
   const sig=new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},privateKey,payload));
   const all=new Uint8Array(payload.length+sig.length);all.set(payload);all.set(sig,payload.length);
-  return {code:(bound?'HNT2-':'HNT1-')+group4(base32(all)),serial:[...serial].map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase()};
+  return {code:'HNT2-'+group4(base32(all)),serial:[...serial].map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase()};
 }
 async function addClient(){
   hideMsg('addErr');hideMsg('addOk');
@@ -1039,6 +1037,7 @@ async function addClient(){
   const price=custom?custom.price:priceFor(plan,months);
   const expiry=expiryFor(realMonths);
   const shopId=$('cShopId').value.trim();
+  if(!/^shop-[a-z0-9-]{6,40}$/.test(shopId))return showErr('addErr','دخّل معرف الحانوت (shop-…) اللي كيبان عند الزبون في الإعدادات ورسالة واتساب — الأكواد الجديدة مربوطة بالحانوت وما كتتصايبش بلا معرف.');
   const {code,serial}=await makeCode(basePlan,expiry,shopId);
   const client={id:Date.now().toString(36),shop,phone,plan:basePlan,planLabel:custom?custom.name:null,
     months:realMonths,price,issuedAt:Date.now(),expiryAt:expiry.getTime(),code,serial,
@@ -1212,6 +1211,7 @@ function renderClients(){
     const months=parseInt(document.querySelector('[data-ext-months="'+esc(c.id)+'"]').value,10)||1;
     const base=new Date(Math.max(Date.now(),c.expiryAt));
     base.setMonth(base.getMonth()+months);
+    if(!/^shop-[a-z0-9-]{6,40}$/.test(c.shopId||'')){alert('هاد الزبون ما عندوش معرف حانوت (shop-…) مسجل، والأكواد الجديدة مربوطة بالحانوت. طلب منو معرف الحانوت من الإعدادات عندو، وزيدو كزبون جديد بالمعرف باش يتصايب ليه كود HNT2.');return;}
     const made=await makeCode(c.plan,base,c.shopId);
     c.code=made.code;c.serial=made.serial;c.expiryAt=base.getTime();c.months=months;c.cancelled=false;
     c.price=priceFor(c.plan,months);
@@ -1334,6 +1334,7 @@ $('trialBtn').onclick=async()=>{
   if(!/^(\+212|0)[5-7]\d{8}$/.test(phone))return showErr('addErr','رقم التيليفون ما صحيحش (مثال: 06xxxxxxxx).');
   const expiry=new Date(Date.now()+14*86400000);
   const shopId=$('cShopId').value.trim();
+  if(!/^shop-[a-z0-9-]{6,40}$/.test(shopId))return showErr('addErr','دخّل معرف الحانوت (shop-…) اللي كيبان عند الزبون في الإعدادات ورسالة واتساب — الأكواد الجديدة مربوطة بالحانوت وما كتتصايبش بلا معرف.');
   const {code,serial}=await makeCode('business',expiry,shopId);
   const client={id:Date.now().toString(36),shop,phone,plan:'business',planLabel:'تجربة 14 يوم',
     months:0,price:0,issuedAt:Date.now(),expiryAt:expiry.getTime(),code,serial,

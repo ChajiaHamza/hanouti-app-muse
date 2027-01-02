@@ -128,7 +128,7 @@ const profitHidden = () => !!(typeof S !== 'undefined' && S && S.settings &&
   (S.settings.hideProfit || (S.settings.workerMode && !(S.settings.workerPerms || {}).profit)));
 /* الأدوار: صاحب الحساب كيقرر شنو يشوف الخدام. الصلاحيات كتتحكم
    فيها من الإعدادات، ووضع الخدام كيتفعّل في الجهاز والخروج منو
-   بكلمة سر الحساب ولا PIN — ماشي بزر عادي يقدر يضغطو الخدام. */
+   بكلمة سر الحساب بوحدها (ماشي PIN) — ماشي بزر عادي يقدر يضغطو الخدام. */
 const workerCan = (area) => !(typeof S !== 'undefined' && S?.settings?.workerMode) ||
   !!(S.settings.workerPerms || {})[area];
 const pMoney = (n, cls='') => profitHidden() ? '••••••' : money(n, cls);
@@ -340,7 +340,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 93, apk: 93};
+const APP_VERSION = {web: 94, apk: 93};
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const LEGAL_BASE = UPDATE_BASE + 'legal/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
@@ -830,7 +830,7 @@ function preserveDeviceSettings(restored, current) {
   /* وضع الخدام وصلاحياتو ديال هاد الجهاز: ملف مستورد ما يخرجش منو ولا يوسّعها */
   rs.workerMode = !!cs.workerMode;
   rs.activeWorkerId = cs.activeWorkerId || null;
-  rs.workerPerms = Object.assign({profit:false, reports:false, credit:true, settings:false},
+  rs.workerPerms = Object.assign({profit:false, reports:false, credit:true, settings:false, products:false, cheques:false},
     (cs.workerPerms && typeof cs.workerPerms === 'object') ? cs.workerPerms : {});
   rs.currency = cs.currency || rs.currency;
   rs.receiptPrintSize = cs.receiptPrintSize || rs.receiptPrintSize;
@@ -846,9 +846,8 @@ function preserveDeviceSettings(restored, current) {
     restored.meta.planSince = current.meta.planSince;
     restored.meta.activation = current.meta.activation || null;
     /* تاريخ بداية التجربة كيبقى الأقدم: الـbackup ما كيرجعش التجربة من جديد */
-    const trialDates = [restored.meta.trialStartedAt, current.meta.trialStartedAt]
-      .map(Number).filter(x => Number.isFinite(x) && x > 0);
-    restored.meta.trialStartedAt = trialDates.length ? Math.min(...trialDates) : null;
+    restored.meta.trialStartedAt = clampTrialStart(restored,
+      [restored.meta.trialStartedAt, current.meta.trialStartedAt]);
   }
   return restored;
 }
@@ -926,9 +925,8 @@ function applyDeviceSecurity(state, sec) {
     state.meta.planSince = sec.planSince || state.meta.planSince;
     state.meta.activation = sanitizeActivation(sec.activation);
   }
-  const trialDates = [state.meta.trialStartedAt, sec.trialStartedAt]
-    .map(Number).filter(x => Number.isFinite(x) && x > 0);
-  state.meta.trialStartedAt = trialDates.length ? Math.min(...trialDates) : null;
+  state.meta.trialStartedAt = clampTrialStart(state,
+    [state.meta.trialStartedAt, sec.trialStartedAt]);
   return !!(sec.pinHash || sec.accountPassHash || sec.authSession);
 }
 async function persistDeviceSecurity() {
@@ -1120,7 +1118,7 @@ function blankState() {
   return {
     version: 1,
     meta: { deviceId: 'dev-' + uid(), shopId: 'shop-' + uid(), seeded: false, onboarded: false, tourPending: false, tourDone: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'basic', planSince: Date.now(), trialStartedAt: null },
-    settings: { shopName: 'حانوتي', shopType: 'general', categories: [], ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, recoveryHash: null, recoverySalt: null, recoveryFails: 0, recoveryLockedUntil: 0, recoveryAckPending: false, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: true, authFails: 0, authLockedUntil: 0, workerMode: false, activeWorkerId: null, workerPerms: {profit:false, reports:false, credit:true, settings:false}, receiptPrintSize: 'thermal80', lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null, securityResetNeeded: false },
+    settings: { shopName: 'حانوتي', shopType: 'general', categories: [], ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, recoveryHash: null, recoverySalt: null, recoveryFails: 0, recoveryLockedUntil: 0, recoveryAckPending: false, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: true, authFails: 0, authLockedUntil: 0, workerMode: false, activeWorkerId: null, workerPerms: {profit:false, reports:false, credit:true, settings:false, products:false, cheques:false}, receiptPrintSize: 'thermal80', lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null, securityResetNeeded: false },
     products: [], customers: [], sales: [], purchases: [], adjustments: [],
     payments: [], expenses: [], returns: [], supplierPayments: [], heldCarts: [], cheques: [], workers: [], auditLog: []
   };
@@ -1135,7 +1133,7 @@ function normalizeState(state) {
   out.settings = Object.assign(base.settings, state.settings || {});
   out.settings.recoveryAckPending = !!out.settings.recoveryAckPending;
   out.settings.workerMode = !!out.settings.workerMode;
-  out.settings.workerPerms = Object.assign({profit:false, reports:false, credit:true, settings:false},
+  out.settings.workerPerms = Object.assign({profit:false, reports:false, credit:true, settings:false, products:false, cheques:false},
     (out.settings.workerPerms && typeof out.settings.workerPerms === 'object') ? out.settings.workerPerms : {});
   if (typeof out.meta.shopId !== 'string' || !/^shop-[a-z0-9-]{6,40}$/.test(out.meta.shopId))
     out.meta.shopId = 'shop-' + uid();
@@ -1195,8 +1193,8 @@ function normalizeState(state) {
     passSalt: (typeof w.passSalt === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(w.passSalt)) ? w.passSalt : null,
     passFails: Math.min(100, Math.max(0, Number(w.passFails) || 0)),
     passLockedUntil: Math.max(0, Number(w.passLockedUntil) || 0),
-    perms: Object.assign({profit:false, reports:false, credit:true, settings:false},
-      (w.perms && typeof w.perms === 'object') ? Object.fromEntries(['profit','reports','credit','settings'].map(k => [k, !!w.perms[k]])) : {}),
+    perms: Object.assign({profit:false, reports:false, credit:true, settings:false, products:false, cheques:false},
+      (w.perms && typeof w.perms === 'object') ? Object.fromEntries(['profit','reports','credit','settings','products','cheques'].map(k => [k, !!w.perms[k]])) : {}),
     createdAt: Number(w.createdAt) || Date.now(), updatedAt: Number(w.updatedAt) || Date.now()
   })).filter(w => w.name);
   if (out.settings.activeWorkerId && !out.workers.some(w => w.id === out.settings.activeWorkerId))
@@ -1230,8 +1228,7 @@ function normalizeState(state) {
   }
   if (!['basic','pro','business'].includes(out.meta.plan)) out.meta.plan = 'basic';
   out.meta.activation = sanitizeActivation(out.meta.activation);
-  out.meta.trialStartedAt = (Number.isFinite(Number(out.meta.trialStartedAt)) && Number(out.meta.trialStartedAt) > 1577836800000)
-    ? Number(out.meta.trialStartedAt) : null;
+  out.meta.trialStartedAt = clampTrialStart(out, [out.meta.trialStartedAt]);
   if (!['thermal58','thermal80','a4'].includes(out.settings.receiptPrintSize)) out.settings.receiptPrintSize = 'thermal80';
   if (!SHOP_TYPES.some(t => t.id === out.settings.shopType)) out.settings.shopType = 'general';
   /* أصناف الحانوت: لائحة خاصة بيه. الحوانيت القديمة بلا لائحة محفوظة
@@ -1385,10 +1382,45 @@ const PLAN_LIMITS = {basic:{products:50, customers:50}, pro:{products:100, custo
 const PLAN_FEATURES = {basic:{}, pro:{weekReports:1, statement:1, csv:1, heldCarts:1}, business:{weekReports:1, statement:1, cheques:1, monthReports:1, fullReports:1, csv:1, heldCarts:1, customPeriod:1}};
 /* تجربة 14 يوم من خلق الحانوت بعد الحساب: مزايا الخطة العليا كاملة،
    ومن بعد ما تسالي كيتقفل البيع والمنتوجات حتى يتفعّل كود — البيانات
-   كتبقى كاملة. الحوانيت القدام بلا تاريخ بداية ما كيتقفلوش فجأة. */
+   كتبقى كاملة. حانوت فيه بيانات بلا بداية تجربة صالحة كيتعتبر سالات. */
 const TRIAL_DAYS = 14;
-const trialEndAt = () => S?.meta?.trialStartedAt ? S.meta.trialStartedAt + TRIAL_DAYS * DAY : null;
-const trialActive = (now = Date.now()) => !!trialEndAt() && now < trialEndAt();
+/* بداية التجربة ما كتتقبلش في المستقبل، وما كتكونش من بعد أقدم دليل
+   على الخدمة (أول بيعة ولا أول سطر في السجل): اللي بدّل التاريخ في
+   التخزين باش يرجّع التجربة، كيتقيّد بأقدم دليل موجود. كيتطبق على
+   الحالة وسجل device-security بجوج (clampTrialStart في كل بلاصة). */
+function validTrialStart(v, now = Date.now()) {
+  const n = Number(v);
+  return (Number.isFinite(n) && n > 1577836800000 && n <= now) ? n : null;
+}
+function earliestShopEvidence(state) {
+  const dates = [];
+  for (const s of state?.sales || []) {
+    const d = Number(s?.date);
+    if (Number.isFinite(d) && d > 1577836800000) dates.push(d);
+  }
+  for (const a of state?.auditLog || []) {
+    const d = Number(a?.at);
+    if (Number.isFinite(d) && d > 1577836800000) dates.push(d);
+  }
+  return dates.length ? Math.min(...dates) : null;
+}
+function clampTrialStart(state, candidates, now = Date.now()) {
+  const valid = (candidates || []).map(v => validTrialStart(v, now)).filter(Boolean);
+  if (!valid.length) return null;
+  let start = Math.min(...valid);
+  const evidence = earliestShopEvidence(state);
+  if (evidence && evidence <= now) start = Math.min(start, evidence);
+  return start;
+}
+const shopHasData = (state) =>
+  !!((state?.sales || []).length || (state?.auditLog || []).length);
+const effectiveTrialStart = (now = Date.now()) =>
+  clampTrialStart(S, [S?.meta?.trialStartedAt], now);
+const trialEndAt = (now = Date.now()) => {
+  const start = effectiveTrialStart(now);
+  return start ? start + TRIAL_DAYS * DAY : null;
+};
+const trialActive = (now = Date.now()) => !!trialEndAt(now) && now < trialEndAt(now);
 const trialDaysLeft = (now = Date.now()) => trialActive(now) ? Math.ceil((trialEndAt() - now) / DAY) : 0;
 /* التفعيل الصالح هو غير اللي تعاود التحقق من توقيع الكود ديالو في
    هاد الجلسة (verifyStoredActivation) — سجل مكتوب يدوياً بـexpiryAt
@@ -1399,8 +1431,14 @@ const hasValidActivation = (now = Date.now()) => {
     activationVerifiedKey &&
     activationVerifiedKey === activationKeyOf(act));
 };
-const trialEnded = (now = Date.now()) =>
-  !!trialEndAt() && now >= trialEndAt() && !hasValidActivation(now);
+const trialEnded = (now = Date.now()) => {
+  if (hasValidActivation(now)) return false;
+  /* حانوت فيه بيانات (بيعة ولا سجل) بلا بداية تجربة صالحة — محذوفة
+     ولا في المستقبل — التجربة سالات، ماشي «ما كاينش تجربة» */
+  if (!effectiveTrialStart(now))
+    return shopHasData(S) && !(S.meta.seeded && !S.meta.onboarded);
+  return now >= trialEndAt(now);
+};
 const effectivePlanId = () => trialActive() ? 'business' : (S?.meta?.plan || 'basic');
 function trialBannerHtml() {
   if (!trialActive()) return '';
@@ -1827,7 +1865,7 @@ function go(route, params={}) {
 let installPromptEvent = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPromptEvent = e; });
 function activationCodeField(id, withIcon = true) {
-  return `<div class="code-field">${withIcon ? icon('key') : ''}<input id="${id}" type="text" dir="ltr" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="HNT1-XXXX-XXXX-…"></div>`;
+  return `<div class="code-field">${withIcon ? icon('key') : ''}<input id="${id}" type="text" dir="ltr" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="HNT2-XXXX-XXXX-…"></div>`;
 }
 function viewTrialEnded(el) {
   el.innerHTML = `
@@ -1860,7 +1898,7 @@ function viewTrialEnded(el) {
 }
 function render() {
   enforceActivationExpiry();
-  const workerBlocked = {reports:'reports', archive:'reports', customers:'credit', cheques:'credit', settings:'settings', plans:'settings', update:'settings', workers:'settings', changelog:'settings'};
+  const workerBlocked = {reports:'reports', archive:'reports', customers:'credit', cheques:'cheques', settings:'settings', plans:'settings', update:'settings', workers:'settings', changelog:'settings'};
   if (workerBlocked[UI.route] && !workerCan(workerBlocked[UI.route])) {
     UI.route = 'home';
     setTimeout(() => toast('هاد البلاصة مخفية على الخدام — صاحب الحانوت كيتحكم فيها من الإعدادات', 'error'), 60);
@@ -1978,7 +2016,7 @@ function viewHome(el) {
         <div class="chart-day">${i===6 ? 'اليوم' : dayName(d).slice(0,7)}</div></div>`).join('')}
     </div></div>
 
-    ${planFeature('cheques') && chequeDueSoon().length ? `<div class="section-title">${icon('wallet')} شيكات قرب الاستحقاق ديالها</div>
+    ${planFeature('cheques') && workerCan('cheques') && chequeDueSoon().length ? `<div class="section-title">${icon('wallet')} شيكات قرب الاستحقاق ديالها</div>
       <div class="list">${chequeDueSoon().slice(0,4).map(c=>`
         <button class="row-item" data-go="cheques"><span class="thumb-ph">${icon('wallet')}</span>
           <span class="row-main"><span class="row-title" data-no-i18n>${esc(c.person)}</span>
@@ -2171,14 +2209,15 @@ function viewProducts(el) {
         ${p.qty<=p.threshold ? `<button class="btn btn-amber btn-sm add-stock-btn" data-addstock="${esc(p.id)}">${icon('plus')} زيد</button>` : ''}
       </div>`).join('')}</div>`
     : `<div class="card">${emptyState('box','ما كاين حتى منتوج','زيد أول منتوج وغادي يتولد ليه QR خاص بيه.',
-        `<button class="btn btn-primary" id="addFirst">${icon('plus')} زيد منتوج</button>`)}</div>`}
-    <button class="fab" id="addProduct">${icon('plus')} منتوج جديد</button>`;
+        workerCan('products') ? `<button class="btn btn-primary" id="addFirst">${icon('plus')} زيد منتوج</button>` : '')}</div>`}
+    ${workerCan('products') ? `<button class="fab" id="addProduct">${icon('plus')} منتوج جديد</button>` : ''}`;
   const pq = $('#pq', el);
   pq.oninput = () => { UI.productQ = pq.value; syncRouteHash(); const pos = pq.selectionStart; viewProducts(el);
     const nq = $('#pq', el); nq.focus(); nq.setSelectionRange(pos,pos); };
   $$('[data-cat]', el).forEach(b => b.onclick = () => { UI.productCat = b.dataset.cat; syncRouteHash(); viewProducts(el); });
   $('#psortBtn', el).onclick = () => { openProductSortSheet(el); translateDom($('#sheetRoot')); };
-  $('#addProduct', el).onclick = () => openProductForm();
+  const addProductBtn = $('#addProduct', el);
+  if (addProductBtn) addProductBtn.onclick = () => openProductForm();
   const af = $('#addFirst', el); if (af) af.onclick = () => openProductForm();
   $('#labelsBtn', el).onclick = () => go('labels');
   $$('[data-product]', el).forEach(b => b.onclick = () => openProductDetail(b.dataset.product));
@@ -2293,6 +2332,10 @@ function openQuickStockIn(p, onDone) {
 
 function openProductForm(existing=null, opts={}) {
   if (trialEnded()) { render(); return; }
+  if (!workerCan('products')) {
+    toast('المنتوجات مخفية على الخدام — صاحب الحانوت كيتحكم فيها من الإعدادات', 'error');
+    return;
+  }
   if (!existing) { const lim = canAddProduct(); if (!lim.ok) { planLimitDialog(lim.error, lim.kind); return; } }
   const p = existing || {name: opts.prefillName || '', category: '', buy:'', sell:'', qty:'', threshold:5, unit:shopUnits()[0], photo:null, barcode:'', expiry:null};
   /* أصناف هاد الحانوت بوحدو (+ صنف المنتوج الحالي إلا كان كيتعدّل)،
@@ -2500,19 +2543,21 @@ function openProductDetail(id) {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px">
       <button class="btn btn-amber" id="pdAddStock">${icon('truck')} زيد السلعة</button>
       <button class="btn btn-primary" id="pdSell">${icon('scan')} بيع</button>
-      <button class="btn btn-ghost" id="pdEdit">${icon('edit')} تعديل</button>
+      ${workerCan('products') ? `<button class="btn btn-ghost" id="pdEdit">${icon('edit')} تعديل</button>` : ''}
       <button class="btn btn-ghost" id="pdLabel">${icon('printer')} ملصق QR</button>
-      <button class="btn btn-danger" id="pdDelete" style="grid-column:1/-1">${icon('trash')} حذف</button>
+      ${workerCan('products') ? `<button class="btn btn-danger" id="pdDelete" style="grid-column:1/-1">${icon('trash')} حذف</button>` : ''}
     </div>
   `, (root) => {
-    $('#pdEdit',root).onclick = () => openProductForm(p);
+    const pdEdit = $('#pdEdit',root);
+    if (pdEdit) pdEdit.onclick = () => openProductForm(p);
     $('#pdAddStock',root).onclick = () => openQuickStockIn(p, () => openProductDetail(p.id));
     $('#pdSell',root).onclick = () => {
       if (p.qty <= 0) return openQuickStockIn(p, () => openProductDetail(p.id));
       addToCart(p.id, 1); closeSheet(); go('sell');
     };
     $('#pdLabel',root).onclick = () => { UI.labelSel = {[p.id]: 6}; closeSheet(); go('labels'); };
-    $('#pdDelete',root).onclick = async () => {
+    const pdDelete = $('#pdDelete',root);
+    if (pdDelete) pdDelete.onclick = async () => {
       const ok = await confirmDialog({title:'حذف المنتوج؟', danger:true, confirmText:'أييه، حذف',
         body:`غادي يتحذف «${esc(p.name)}» من القائمة، ولكن المبيعات القديمة غادي تبقى مسجلة، والكود <b>${esc(p.code)}</b> ما غاديش يتعاود لمنتوج آخر.`});
       if (!ok) return;
@@ -4328,7 +4373,8 @@ async function shopIdHashBytes(shopId) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(shopId || '')));
   return new Uint8Array(digest).slice(0, 8);
 }
-/* HNT1: أكواد قديمة بلا ربط (كتبقى خدامة باش ما يتقفل حتى زبون خلّص).
+/* HNT1: أكواد قديمة بلا ربط — ما كيتولّد حتى كود جديد بيها من
+   اللوحة، واللي عندو واحد كيبقى خدام حتى يسالي تاريخه ويموت.
    HNT2: مربوط بمعرّف الحانوت داخل payload الموقّع — كود حانوت ما
    كيخدمش في حانوت آخر، وكيبقى خدام إلا رجع الحانوت من نسختو. */
 async function verifyActivationCode(raw) {
@@ -4707,7 +4753,7 @@ async function fullDeviceReset() {
   } catch {}
   location.reload();
 }
-const WORKER_PERM_LABELS = [['profit','الربح وثمن الشراء'],['reports','الفلوس والتقارير'],['credit','الكريدي والزبناء'],['settings','الإعدادات والاشتراك']];
+const WORKER_PERM_LABELS = [['profit','الربح وثمن الشراء'],['reports','الفلوس والتقارير'],['credit','الكريدي والزبناء'],['settings','الإعدادات والاشتراك'],['products','المنتوجات: زيادة وتعديل وحذف'],['cheques','الشيكات']];
 function activeWorker() {
   return (S.workers || []).find(w => w.id === S.settings.activeWorkerId) || null;
 }
@@ -4750,21 +4796,23 @@ function enterWorkerMode(worker) {
   S.settings.workerMode = true;
   appendAudit('دخول وضع الخدام', worker ? worker.name : '');
   save(); go('home');
-  toast('تفعّل وضع الخدام — الخروج بكلمة سر الحساب ولا PIN');
+  toast('تفعّل وضع الخدام — الخروج بكلمة سر الحساب');
 }
 function exitWorkerMode() {
-  const usePin = !!S.settings.pinHash;
+  /* الخروج من وضع الخدام بكلمة سر الحساب بوحدها — PIN ما كيفتحش
+     وضع صاحب الحانوت أبداً، حيت الخدام يقدر يعرفو ولا يخمّنو */
   openSheet('خروج من وضع الخدام', `
-    <p class="muted small" style="line-height:1.8;margin-top:0">${usePin ? 'دخّل رمز PIN ديال صاحب الحانوت' : 'دخّل كلمة سر الحساب ديال صاحب الحانوت'} باش ترجع لوضع صاحب الحانوت.</p>
-    <div class="field"><label>${usePin ? 'رمز PIN' : 'كلمة السر'}</label>
-      <input class="input" id="workerExitSecret" type="password" ${usePin ? 'inputmode="numeric" maxlength="4"' : ''} autocomplete="current-password" placeholder="••••"></div>
+    <p class="muted small" style="line-height:1.8;margin-top:0">دخّل كلمة سر الحساب ديال صاحب الحانوت باش ترجع لوضع صاحب الحانوت.</p>
+    ${S.settings.accountPassHash ? `<div class="field"><label>كلمة السر</label>
+      <input class="input" id="workerExitSecret" type="password" autocomplete="current-password" placeholder="••••••••"></div>`
+      : '<div class="warn-box">ما كاينة حتى كلمة سر حساب في هاد الجهاز، فالخروج من وضع الخدام ما يمكنش دابا. تواصل مع دعم حانوتي بواتساب من صفحة الاشتراك.</div>'}
     <div class="tiny" id="workerExitErr" style="color:var(--red);min-height:1.4em;margin-bottom:8px"></div>
-    <button class="btn btn-primary btn-block" id="workerExitGo">${icon('lock')} تأكيد الخروج</button>`, (root) => {
+    <button class="btn btn-primary btn-block" id="workerExitGo" ${S.settings.accountPassHash ? '' : 'disabled'}>${icon('lock')} تأكيد الخروج</button>`, (root) => {
     $('#workerExitGo', root).onclick = async () => {
       const v = $('#workerExitSecret', root).value;
-      const ok = usePin ? await verifyPin(v)
-        : !!S.settings.accountPassHash && (await hashPin(v, S.settings.accountPassSalt)) === S.settings.accountPassHash;
-      if (!ok) { $('#workerExitErr', root).textContent = pinLockMessage() || 'الرمز غلط — عاود المحاولة'; return; }
+      const ok = !!S.settings.accountPassHash &&
+        (await hashPin(v, S.settings.accountPassSalt)) === S.settings.accountPassHash;
+      if (!ok) { $('#workerExitErr', root).textContent = 'كلمة السر غلط — عاود المحاولة'; return; }
       S.settings.workerMode = false; S.settings.activeWorkerId = null; appendAudit('خروج وضع الخدام',''); save(); closeSheet(); render();
       toast('رجعتي لوضع صاحب الحانوت');
     };
@@ -4848,7 +4896,7 @@ function viewWorkers(el) {
     const passSalt = randomSalt();
     S.workers.push({id: uid(), name, phone, email,
       passSalt, passHash: await hashPin(pass, passSalt), passFails: 0, passLockedUntil: 0,
-      perms: {profit:false, reports:false, credit:true, settings:false},
+      perms: {profit:false, reports:false, credit:true, settings:false, products:false, cheques:false},
       createdAt: Date.now(), updatedAt: Date.now()});
     appendAudit('زيادة خدام', name);
     save(); render(); toast('تزاد الخدام');
@@ -5146,7 +5194,7 @@ function viewSettings(el) {
     if (!ok) return;
     const keep = {shopName:S.settings.shopName, shopType:S.settings.shopType, ownerName:S.settings.ownerName, accountEmail:S.settings.accountEmail, accountPhone:S.settings.accountPhone, accountPassHash:S.settings.accountPassHash, accountPassSalt:S.settings.accountPassSalt,
       recoveryHash:S.settings.recoveryHash, recoverySalt:S.settings.recoverySalt, recoveryFails:S.settings.recoveryFails, recoveryLockedUntil:S.settings.recoveryLockedUntil, recoveryAckPending:S.settings.recoveryAckPending,
-      pinHash:S.settings.pinHash, pinSalt:S.settings.pinSalt, pinFails:S.settings.pinFails, pinLockedUntil:S.settings.pinLockedUntil, authSession:S.settings.authSession, plan:S.meta.plan, activation:S.meta.activation};
+      pinHash:S.settings.pinHash, pinSalt:S.settings.pinSalt, pinFails:S.settings.pinFails, pinLockedUntil:S.settings.pinLockedUntil, authSession:S.settings.authSession, plan:S.meta.plan, activation:S.meta.activation, trialStartedAt:S.meta.trialStartedAt};
     S = blankState();
     Object.assign(S.settings, keep); S.meta.plan = keep.plan; S.meta.activation = keep.activation; S.meta.trialStartedAt = keep.trialStartedAt || null; delete S.settings.plan; delete S.settings.activation; delete S.settings.trialStartedAt; S.meta.seeded = true; S.meta.onboarded = true;
     UI.cart = []; save(); go('home'); toast('تمسح كلشي — مرحبا بيك في حانوتك الجديد');
@@ -5970,6 +6018,9 @@ function startTour(step = 0) {
 function showLock(notice = '') {
   const el = $('#lockScreen');
   el.hidden = false;
+  /* جلسة خدام: شاشة القفل كتقبل كلمة سر الخدام نفسو وكتدخلو نيشان
+     لوضع الخدام — ما خاصوش يعرف PIN ديال صاحب الحانوت */
+  const lockWorker = S.settings.workerMode ? activeWorker() : null;
   let entered = '';
   el.innerHTML = `
     <img src="icons/icon-512.png" alt="">
@@ -5982,8 +6033,21 @@ function showLock(notice = '') {
       <span></span><button class="pin-key num" data-key="0">0</button>
       <button class="pin-key" data-key="del" aria-label="مسح">${icon('back')}</button>
     </div>
-    <button class="lock-forgot" id="lockForgotPin">نسيت الـPIN؟</button>`;
+    <button class="lock-forgot" id="lockForgotPin">نسيت الـPIN؟</button>
+    ${lockWorker?.passHash ? `<div style="width:min(320px,86vw);margin-top:16px;text-align:start">
+      <div style="color:#bfe3da;font-size:.9rem;margin-bottom:8px">ولا دخّل بكلمة سر الخدام <b data-no-i18n>${esc(lockWorker.name)}</b> باش تكمل في وضع الخدام</div>
+      <input class="input" id="lockWorkerPass" type="password" autocomplete="current-password" placeholder="كلمة سر الخدام">
+      <button class="btn btn-amber btn-block" id="lockWorkerGo" style="margin-top:10px">دخول كخدام</button>
+    </div>` : ''}`;
   $('#lockForgotPin', el).onclick = () => showPinReset();
+  const lockWorkerGo = $('#lockWorkerGo', el);
+  if (lockWorkerGo) lockWorkerGo.onclick = async () => {
+    const res = await Auth.worker(lockWorker.email || lockWorker.phone,
+      $('#lockWorkerPass', el).value);
+    if (res.error) { $('#lockMsg', el).textContent = res.error; return; }
+    el.hidden = true; el.innerHTML = ''; lastActivity = Date.now();
+    render();
+  };
   const draw = () => $$('#pinDots .pin-dot', el).forEach((d,i)=>d.classList.toggle('full', i<entered.length));
   const msg = $('#lockMsg', el);
   let lockTimer = null;

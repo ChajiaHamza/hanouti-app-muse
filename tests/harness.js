@@ -189,6 +189,8 @@ const tests=`
   // تجربة 14 يوم: مزايا الأعمال، عدّاد، قفل من بعد، والـbackup ما كيرجعش البداية
   S.meta.plan='basic'; S.meta.activation=null; S.settings.hideProfit=true;
   S.meta.trialStartedAt=Date.now()-5*DAY;
+  S.sales.forEach(x=>x.date=S.meta.trialStartedAt);
+  S.auditLog.forEach(x=>x.at=S.meta.trialStartedAt);
   ok('trial active = business features + unlimited', trialActive() && effectivePlanId()==='business' && planFeature('cheques') && planFeature('customPeriod') && canAddProduct().ok);
   ok('trial counter 9 days left', trialDaysLeft()===9 && trialBannerHtml().includes('9') && trialBannerHtml().includes('التجربة'));
   ok('hideProfit independent of trial', S.settings.hideProfit===true);
@@ -207,7 +209,15 @@ const tests=`
   ok('import keeps oldest trial start', (()=>{const r=blankState(); r.meta.trialStartedAt=Date.now(); const c=blankState(); c.meta.trialStartedAt=Date.now()-20*DAY; preserveDeviceSettings(r,c); return r.meta.trialStartedAt===c.meta.trialStartedAt;})());
   ok('normalize sanitizes trial start', normalizeState({...blankState(),meta:{...blankState().meta,trialStartedAt:'evil'}}).meta.trialStartedAt===null);
   S.meta.trialStartedAt=null;
-  ok('existing shop without trial not locked', !trialEnded() && !trialActive());
+  const savedSales94=S.sales, savedAudit94=S.auditLog;
+  S.meta.seeded=false; S.meta.onboarded=true; S.sales=[{date:Date.now()}]; S.auditLog=[];
+  ok('shop with data and no trial start = trial ended', trialEnded() && !trialActive());
+  S.meta.seeded=true; S.meta.onboarded=false;
+  ok('seeded demo before onboarding not locked', !trialEnded());
+  S.meta.seeded=false; S.meta.onboarded=true;
+  ok('future trial start rejected', normalizeState({...blankState(),meta:{...blankState().meta,trialStartedAt:Date.now()+7*DAY}}).meta.trialStartedAt===null);
+  ok('trial start clamped to first sale', (()=>{const st=blankState(); st.meta.trialStartedAt=Date.now()-1*DAY; st.sales=[{date:Date.now()-20*DAY}]; return normalizeState(st).meta.trialStartedAt===st.sales[0].date;})());
+  S.sales=savedSales94; S.auditLog=savedAudit94;
   // كارط التحديث: كيبان غير ملي كاين جديد، التأجيل 3 أيام، ويمشي بعد التحديث
   saveUpdatePrefs({auto:true,lastCheck:0,lastAvailable:0,dismissed:0,snoozedVersion:0,snoozedUntil:0});
   ok('update card hidden when up to date', updateCardLatest()===0 && updateCardHtml()==='');
@@ -1138,17 +1148,22 @@ const updOk=[
  ['v86 SOLID pure helpers', appSrc.includes('lockRemainingSec')&&appSrc.includes('canAddToPlan')&&appSrc.includes('activeRecords')&&appSrc.includes('waUrl')&&appSrc.includes('verifyEcdsa')],
  ['v86 shop-bound HNT2 + signed update + audit chain', appSrc.includes('HNT2-')&&appSrc.includes('shopIdHashBytes')&&appSrc.includes('verifyUpdateManifest')&&appSrc.includes('appendAudit')&&appSrc.includes('verifyAuditChain')],
  ['v86 CSP + sw app-only cache', idxHtml.includes('Content-Security-Policy')&&fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('appPath')],
- ['version.json web 93 apk 93 signed', ver.webVersion===93&&ver.apkVersion===93&&typeof ver.sig==='string'&&ver.sig.length>40],
+ ['version.json web 94 apk 93 signed', ver.webVersion===94&&ver.apkVersion===93&&typeof ver.sig==='string'&&ver.sig.length>40],
  ['plan feats + wa button EN/FR i18n v80', appSrc.includes('Customer statement via WhatsApp')&&appSrc.includes('Suivi des chèques')&&appSrc.includes('esc(t(f))')&&appSrc.includes('plan-wa-btn')&&appSrc.includes("t('بواتساب')")],
  ['low-stock row + restock head layout v80', appSrc.includes('row-item low-row')&&appSrc.includes('restock-head')&&css.includes('.row-open .badge')&&css.includes('.section-title{flex-wrap:wrap}')],
- ['app version web93 apk93', appSrc.includes('APP_VERSION = {web: 93, apk: 93}')],
+ ['app version web94 apk93', appSrc.includes('APP_VERSION = {web: 94, apk: 93}')],
  ['download legal links styled, no browser blue, 2-col on phone', (()=>{const dl=fs.readFileSync(path.join(__dirname,'..','download/index.html'),'utf8');return dl.includes('class="legal"')&&dl.includes('.legal a{color:var(--teal800);text-decoration:none')&&dl.includes('.legal a:visited{color:var(--teal800)}')&&dl.includes('grid-template-columns:auto auto')&&!dl.includes('<div style="margin:10px 0"><a href="../legal/');})()],
+ ['v94 trial: future start rejected, clamped to oldest evidence, data+no-start ended', appSrc.includes('function clampTrialStart')&&appSrc.includes('n <= now')&&appSrc.includes('earliestShopEvidence')&&appSrc.includes('return shopHasData(S) && !(S.meta.seeded && !S.meta.onboarded)')&&appSrc.includes('clampTrialStart(state,')&&appSrc.includes('clampTrialStart(restored,')&&appSrc.includes('clampTrialStart(out, [out.meta.trialStartedAt])')],
+ ['v94 worker exit account password only + lock accepts worker password', appSrc.includes('الخروج من وضع الخدام بكلمة سر الحساب بوحدها')&&!appSrc.includes('usePin ? await verifyPin')&&appSrc.includes('id="lockWorkerPass"')&&appSrc.includes('Auth.worker(lockWorker.email || lockWorker.phone')],
+ ['v94 products+cheques own worker perms', appSrc.includes("['products','المنتوجات: زيادة وتعديل وحذف'],['cheques','الشيكات']")&&appSrc.includes("cheques:'cheques'")&&appSrc.includes("workerCan('products') ? `<button class=\"btn btn-ghost\" id=\"pdEdit\"")&&appSrc.includes("if (!workerCan('products'))")],
+ ['v94 CSP script hashes, no unsafe-inline scripts', (()=>{const idx=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');const csp=(idx.match(/Content-Security-Policy\" content=\"([^\"]+)\"/)||[])[1]||'';const scripts=[...idx.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);const crypto=require('crypto');return scripts.length===2&&scripts.every(x=>csp.includes("'sha256-"+crypto.createHash('sha256').update(x).digest('base64')+"'"))&&!/script-src[^;]*unsafe-inline/.test(csp)&&!/script-src[^;]*unsafe-eval/.test(csp);})()],
+ ['v94 admin issues HNT2 only, shopId required', (()=>{const ad=fs.readFileSync(path.join(__dirname,'..','admin/index.html'),'utf8');return ad.includes("return {code:'HNT2-'+group4(base32(all))")&&!ad.includes("'HNT1-'+group4")&&ad.includes("throw new Error('shopId-required')");})()],
  ['v93 ROUTES includes workers+changelog+cheques', /const ROUTES = \[[^\]]*'workers'[^\]]*'changelog'/.test(appSrc)&&/const ROUTES = \[[^\]]*'cheques'/.test(appSrc)],
  ['v92 changelog+workers standalone pages + ISO date', appSrc.includes('function viewChangelog')&&appSrc.includes('function viewWorkers')&&appSrc.includes("item('changelog'")&&appSrc.includes("item('workers'")&&appSrc.includes('fmtDateISO(a.at)')&&!appSrc.includes("toLocaleDateString('ar-MA')")],
  ['v91 scanner 8s BarcodeDetector timer to ZXing', appSrc.includes('scanTimer = setTimeout')&&appSrc.includes('}, 8000);')&&appSrc.includes('clearScanTimer')&&appSrc.includes('bdActive = false;\n        startZxing();')],
  ['v90 scanner BarcodeDetector fallback + QR quiet zone', appSrc.includes('getSupportedFormats')&&appSrc.includes("supported.includes('qr_code')")&&appSrc.includes('startZxing')&&appSrc.includes('quiet = 4')],
  ['picker panels hidden until tap', appSrc.includes('id="catPanel" hidden') && appSrc.includes('id="unitPanel" hidden') && appSrc.includes('fCatBtn') && appSrc.includes('fUnitBtn')],
- ['sw cache v93 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v93'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
+ ['sw cache v94 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v94'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
  ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
  ['plan totals end in 99 (99/299/599/1199, 199/599/1199/2399, 349/1049/2099/4199)', appSrc.includes('Math.ceil((plan.price * months + 1) / 50) * 50 - 1') && [99,199,349].every((price,i)=>[1,3,6,12].map(m=>m<=1?price:Math.ceil((price*m+1)/50)*50-1).join('/')===['99/299/599/1199','199/599/1199/2399','349/1049/2099/4199'][i])],
  ['plan card headline = total for selected duration (99->299 at 3mo)', appSrc.includes('<span class="num">${planTotal(plan,months)}</span>') && appSrc.includes("months===12?'درهم/سنة'") && !appSrc.includes('المجموع للمدة المختارة')],
@@ -1193,7 +1208,7 @@ const updOk=[
  ['legal pages linked + delete account + alt/focus', appSrc.includes('LEGAL_BASE') && appSrc.includes('حذف الحساب والبيانات — مسح نهائي') && appSrc.includes('alt="${esc(p.name)}"') && css.includes('a:focus-visible') && ['privacy','terms','cookies','delete-account'].every(n=>fs.existsSync(path.join(__dirname,'..','legal',n+'.html')))],
  ['trial ended renamed', appSrc.includes("t('انتهت مدة التجربة')") && !appSrc.includes('التجربة سالت')],
  ['v85 security: worker archive+cheques blocked, sale revalidated, import keeps worker perms',
-    appSrc.includes("archive:'reports'") && appSrc.includes("cheques:'credit'") &&
+    appSrc.includes("archive:'reports'") && appSrc.includes("cheques:'cheques'") &&
     appSrc.includes('إعادة تحقق وقت الإتمام') && appSrc.includes('rs.workerMode = !!cs.workerMode') &&
     appSrc.includes('ثمن الشراء ما يمكنش يكون سالب')],
   ['v87 audit: backup import bounds + crypto uid + dead code removed',
