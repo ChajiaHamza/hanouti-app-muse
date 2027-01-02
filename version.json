@@ -1,9 +1,9 @@
 {
-  "webVersion": 99,
-  "apkVersion": 99,
+  "webVersion": 100,
+  "apkVersion": 100,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "apkSha256": "30cced76831137fba1a10593a07b884c9a815ae7ce00fcde4e318659b09dcb87",
-  "notes": "v99: الصفحة ما كتخرجش على الجنب مع خط كبير، والشريط السفلي كيبقى داخل الشاشة.",
-  "sig": "cYjC5dm53OLdcyajVa4yehILq_crlQ1SimgBI_wsmGnyu8SLsPsy9wEY0sUwDetgmSOJNzO6mEP82FI6rtcSJw",
-  "sig2": "rMmHPWul_gmr8B5JBdZ5MnTaPbEpPlI8NKHvTaRY4juSOO5U6SN2qqvnX_qlJKsX_GsMXsuYm6ZberbBr2xhzQ"
+  "apkSha256": "6ed07897c6820730a95844ac5b8ce035f13d438a77fdf42beca557625e96dd11",
+  "notes": "v100: تصاور المنتوجات ما كتضيعش ملي كيتحل التطبيق، وحد الأجهزة موضّح.",
+  "sig": "TewTM7KAbEhS6-HaNFm43MdVQMNw9EQ_DlKZyfUQhGx2HqJ_tEeDgLybyGzjSsSsCJxiIah0faPrJDZfy6AdNw",
+  "sig2": "nCphIuOLIveQMlpbLTz1liN6RlhPUt8Y2SiByzSMHBOt0qtDMcHdu3iU-qIgHK5wPUi75yn0IlTOP0GUL0Ef0g"
 }
