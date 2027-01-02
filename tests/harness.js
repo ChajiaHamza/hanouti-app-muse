@@ -1141,7 +1141,7 @@ const updOk=[
  ['version.json web 93 apk 90 signed', ver.webVersion===93&&ver.apkVersion===90&&typeof ver.sig==='string'&&ver.sig.length>40],
  ['plan feats + wa button EN/FR i18n v80', appSrc.includes('Customer statement via WhatsApp')&&appSrc.includes('Suivi des chèques')&&appSrc.includes('esc(t(f))')&&appSrc.includes('plan-wa-btn')&&appSrc.includes("t('بواتساب')")],
  ['low-stock row + restock head layout v80', appSrc.includes('row-item low-row')&&appSrc.includes('restock-head')&&css.includes('.row-open .badge')&&css.includes('.section-title{flex-wrap:wrap}')],
- ['app version web93 apk90', appSrc.includes('APP_VERSION = {web: 93, apk: 90}')],
+ ['app version web93 apk93', appSrc.includes('APP_VERSION = {web: 93, apk: 93}')],
  ['v93 ROUTES includes workers+changelog+cheques', /const ROUTES = \[[^\]]*'workers'[^\]]*'changelog'/.test(appSrc)&&/const ROUTES = \[[^\]]*'cheques'/.test(appSrc)],
  ['v92 changelog+workers standalone pages + ISO date', appSrc.includes('function viewChangelog')&&appSrc.includes('function viewWorkers')&&appSrc.includes("item('changelog'")&&appSrc.includes("item('workers'")&&appSrc.includes('fmtDateISO(a.at)')&&!appSrc.includes("toLocaleDateString('ar-MA')")],
  ['v91 scanner 8s BarcodeDetector timer to ZXing', appSrc.includes('scanTimer = setTimeout')&&appSrc.includes('}, 8000);')&&appSrc.includes('clearScanTimer')&&appSrc.includes('bdActive = false;\n        startZxing();')],
