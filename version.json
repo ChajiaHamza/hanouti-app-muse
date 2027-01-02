@@ -1,9 +1,9 @@
 {
-  "webVersion": 97,
-  "apkVersion": 97,
+  "webVersion": 98,
+  "apkVersion": 98,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "apkSha256": "631e779a23d8f9c87e43ae1bb7e6642acbd7449491473b8b3a9266cca80e8485",
-  "notes": "v97: الخدام ما كيخرجش لوضع مول المحل — تسجيل الخروج فقط لشاشة الدخول، حد الخدامة بالخطة (الاحترافية +1، الأعمال +4 كحد أقصى)، والاشتراك السالي كيقفل التطبيق على مول المحل والخدامة حتى يتجدّد.",
-  "sig": "_dTTSkEeTWuU2lsy3lzaAKQNo5D8zACfIC4B8mdkaPAxz0uQnYMOHImPipx0LCMsfiyIgse6RBg3bcXBciZowg",
-  "sig2": "q7dukswO3UN0wtVFoveXGbctPJzQqVgjcwwyCgNrnbvoSvTnWtVfI7EuH32hvpBrJVQ5ajLwlfQ7PEZOtSkzAQ"
+  "apkSha256": "c02be69460011632dbf8f5d98a1f48ab54c16b944792f4cec1e58b123ae9d8fe",
+  "notes": "v98: ترحيل التصاور ملي كيتحل التطبيق، صلاحيات قديمة ما كتوسّعش، شريط سفلي كيبقى داخل الشاشة مع خط كبير، وبداية التجربة من أول تشغيل في الجهاز ماشي من أقدم بيعة.",
+  "sig": "ZFAG9KICFccs_QaL3go96Y_7Z9ViHLKMpd3fHTuceCVCog5uh5WFJGu7HH8-9Vq2j4ymje49nt96CkdEe8Lr1Q",
+  "sig2": "rT2_tnBx1UdvsiMedGlllyzDCDUWFafqruy4qmyZfz1nIJLz5cbXfXaHhFxzTF9n3zpxRgi9urd8OglcQdNjxw"
 }
