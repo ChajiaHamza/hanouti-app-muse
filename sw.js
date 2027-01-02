@@ -1,7 +1,7 @@
 /* حانوتي — Service Worker: التطبيق كامل يخدم بلا أنترنت.
    ASSETS فيها غير الملفات اللي كاينة بالصح في نسخة الريبو (index.html ملف واحد
    فيه الخطوط والأيقونات مضمّنة)، وكل ملف كيتزاد بوحدو باش إلا نقص واحد ما يطيحش التثبيت. */
-const CACHE = 'hanouti-v85';
+const CACHE = 'hanouti-v86';
 const ASSETS = [
   './',
   './index.html',
@@ -38,9 +38,11 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
   /* version.json ما كيتكاشاش: فحص التحديث خاصو يكون جديد ديما */
   const noCache = url.pathname.endsWith('/version.json');
+  /* غير ملفات التطبيق: admin/tests/legal/download ما كيتكاشاوش هنا */
+  const appPath = !/\/(admin|tests|legal|download|themes)\//.test(url.pathname);
   e.respondWith(
     fetch(e.request).then((res) => {
-      if (res && res.ok && !noCache) {
+      if (res && res.ok && !noCache && appPath) {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
       }

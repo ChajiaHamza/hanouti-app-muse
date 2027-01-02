@@ -1002,6 +1002,22 @@ const tests=`
     S.settings.authSession={method:'email',identifier:'owner@test.ma',at:Date.now()};
     ok('v85 own email session kept', !!Auth.current());
   }
+  // v86 SOLID + security
+  {
+    ok('v86 lockRemainingSec pure', lockRemainingSec(100000, 70000)===30 && lockRemainingSec(0,70000)===0);
+    ok('v86 lockMessage exact', lockMessage(30).includes('30') && lockMessage(0)==='');
+    ok('v86 waUrl', waUrl('2126','a b')==='https://wa.me/2126?text=a%20b');
+    S.auditLog=[]; appendAudit('تعديل منتوج','زيت'); appendAudit('تبديل ثمن','زيت 70 ← 75');
+    ok('v86 audit chain verifies', verifyAuditChain()===true && S.auditLog.length===2);
+    const tampered=JSON.parse(JSON.stringify(S.auditLog)); tampered[0].detail='x';
+    ok('v86 audit tamper detected', verifyAuditChain(tampered)===false);
+    const st86=blankState(); st86.settings.pinHash='keepme'; st86.settings.pinSalt='s';
+    applyDeviceSecurity(st86,{pinHash:null,pinSalt:null,pinFails:0});
+    ok('v86 empty device-security keeps PIN', st86.settings.pinHash==='keepme');
+    ok('v86 shopId generated', /^shop-[a-z0-9-]{6,40}$/.test(S.meta.shopId||''));
+    const man86=parseUpdateManifest({webVersion:86,apkVersion:80,apkUrl:'https://chajiahamza.github.io/hanouti-app-muse/download/',notes:'x',sig:''});
+    ok('v86 unsigned manifest rejected', (await verifyUpdateManifest(man86))===false);
+  }
   const failed=T.filter(t=>!t[1]);
   T.forEach(t=>console.log((t[1]?'PASS':'FAIL')+' '+t[0]));
 
@@ -1094,12 +1110,15 @@ const updOk=[
  ['forgot password email first + verify + honest no-code', appSrc.includes('id="forgotEmailGo"') && appSrc.includes('دخّل الإيميل ديال حسابك باش نتحققو منو') && appSrc.includes('الإيميل ما مطابقش للحساب ديال هاد الجهاز') && appSrc.includes('noCodeStep') && appSrc.includes('codeStep(email)')],
  ['forgot password link always on sign-in', appSrc.includes('id="authForgot"') && !appSrc.includes("hasAccount ? '<button class=\"link-btn\" id=\"authForgot\"") && appSrc.includes('"نسيت كلمة السر؟"')],
  ['activation code compact field both screens', appSrc.includes('activationCodeField')&&!appSrc.includes('textarea id="activationCode"')&&!appSrc.includes('textarea id="trialActivationCode"')],
- ['version.json web 85 apk 80', ver.webVersion===85&&ver.apkVersion===80],
+ ['v86 SOLID pure helpers', appSrc.includes('lockRemainingSec')&&appSrc.includes('canAddToPlan')&&appSrc.includes('activeRecords')&&appSrc.includes('waUrl')&&appSrc.includes('verifyEcdsa')],
+ ['v86 shop-bound HNT2 + signed update + audit chain', appSrc.includes('HNT2-')&&appSrc.includes('shopIdHashBytes')&&appSrc.includes('verifyUpdateManifest')&&appSrc.includes('appendAudit')&&appSrc.includes('verifyAuditChain')],
+ ['v86 CSP + sw app-only cache', idxHtml.includes('Content-Security-Policy')&&fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('appPath')],
+ ['version.json web 86 apk 80 signed', ver.webVersion===86&&ver.apkVersion===80&&typeof ver.sig==='string'&&ver.sig.length>40],
  ['plan feats + wa button EN/FR i18n v80', appSrc.includes('Customer statement via WhatsApp')&&appSrc.includes('Suivi des chèques')&&appSrc.includes('esc(t(f))')&&appSrc.includes('plan-wa-btn')&&appSrc.includes("t('بواتساب')")],
  ['low-stock row + restock head layout v80', appSrc.includes('row-item low-row')&&appSrc.includes('restock-head')&&css.includes('.row-open .badge')&&css.includes('.section-title{flex-wrap:wrap}')],
- ['app version web85 apk80', appSrc.includes('APP_VERSION = {web: 85, apk: 80}')],
+ ['app version web86 apk80', appSrc.includes('APP_VERSION = {web: 86, apk: 80}')],
  ['picker panels hidden until tap', appSrc.includes('id="catPanel" hidden') && appSrc.includes('id="unitPanel" hidden') && appSrc.includes('fCatBtn') && appSrc.includes('fUnitBtn')],
- ['sw cache v85 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v85'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
+ ['sw cache v86 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v86'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
  ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
  ['plan totals end in 99 (99/299/599/1199, 199/599/1199/2399, 349/1049/2099/4199)', appSrc.includes('Math.ceil((plan.price * months + 1) / 50) * 50 - 1') && [99,199,349].every((price,i)=>[1,3,6,12].map(m=>m<=1?price:Math.ceil((price*m+1)/50)*50-1).join('/')===['99/299/599/1199','199/599/1199/2399','349/1049/2099/4199'][i])],
  ['plan card headline = total for selected duration (99->299 at 3mo)', appSrc.includes('<span class="num">${planTotal(plan,months)}</span>') && appSrc.includes("months===12?'درهم/سنة'") && !appSrc.includes('المجموع للمدة المختارة')],

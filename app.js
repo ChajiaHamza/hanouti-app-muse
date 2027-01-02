@@ -334,7 +334,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 85, apk: 80};
+const APP_VERSION = {web: 86, apk: 80};
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const LEGAL_BASE = UPDATE_BASE + 'legal/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
@@ -368,9 +368,34 @@ function parseUpdateManifest(m) {
   const apkUrl = (typeof m.apkUrl === 'string' && m.apkUrl.startsWith(UPDATE_BASE)
     && (m.apkUrl.endsWith('.apk') || m.apkUrl === UPDATE_BASE + 'download/')) ? m.apkUrl : '';
   return {webVersion: web, apkVersion: apk, apkUrl,
+    apkUrlRaw: typeof m.apkUrl === 'string' ? m.apkUrl : '',
+    sig: typeof m.sig === 'string' ? m.sig.slice(0, 200) : '',
     notes: typeof m.notes === 'string' ? m.notes.slice(0, 300) : ''};
 }
 const manifestLatest = (m, native) => native ? m.apkVersion : m.webVersion;
+/* SOLID — مسؤولية وحدة: دوال نقية صغيرة كتتعاود بلا ما تتبدل النتيجة */
+const lockRemainingSec = (until, now = Date.now()) => Math.max(0, Math.ceil(((until || 0) - now) / 1000));
+const lockMessage = (sec) => sec > 0 ? `محاولات كثيرة غلط — تسنّى ${sec} ثانية وعاود المحاولة` : '';
+const activeRecords = (list) => (list || []).filter(r => !r.deleted && !r.deletedAt);
+const recordById = (list, id) => (list || []).find(r => r.id === id);
+const waUrl = (number, text) => 'https://wa.me/' + (number || '') + '?text=' + encodeURIComponent(text);
+/* التحقق ECDSA في بلاصة وحدة (DIP): التفعيل والتحديث كيستعملو نفس الواجهة */
+async function verifyEcdsa(publicKeyB64u, signature, data) {
+  if (!crypto?.subtle) return false;
+  try {
+    const key = await crypto.subtle.importKey('raw', activationBytesFromB64u(publicKeyB64u),
+      {name:'ECDSA', namedCurve:'P-256'}, false, ['verify']);
+    return await crypto.subtle.verify({name:'ECDSA', hash:'SHA-256'}, key, signature, data);
+  } catch { return false; }
+}
+const UPDATE_PUBLIC_KEY_B64 = 'BJ6nasQsBmjDl1yEpn1cqkMNFTWxfR6aZ2tPF5IQlz-shWo1ju5b2ndzdKOZ31Zu-gd1KBcYNeZPuBugR6eegGk';
+const updateManifestCanonical = (m) => 'hanouti-update-v1|' + m.webVersion + '|' + m.apkVersion + '|' + (m.apkUrlRaw || '') + '|' + (m.notes || '');
+async function verifyUpdateManifest(m) {
+  if (!m || typeof m.sig !== 'string' || !m.sig) return false;
+  let sig; try { sig = activationBytesFromB64u(m.sig); } catch { return false; }
+  if (sig.length !== 64) return false;
+  return verifyEcdsa(UPDATE_PUBLIC_KEY_B64, sig, new TextEncoder().encode(updateManifestCanonical(m)));
+}
 const updateIsNewer = (m, current, native) => !!m && manifestLatest(m, native) > current;
 let updateState = {status: 'idle', latest: null, manifest: null, checking: false};
 function syncUpdateStateFromPrefs() {
@@ -394,6 +419,9 @@ async function checkForUpdate(manual = false) {
     if (!res || !res.ok) throw new Error('http ' + (res && res.status));
     const manifest = parseUpdateManifest(await res.json());
     if (!manifest) throw new Error('bad manifest');
+    /* تحديث بلا توقيع صحيح كيترفض: version.json موقّع بمفتاح تحديث
+       خاص (ماشي مفتاح التفعيل اللي عند حمزة في التيليفون) */
+    if (!(await verifyUpdateManifest(manifest))) throw new Error('bad manifest signature');
     const latest = manifestLatest(manifest, isNativeApp());
     const newer = latest > currentAppVersion();
     const p = updatePrefs();
@@ -840,7 +868,7 @@ function sanitizeActivation(act) {
   const out = {plan: act.plan,
     expiryAt: Number.isFinite(Number(act.expiryAt)) ? Number(act.expiryAt) : 0,
     serial: typeof act.serial === 'string' ? act.serial.slice(0, 32) : ''};
-  if (typeof act.code === 'string' && /^HNT1-[A-Z2-7-]+$/i.test(act.code.trim()) && act.code.trim().length <= 200)
+  if (typeof act.code === 'string' && /^HNT[12]-[A-Z2-7-]+$/i.test(act.code.trim()) && act.code.trim().length <= 220)
     out.code = act.code.trim().toUpperCase().replace(/\s+/g, '');
   if (act.legacyNoCode === true) out.legacyNoCode = true;
   return out;
@@ -861,7 +889,7 @@ function deviceSecurityOf(state) {
     authFails: st.authFails || 0, authLockedUntil: st.authLockedUntil || 0,
     recoveryAckPending: !!st.recoveryAckPending,
     authSession: st.authSession ?? null, lastBackupAt: st.lastBackupAt ?? null,
-    deviceId: state?.meta?.deviceId || null,
+    deviceId: state?.meta?.deviceId || null, shopId: state?.meta?.shopId || null,
     plan: state?.meta?.plan || null, planSince: state?.meta?.planSince || null, activation: state?.meta?.activation || null, trialStartedAt: state?.meta?.trialStartedAt || null
   };
 }
@@ -869,8 +897,11 @@ function applyDeviceSecurity(state, sec) {
   if (!state || !sec || typeof sec !== 'object') return false;
   stripDangerousKeys(sec);
   const rs = state.settings;
-  rs.pinHash = sec.pinHash ?? null; rs.pinSalt = sec.pinSalt ?? null;
-  rs.pinFails = sec.pinFails || 0; rs.pinLockedUntil = sec.pinLockedUntil || 0;
+  /* سجل device-security غير موثوق: إلا كان خاوي من PIN والحالة فيها
+     PIN، كنخليو اللي في الحالة — حذف PIN كيدوز غير بكلمة السر */
+  if (sec.pinHash) { rs.pinHash = sec.pinHash; rs.pinSalt = sec.pinSalt ?? null; }
+  rs.pinFails = Math.max(rs.pinFails || 0, sec.pinFails || 0);
+  rs.pinLockedUntil = Math.max(rs.pinLockedUntil || 0, sec.pinLockedUntil || 0);
   if (sec.accountEmail) rs.accountEmail = sec.accountEmail;
   if (sec.accountPhone) rs.accountPhone = sec.accountPhone;
   rs.accountPassHash = sec.accountPassHash ?? null; rs.accountPassSalt = sec.accountPassSalt ?? null;
@@ -881,6 +912,7 @@ function applyDeviceSecurity(state, sec) {
   rs.authSession = sec.authSession ?? null;
   if (sec.lastBackupAt) rs.lastBackupAt = sec.lastBackupAt;
   if (sec.deviceId) state.meta.deviceId = sec.deviceId;
+  if (typeof sec.shopId === 'string' && /^shop-[a-z0-9-]{6,40}$/.test(sec.shopId)) state.meta.shopId = sec.shopId;
   /* الخطة والتفعيل من سجل أمان الجهاز حتى هما: حالة مبدّلة يدوياً
      (state فيها business مزوّرة) ما كتغلبش على السجل المنفصل */
   if (['basic','pro','business'].includes(sec.plan)) {
@@ -1051,13 +1083,37 @@ function save() {
     ensureDailySnapshot();
   }, 60);
 }
+/* سجل تغييرات محلي بسلسلة هاش (hash-chain): كل مدخل مربوط باللي قبلو،
+   فأي مسح ولا تبديل في الوسط كيبان في verifyAuditChain. كيدخل في
+   النسخة الاحتياطية حيت جزء من الحالة، وآخر المداخل كيبانو في الإعدادات. */
+const auditHashOf = (str) => { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
+function appendAudit(type, detail = '') {
+  if (!S) return;
+  if (!Array.isArray(S.auditLog)) S.auditLog = [];
+  const prev = S.auditLog.length ? S.auditLog[S.auditLog.length - 1].hash : '0';
+  const at = Date.now();
+  const entry = {at, type: String(type).slice(0, 40), detail: String(detail).slice(0, 200), prev};
+  entry.hash = auditHashOf(prev + '|' + at + '|' + entry.type + '|' + entry.detail);
+  S.auditLog.push(entry);
+  if (S.auditLog.length > 500) S.auditLog = S.auditLog.slice(-500);
+}
+function verifyAuditChain(log = S?.auditLog) {
+  if (!Array.isArray(log)) return false;
+  let prev = log.length ? log[0].prev : '0';
+  for (const a of log) {
+    if (a.prev !== prev) return false;
+    if (a.hash !== auditHashOf(a.prev + '|' + a.at + '|' + a.type + '|' + a.detail)) return false;
+    prev = a.hash;
+  }
+  return true;
+}
 function blankState() {
   return {
     version: 1,
-    meta: { deviceId: 'dev-' + uid(), seeded: false, onboarded: false, tourPending: false, tourDone: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'basic', planSince: Date.now(), trialStartedAt: null },
+    meta: { deviceId: 'dev-' + uid(), shopId: 'shop-' + uid(), seeded: false, onboarded: false, tourPending: false, tourDone: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'basic', planSince: Date.now(), trialStartedAt: null },
     settings: { shopName: 'حانوتي', shopType: 'general', categories: [], ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, recoveryHash: null, recoverySalt: null, recoveryFails: 0, recoveryLockedUntil: 0, recoveryAckPending: false, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: true, authFails: 0, authLockedUntil: 0, workerMode: false, workerPerms: {profit:false, reports:false, credit:true, settings:false}, receiptPrintSize: 'thermal80', lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null, securityResetNeeded: false },
     products: [], customers: [], sales: [], purchases: [], adjustments: [],
-    payments: [], expenses: [], returns: [], supplierPayments: [], heldCarts: [], cheques: []
+    payments: [], expenses: [], returns: [], supplierPayments: [], heldCarts: [], cheques: [], auditLog: []
   };
 }
 /* تنقية أي حالة جاية من التخزين ولا من ملف نسخة: كنكمّلو الناقص وكنحيّدو الخطر */
@@ -1072,6 +1128,13 @@ function normalizeState(state) {
   out.settings.workerMode = !!out.settings.workerMode;
   out.settings.workerPerms = Object.assign({profit:false, reports:false, credit:true, settings:false},
     (out.settings.workerPerms && typeof out.settings.workerPerms === 'object') ? out.settings.workerPerms : {});
+  if (typeof out.meta.shopId !== 'string' || !/^shop-[a-z0-9-]{6,40}$/.test(out.meta.shopId))
+    out.meta.shopId = 'shop-' + uid();
+  out.auditLog = (Array.isArray(out.auditLog) ? out.auditLog : [])
+    .filter(a => a && typeof a === 'object')
+    .map(a => ({at: Number(a.at) || 0, type: String(a.type || '').slice(0, 40),
+      detail: String(a.detail || '').slice(0, 200), prev: String(a.prev || '').slice(0, 16),
+      hash: String(a.hash || '').slice(0, 16)})).slice(-500);
   for (const k of ['products','customers','sales','purchases','adjustments','payments','expenses','returns','supplierPayments','heldCarts','cheques'])
     if (!Array.isArray(out[k])) out[k] = [];
   if (!Array.isArray(out.meta.usedCodes)) out.meta.usedCodes = [];
@@ -1287,8 +1350,8 @@ function seedDemo() {
 }
 
 /* ---------- حسابات ---------- */
-const activeProducts = () => S.products.filter(p => !p.deleted);
-const activeCustomers = () => S.customers.filter(c => !c.deleted);
+const activeProducts = () => activeRecords(S.products);
+const activeCustomers = () => activeRecords(S.customers);
 /* حدود الخطط كتتطبق بالصح. اللي عندو أكثر من قبل ما كيتمسح ليه والو —
    غير الزيادة كتوقف حتى يرقّي الخطة. */
 const PLAN_LIMITS = {basic:{products:50, customers:50}, pro:{products:100, customers:100}};
@@ -1378,12 +1441,13 @@ function planLimit(kind) {
   const lim = PLAN_LIMITS[effectivePlanId()];
   return lim ? lim[kind] : Infinity;
 }
-function canAddProduct() {
-  const max = planLimit('products');
-  if (activeProducts().length >= max)
-    return {ok:false, kind:'products', error:`وصلتي لحد خطتك: ${max} منتوج. رقّي الخطة باش تزيد منتوجات آخرين.`};
+function canAddToPlan(kind, activeCount, unit, plural) {
+  const max = planLimit(kind);
+  if (activeCount >= max)
+    return {ok:false, kind, error:`وصلتي لحد خطتك: ${max} ${unit}. رقّي الخطة باش تزيد ${plural} آخرين.`};
   return {ok:true};
 }
+const canAddProduct = () => canAddToPlan('products', activeProducts().length, 'منتوج', 'منتوجات');
 async function planLimitDialog(error, kind) {
   const cur = S?.meta?.plan || 'basic';
   const need = cur === 'basic' ? 'pro' : 'business';
@@ -1396,14 +1460,9 @@ async function planLimitDialog(error, kind) {
     currentLine: t('حتى') + ' ' + curMax + ' ' + t(unit),
     targetLine: tgtMax ? t('حتى') + ' ' + tgtMax + ' ' + t(unit) : t(unit) + ' ' + t('بلا حدود')});
 }
-function canAddCustomer() {
-  const max = planLimit('customers');
-  if (activeCustomers().length >= max)
-    return {ok:false, kind:'customers', error:`وصلتي لحد خطتك: ${max} زبون كريدي. رقّي الخطة باش تزيد زبناء آخرين.`};
-  return {ok:true};
-}
-const productById = (id) => S.products.find(p => p.id === id);
-const customerById = (id) => S.customers.find(c => c.id === id);
+const canAddCustomer = () => canAddToPlan('customers', activeCustomers().length, 'زبون كريدي', 'زبناء');
+const productById = (id) => recordById(S.products, id);
+const customerById = (id) => recordById(S.customers, id);
 const saleNet = (s) => Math.max(0, round2(s.total - (s.returnedTotal || 0)));
 const saleOutstanding = (s) => Math.max(0, round2(saleNet(s) - s.paid));
 const saleSubtotal = (s) => s.subtotal !== undefined ? s.subtotal : round2(s.total + (s.discount || 0));
@@ -2334,14 +2393,16 @@ function openProductForm(existing=null, opts={}) {
         buy: round2(buy), sell: round2(sell), threshold: Math.max(0, parseFloat($('#fThr',root).value)||0), photo,
         barcode, expiry: expiryVal ? fromDateInput(expiryVal) : null};
       if (existing) {
+        const oldSell = existing.sell;
         Object.assign(existing, data); stamp(existing);
+        appendAudit(oldSell !== existing.sell ? 'تبديل ثمن' : 'تعديل منتوج', existing.name + (oldSell !== existing.sell ? ' ' + oldSell + ' ← ' + existing.sell : ''));
         if (!silent) toast('تبدّل المنتوج');
       } else {
         const lim = canAddProduct();
         if (!lim.ok) { toast(lim.error, 'error'); return false; }
         const np = newRec({...data, code: nextProductCode(),
           qty: Math.max(0, parseFloat($('#fQty',root).value)||0), deleted:false});
-        S.products.push(np);
+        S.products.push(np); appendAudit('زيادة منتوج', np.name);
         toast(`تزاد «${name}» بالكود ${np.code}`);
       }
       save();
@@ -2428,7 +2489,7 @@ function openProductDetail(id) {
       const ok = await confirmDialog({title:'حذف المنتوج؟', danger:true, confirmText:'أييه، حذف',
         body:`غادي يتحذف «${esc(p.name)}» من القائمة، ولكن المبيعات القديمة غادي تبقى مسجلة، والكود <b>${esc(p.code)}</b> ما غاديش يتعاود لمنتوج آخر.`});
       if (!ok) return;
-      p.deleted = true; stamp(p); save(); closeSheet(); render(); toast('تحذف المنتوج');
+      p.deleted = true; stamp(p); appendAudit('حذف منتوج', p.name); save(); closeSheet(); render(); toast('تحذف المنتوج');
     };
   });
 }
@@ -4205,22 +4266,32 @@ function activationBytesFromBase32(s) {
   }
   return new Uint8Array(out);
 }
+async function shopIdHashBytes(shopId) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(shopId || '')));
+  return new Uint8Array(digest).slice(0, 8);
+}
+/* HNT1: أكواد قديمة بلا ربط (كتبقى خدامة باش ما يتقفل حتى زبون خلّص).
+   HNT2: مربوط بمعرّف الحانوت داخل payload الموقّع — كود حانوت ما
+   كيخدمش في حانوت آخر، وكيبقى خدام إلا رجع الحانوت من نسختو. */
 async function verifyActivationCode(raw) {
   const clean = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
-  if (!clean.startsWith('HNT1-')) return null;
+  const version = clean.startsWith('HNT2-') ? 2 : clean.startsWith('HNT1-') ? 1 : 0;
+  if (!version) return null;
   const bytes = activationBytesFromBase32(clean.slice(5).replace(/-/g, ''));
-  if (!bytes || bytes.length !== 72 || bytes[0] !== 1) return null;
+  const payloadLen = version === 2 ? 16 : 8;
+  if (!bytes || bytes.length !== payloadLen + 64 || bytes[0] !== version) return null;
   const planId = ACTIVATION_PLAN_BY_CODE[bytes[1]];
   if (!planId || !crypto?.subtle) return null;
   const days = (bytes[2] << 8) | bytes[3];
   const expiryAt = Date.UTC(2020, 0, 1) + days * 86400000 + 86399000;
   const serial = [...bytes.slice(4, 8)].map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
-  try {
-    const key = await crypto.subtle.importKey('raw', activationBytesFromB64u(ACTIVATION_PUBLIC_KEY_B64),
-      {name:'ECDSA', namedCurve:'P-256'}, false, ['verify']);
-    const ok = await crypto.subtle.verify({name:'ECDSA', hash:'SHA-256'}, key, bytes.slice(8), bytes.slice(0, 8));
-    return ok ? {plan: planId, expiryAt, serial} : null;
-  } catch { return null; }
+  const ok = await verifyEcdsa(ACTIVATION_PUBLIC_KEY_B64, bytes.slice(payloadLen), bytes.slice(0, payloadLen));
+  if (!ok) return null;
+  if (version === 2) {
+    const mine = await shopIdHashBytes(S?.meta?.shopId || '');
+    if (!mine.every((b, i) => b === bytes[8 + i])) return null;
+  }
+  return {plan: planId, expiryAt, serial, bound: version === 2};
 }
 /* الخطة المدفوعة ما كتتقراش من التخزين: الكود المحفوظ كيتعاود التحقق
    من توقيعو ECDSA في كل تشغيل، وغير إلا تطابقت الخطة والصلاحية
@@ -4288,9 +4359,10 @@ function planWhatsAppUrl(plan, months) {
   const lines = ['السلام حمزة، بغيت نفعّل خطة ' + plan.name + ' في تطبيق حانوتي.'];
   if (owner) lines.push('الاسم: ' + owner);
   if (shop && shop !== 'حانوتي') lines.push('اسم الحانوت: ' + shop);
+  if (S.meta?.shopId) lines.push('معرف الحانوت: ' + S.meta.shopId);
   lines.push('المدة: ' + duration, 'الثمن: ' + total + ' درهم');
   lines.push('صيفط ليا كود التفعيل من فضلك.');
-  return 'https://wa.me/' + SUPPORT_WHATSAPP + '?text=' + encodeURIComponent(lines.join('\n'));
+  return waUrl(SUPPORT_WHATSAPP, lines.join('\n'));
 }
 function viewPlans(el) {
   const months = [1,3,6,12].includes(UI.planMonths) ? UI.planMonths : 1;
@@ -4387,20 +4459,12 @@ async function legacyHashPin(pin, salt) {
   }
   return hashPin(pin, salt);
 }
-const pinLockRemainingSec = () =>
-  Math.max(0, Math.ceil(((S?.settings?.pinLockedUntil || 0) - Date.now()) / 1000));
-const pinLockMessage = () => {
-  const sec = pinLockRemainingSec();
-  return sec > 0 ? `محاولات كثيرة غلط — تسنّى ${sec} ثانية وعاود المحاولة` : '';
-};
+const pinLockRemainingSec = () => lockRemainingSec(S?.settings?.pinLockedUntil || 0);
+const pinLockMessage = () => lockMessage(pinLockRemainingSec());
 /* نفس حظر PIN على كلمة سر الحساب في شاشة الدخول: 5 محاولات غالطة
    ← 30 ثانية، وكتضاعف حتى 15 دقيقة، والعداد محفوظ في الجهاز */
-const authLockRemainingSec = () =>
-  Math.max(0, Math.ceil(((S?.settings?.authLockedUntil || 0) - Date.now()) / 1000));
-const authLockMessage = () => {
-  const sec = authLockRemainingSec();
-  return sec > 0 ? `محاولات كثيرة غلط — تسنّى ${sec} ثانية وعاود المحاولة` : '';
-};
+const authLockRemainingSec = () => lockRemainingSec(S?.settings?.authLockedUntil || 0);
+const authLockMessage = () => lockMessage(authLockRemainingSec());
 /* التحقق من الرمز في بلاصة وحدة: عدّاد المحاولات والقفل المؤقت هنا،
    باش شاشة القفل وإظهار الربح وتبديل/تحييد الرمز كلهم محميين بنفس الحد */
 async function verifyPin(pin) {
@@ -4420,7 +4484,7 @@ async function verifyPin(pin) {
   if (ok) {
     S.settings.pinFails = 0; S.settings.pinLockedUntil = 0;
   } else {
-    S.settings.pinFails = (S.settings.pinFails || 0) + 1;
+    S.settings.pinFails = (S.settings.pinFails || 0) + 1; appendAudit('محاولة PIN غلاطة', '');
     if (S.settings.pinFails >= 5) {
       const waitSec = Math.min(30 * Math.pow(2, S.settings.pinFails - 5), 900);
       S.settings.pinLockedUntil = Date.now() + waitSec * 1000;
@@ -4478,12 +4542,8 @@ function recoveryGateAction() {
   if (S.settings.recoveryAckPending) return 'pending';
   return 'app';
 }
-const recoveryLockRemainingSec = () =>
-  Math.max(0, Math.ceil(((S?.settings?.recoveryLockedUntil || 0) - Date.now()) / 1000));
-const recoveryLockMessage = () => {
-  const sec = recoveryLockRemainingSec();
-  return sec > 0 ? `محاولات كثيرة غلط — تسنّى ${sec} ثانية وعاود المحاولة` : '';
-};
+const recoveryLockRemainingSec = () => lockRemainingSec(S?.settings?.recoveryLockedUntil || 0);
+const recoveryLockMessage = () => lockMessage(recoveryLockRemainingSec());
 /* تبديل كلمة السر بالكود: نفس حد المحاولات ديال PIN (5 غلطات = قفل
    مؤقت كيكبر)، والعدّاد كيتحفظ نيشان باش إعادة فتح التطبيق ما تصفّروش */
 async function resetPasswordWithRecoveryCode(email, code, newPassword, confirmPassword) {
@@ -4590,7 +4650,7 @@ async function fullDeviceReset() {
   location.reload();
 }
 function enterWorkerMode() {
-  S.settings.workerMode = true; save(); go('home');
+  S.settings.workerMode = true; appendAudit('دخول وضع الخدام',''); save(); go('home');
   toast('تفعّل وضع الخدام — الخروج بكلمة سر الحساب ولا PIN');
 }
 function exitWorkerMode() {
@@ -4606,7 +4666,7 @@ function exitWorkerMode() {
       const ok = usePin ? await verifyPin(v)
         : !!S.settings.accountPassHash && (await hashPin(v, S.settings.accountPassSalt)) === S.settings.accountPassHash;
       if (!ok) { $('#workerExitErr', root).textContent = pinLockMessage() || 'الرمز غلط — عاود المحاولة'; return; }
-      S.settings.workerMode = false; save(); closeSheet(); render();
+      S.settings.workerMode = false; appendAudit('خروج وضع الخدام',''); save(); closeSheet(); render();
       toast('رجعتي لوضع صاحب الحانوت');
     };
   });
@@ -4636,6 +4696,12 @@ function viewSettings(el) {
       <button class="btn btn-primary btn-block" id="saveSettings">${icon('check')} حفظ</button>
     </div>
 
+
+    <div class="section-title">${icon('shield')} سجل التغييرات</div>
+    <div class="card">
+      <div class="tiny muted" style="margin-bottom:8px">معرف الحانوت: <span class="num" data-no-i18n>${esc(S.meta.shopId || '')}</span></div>
+      ${(S.auditLog || []).slice(-20).reverse().map(a => `<div class="kv"><span class="k">${esc(a.type)}${a.detail ? ' — ' + esc(a.detail) : ''}</span><span class="v tiny num">${new Date(a.at).toLocaleDateString('ar-MA')}</span></div>`).join('') || '<div class="hint">ما كاين حتى تغيير مسجل بعد.</div>'}
+    </div>
 
     <div class="section-title">${icon('user')} الحساب ديالك</div>
     <div class="card">
@@ -4969,7 +5035,7 @@ async function resetPinWithAccountPassword(password, newPin, confirmPin) {
   const locked = pinLockMessage();
   if (locked) return {error: locked};
   if ((await hashPin(String(password || ''), S.settings.accountPassSalt)) !== S.settings.accountPassHash) {
-    S.settings.pinFails = (S.settings.pinFails || 0) + 1;
+    S.settings.pinFails = (S.settings.pinFails || 0) + 1; appendAudit('محاولة PIN غلاطة', '');
     if (S.settings.pinFails >= 5) {
       const waitSec = Math.min(30 * Math.pow(2, S.settings.pinFails - 5), 900);
       S.settings.pinLockedUntil = Date.now() + waitSec * 1000;
@@ -5182,7 +5248,7 @@ async function importBackup(file) {
     /* ملف جاي من برا ما يبدّلش أمان ولا إعدادات هاد الجهاز:
        PIN والحساب والجلسة وإخفاء الربح والخطة واسم الحانوت كيبقاو ديال دابا */
     preserveDeviceSettings(clean, S);
-    S = clean;
+    S = clean; appendAudit('استيراد نسخة احتياطية', clean.products.length + ' منتوج');
     UI.cart = []; save(); go('home'); toast('ترجعات النسخة الاحتياطية بنجاح');
   } catch { toast('ما قدرناش نفتحو هاد الملف — تأكد من كلمة السر ولا من الملف', 'error'); }
 }

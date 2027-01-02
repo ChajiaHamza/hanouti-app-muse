@@ -1,6 +1,7 @@
 {
-  "webVersion": 85,
+  "webVersion": 86,
   "apkVersion": 80,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "v85 ويب: تدقيق أمني — إعادة تحقق البيع والكمية والخلاص، منع ثمن شراء سالب، الاستيراد ما يبدّلش صلاحيات الخدام، الأرشيف والشيكات محجوبين على الخدام، ولوحة الأدمن بـ CSP وتنقية خزنة وحماية CSV. APK باقي v80."
+  "notes": "v86 ويب: SOLID (دوال نقية موحدة)، كود تفعيل مربوط بالحانوت HNT2، تحديث موقّع، سجل تغييرات بسلسلة هاش، PIN محمي، CSP. APK باقي v80.",
+  "sig": "YnvZS62ToS_lnabjB2I6Rsi-NwqRCHAQ3_M2gsbfy_BFjtH8rz_eXbFlK1eaR6RiPI6mSI0omu_Z7_8ylAS8AA"
 }
