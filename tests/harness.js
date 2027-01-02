@@ -1283,7 +1283,7 @@ const updOk=[
  ['v86 SOLID pure helpers', appSrc.includes('lockRemainingSec')&&appSrc.includes('canAddToPlan')&&appSrc.includes('activeRecords')&&appSrc.includes('waUrl')&&appSrc.includes('verifyEcdsa')],
  ['v86 shop-bound HNT2 + signed update + audit chain', appSrc.includes('HNT2-')&&appSrc.includes('shopIdHashBytes')&&appSrc.includes('verifyUpdateManifest')&&appSrc.includes('appendAudit')&&appSrc.includes('verifyAuditChain')],
  ['v86 CSP + sw app-only cache', idxHtml.includes('Content-Security-Policy')&&fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('appPath')],
- ['version.json web 100 apk 100 signed v1+v2+sha', ver.webVersion===100&&ver.apkVersion===100&&typeof ver.sig==='string'&&ver.sig.length>40&&typeof ver.sig2==='string'&&/^[0-9a-f]{64}$/.test(ver.apkSha256||'')],
+ ['version.json web 102 apk 102 signed v1+v2+sha', ver.webVersion===102&&ver.apkVersion===102&&typeof ver.sig==='string'&&ver.sig.length>40&&typeof ver.sig2==='string'&&/^[0-9a-f]{64}$/.test(ver.apkSha256||'')],
  ['plan feats + wa button EN/FR i18n v80', appSrc.includes('Customer statement via WhatsApp')&&appSrc.includes('Suivi des chèques')&&appSrc.includes('esc(t(f))')&&appSrc.includes('plan-wa-btn')&&appSrc.includes("t('بواتساب')")],
  ['low-stock row + restock head layout v80', appSrc.includes('row-item low-row')&&appSrc.includes('restock-head')&&css.includes('.row-open .badge')&&css.includes('.section-title{flex-wrap:wrap}')],
  ['app version web102 apk102 label 1.1', appSrc.includes('APP_VERSION = {web: 102, apk: 102}') && appSrc.includes("APP_VERSION_LABEL = '1.1'") && appSrc.includes('${APP_VERSION_LABEL}')],
