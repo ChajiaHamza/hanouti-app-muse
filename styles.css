@@ -14,7 +14,7 @@
   --teal-100:#d9efe9; --teal-50:#ecf7f3;
   --sand-50:#fdfaf2; --sand-100:#faf3e3; --sand-200:#f3e7cb; --sand-300:#e8d5a8;
   --amber-500:#d9a441; --amber-600:#b9822e; --amber-100:#f7ead0;
-  --ink:#1d2a27; --ink-2:#4c5d58; --ink-3:#7d8d87;
+  --ink:#1d2a27; --ink-2:#4c5d58; --ink-3:#5f716a;
   --line:#e7dfc9; --card:#ffffff;
   --red:#c0392b; --red-bg:#fdeeec; --green:#1e7d4f; --green-bg:#e7f4ec;
   --radius:18px; --radius-s:12px;
@@ -1013,3 +1013,7 @@ a.menu-item{text-decoration:none;color:inherit}
 .tour-text{color:var(--ink-2);line-height:1.8;text-align:center;margin:6px 0 14px}
 .tour-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
 .tour-spot{outline:3px solid var(--amber-500)!important;outline-offset:3px;border-radius:14px;position:relative;z-index:91}
+
+/* v84 legal/accessibility: visible keyboard focus */
+a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--amber,#d99a2b);outline-offset:2px}
+.menu-item{text-decoration:none;color:inherit}

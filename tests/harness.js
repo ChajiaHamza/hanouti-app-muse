@@ -1043,12 +1043,12 @@ const updOk=[
  ['forgot password email first + verify + honest no-code', appSrc.includes('id="forgotEmailGo"') && appSrc.includes('دخّل الإيميل ديال حسابك باش نتحققو منو') && appSrc.includes('الإيميل ما مطابقش للحساب ديال هاد الجهاز') && appSrc.includes('noCodeStep') && appSrc.includes('codeStep(email)')],
  ['forgot password link always on sign-in', appSrc.includes('id="authForgot"') && !appSrc.includes("hasAccount ? '<button class=\"link-btn\" id=\"authForgot\"") && appSrc.includes('"نسيت كلمة السر؟"')],
  ['activation code compact field both screens', appSrc.includes('activationCodeField')&&!appSrc.includes('textarea id="activationCode"')&&!appSrc.includes('textarea id="trialActivationCode"')],
- ['version.json web 83 apk 80', ver.webVersion===83&&ver.apkVersion===80],
+ ['version.json web 84 apk 80', ver.webVersion===84&&ver.apkVersion===80],
  ['plan feats + wa button EN/FR i18n v80', appSrc.includes('Customer statement via WhatsApp')&&appSrc.includes('Suivi des chèques')&&appSrc.includes('esc(t(f))')&&appSrc.includes('plan-wa-btn')&&appSrc.includes("t('بواتساب')")],
  ['low-stock row + restock head layout v80', appSrc.includes('row-item low-row')&&appSrc.includes('restock-head')&&css.includes('.row-open .badge')&&css.includes('.section-title{flex-wrap:wrap}')],
- ['app version web83 apk80', appSrc.includes('APP_VERSION = {web: 83, apk: 80}')],
+ ['app version web84 apk80', appSrc.includes('APP_VERSION = {web: 84, apk: 80}')],
  ['picker panels hidden until tap', appSrc.includes('id="catPanel" hidden') && appSrc.includes('id="unitPanel" hidden') && appSrc.includes('fCatBtn') && appSrc.includes('fUnitBtn')],
- ['sw cache v83 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v83'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
+ ['sw cache v84 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v84'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
  ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
  ['plan totals end in 99 (99/299/599/1199, 199/599/1199/2399, 349/1049/2099/4199)', appSrc.includes('Math.ceil((plan.price * months + 1) / 50) * 50 - 1') && [99,199,349].every((price,i)=>[1,3,6,12].map(m=>m<=1?price:Math.ceil((price*m+1)/50)*50-1).join('/')===['99/299/599/1199','199/599/1199/2399','349/1049/2099/4199'][i])],
  ['plan card headline = total for selected duration (99->299 at 3mo)', appSrc.includes('<span class="num">${planTotal(plan,months)}</span>') && appSrc.includes("months===12?'درهم/سنة'") && !appSrc.includes('المجموع للمدة المختارة')],
@@ -1090,6 +1090,7 @@ const updOk=[
  ['admin six: status/extend/cancel/stats/copy-wa/search-code/excel', (()=>{const ad=fs.readFileSync(path.join(__dirname,'..','admin/index.html'),'utf8');return ad.includes("txt:'مفعّل'")&&ad.includes('data-extend')&&ad.includes('data-cancel')&&ad.includes('stMonthIncome')&&ad.includes('expiringMonthList')&&ad.includes('data-copy-wa')&&ad.includes('exportExcelBtn');})()],
  ['first-run tour once, real screens, dots+skip+spotlight', appSrc.includes('function startTour') && appSrc.includes('tourPending') && appSrc.includes('tour-dot') && appSrc.includes('tour-spot') && css.includes('.tour-card')],
  ['admin 7-18 + duration sections', (()=>{const ad=fs.readFileSync(path.join(__dirname,'..','admin/index.html'),'utf8');return ad.includes('expiringWeekList')&&ad.includes('adminLog')&&ad.includes('backupAlert')&&ad.includes('waTemplate')&&ad.includes('armAutoLock')&&ad.includes('data-receipt')&&ad.includes('customPlans')&&ad.includes('trialBtn')&&ad.includes('monthlyReport')&&ad.includes('durTabs')&&ad.includes("['all','الكل']");})()],
+ ['legal pages linked + delete account + alt/focus', appSrc.includes('LEGAL_BASE') && appSrc.includes('حذف الحساب والبيانات — مسح نهائي') && appSrc.includes('alt="${esc(p.name)}"') && css.includes('a:focus-visible') && ['privacy','terms','cookies','delete-account'].every(n=>fs.existsSync(path.join(__dirname,'..','legal',n+'.html')))],
  ['trial ended renamed', appSrc.includes("t('انتهت مدة التجربة')") && !appSrc.includes('التجربة سالت')],
 ];
 
