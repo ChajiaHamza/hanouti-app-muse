@@ -1,7 +1,7 @@
 {
-  "webVersion": 91,
+  "webVersion": 92,
   "apkVersion": 90,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "v91: مؤقت 8 ثواني للسكان — إلا ما تقراش كود بـBarcodeDetector كيرجع لـZXing بوحدو.",
-  "sig": "X3SUT_endMcaVDf25BiwKeq9z2EGCnO3GqMaNcbNlM6MeRo4-2iD9PM5_G_isIx14Ur8pMWL8Wf-nQYPNSXK5Q"
+  "notes": "v92: سجل التغييرات صفحة مستقلة من المزيد (صاحب الحانوت والخدامة)، صفحة الخدامة بوحدها، وإصلاح صيغة التاريخ.",
+  "sig": "rYuqfpeHeDHz-bm3ON1IaLZtZ7vRTdB6fsWXlmBqD2eoaLE2s-CdGdUCzSEYmoj1qgSmk-7Na0X5dDb66x-CAA"
 }
