@@ -1,9 +1,9 @@
 {
-  "webVersion": 103,
-  "apkVersion": 103,
+  "webVersion": 104,
+  "apkVersion": 104,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "apkSha256": "52a610a37f41d163f7c44d99c0c9dc54b073d5951084bf48537b37bd97270335",
-  "notes": "1.2: إصلاح حساب أيام التجربة المجانية.",
-  "sig": "_ZX6MOSDrEUF_mVtR_IlTkb8c2O-KWpgFVI30BwOMlBjbswdud6BDGNrAwIiGvnOWu_1VNtaS2beGKGUi9VYNA",
-  "sig2": "x1e9p6MdqfnulA-_xSG2Wr9k1VgkEANd-vFNJVY1Wiq9J8Vt9k8HNvQObWWaUyYdTCDYO4tW6i-bT0N6goy36g"
+  "apkSha256": "a40c80335c69961f97f945d15c51d2cd08c98ca74e071273669abcfc257aeebc",
+  "notes": "1.3: إصلاح زر البيع / سكان في الشريط السفلي.",
+  "sig": "qPrhl4lB404u1GL8MB5lViWZQt8TBoI7Q_zUCUS91WmDC5EbNv0E-VpjjH1nID2z8M5sKrY-C7RfJnhhpfYVOg",
+  "sig2": "IPyw0LPdhMElPEV7837lhLOWZ6jWo5bQfHC3S5-dDm8e17qwzqmTznvKNagYT_k32VeSabzYq9D4-zeHqPO9iA"
 }
