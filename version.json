@@ -1,9 +1,9 @@
 {
-  "webVersion": 105,
-  "apkVersion": 105,
+  "webVersion": 106,
+  "apkVersion": 106,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "apkSha256": "fcdd8dafa9c96809a33a3a6d9e20c2f58f3742915f21247341a1574ecd6cfac3",
-  "notes": "1.4: طباعة ملخص اليوم ما كتخرجش خاوية في المظهر الداكن.",
-  "sig": "Av-YjIdn3D86mdoxNLmf1uCsZkhmjdrjgwEOVH9lSCwu88frvFQLhCNNpw7PAI7SS1LiuW8yo_mVlymuwjJRug",
-  "sig2": "RxnmC5FYbXuieRAyGeJnz00JAhgtS9-ySPnKF713t9aop8DXyXyGlqF0j-GDFX5A40aFogABWEM_jKkrM0TMsQ"
+  "apkSha256": "fa69c8f8f7714c5b71ef2bba3d6762267f59ae911f2214c1648553113af92e49",
+  "notes": "1.5: تأكيد تفعيل الخطة كوصل كيخرج من طابعة حانوتي، باللوغو والاسم واسم المحل والخطة والمدة والثمن وتاريخ الانتهاء.",
+  "sig": "GYqfWlyheLi6v408lnhKq9XTbKGlMFUVO4N3nJZ9VqEQWmuewCO6GD8W5Cq_zaj8EhsDulgltGpPgYA-R_YEYg",
+  "sig2": "xjHia_bNHR0bO9KvTfn2Nfiat3OY_p8P7wb7HfFC7seEJx9AWDotZvc1MhjBT5hdA8JjpngRGXcZhZwDYog3Kg"
 }

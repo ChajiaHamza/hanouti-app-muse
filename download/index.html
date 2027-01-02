@@ -112,7 +112,7 @@ footer{text-align:center;padding:26px 20px 54px;color:var(--ink2);font-weight:70
   <div class="dl" id="download">
     <button class="btn" id="dlBtn">⬇ <span data-i="dl">حمّل التطبيق</span></button>
     <div class="bar" id="bar"><i id="barFill"></i></div>
-    <div class="meta" id="meta">Android · 1.4 · 4.2 MB</div>
+    <div class="meta" id="meta">Android · 1.5 · 4.4 MB</div>
     <a class="web" href="../" data-i="web">أو جرّب نسخة الويب مباشرة ←</a>
   </div>
   <a class="scroll" href="#new"><span data-i="scroll">كل ما هو جديد</span> ⌄</a>
@@ -135,7 +135,7 @@ footer{text-align:center;padding:26px 20px 54px;color:var(--ink2);font-weight:70
 <footer>
   <div data-i="foot">حانوتي — صُنع للتجار المغاربة 🇲🇦</div>
   <nav class="legal" aria-label="روابط قانونية"><a href="../legal/privacy.html">سياسة الخصوصية</a><span class="sep" aria-hidden="true">·</span><a href="../legal/terms.html">شروط الاستخدام</a><span class="sep" aria-hidden="true">·</span><a href="../legal/cookies.html">الكوكيز</a><span class="sep" aria-hidden="true">·</span><a href="../legal/delete-account.html">حذف الحساب والبيانات</a></nav>
-  <div class="hash">SHA-256 (APK 1.4): fcdd8dafa9c96809a33a3a6d9e20c2f58f3742915f21247341a1574ecd6cfac3</div>
+  <div class="hash">SHA-256 (APK 1.5): fa69c8f8f7714c5b71ef2bba3d6762267f59ae911f2214c1648553113af92e49</div>
 </footer>
 <script>
 const I={
@@ -143,6 +143,7 @@ ar:{name:"حانوتي",tag:"حانوتك كامل في جيبك: المنتوج
 fr:{name:"Hanouti",tag:"Votre boutique entière dans la poche : produits, vente par scan, crédit et argent — même sans internet.",dl:"Télécharger l'app",web:"Ou essayer la version web →",scroll:"Toutes les nouveautés",f1:"Produits & stock",f2:"Vente par scan",f3:"Crédit & clients",f4:"Argent & rapports",f5:"Confidentialité",f6:"Reçus et étiquettes",new:"Toutes les nouveautés",newsub:"Les dernières mises à jour de l'application, de la plus récente à la plus ancienne.",foot:"Hanouti — fait pour les commerçants marocains 🇲🇦",prep:"Préparation du téléchargement…",done:"Téléchargé ! Ouvrez le fichier et installez ✅",err:"Problème de téléchargement, réessayez."},
 en:{name:"Hanouti",tag:"Your whole shop in your pocket: products, scan-to-sell, credit and money — works even offline.",dl:"Download the app",web:"Or try the web version →",scroll:"What's new",f1:"Products & stock",f2:"Scan to sell",f3:"Credit & customers",f4:"Money & reports",f5:"Privacy & security",f6:"Receipts and labels",new:"What's new",newsub:"The latest updates that reached the app, newest first.",foot:"Hanouti — made for Moroccan traders 🇲🇦",prep:"Preparing your download…",done:"Downloaded! Open the file and install ✅",err:"Download problem, please try again."}};
 const REL=[
+{v:"1.5 · APK",d:"2 يناير 2027",t:{ar:"الإصدار 1.5",fr:"Version 1.5",en:"Version 1.5"},items:{ar:["تأكيد تفعيل الخطة كوصل كيخرج من طابعة حانوتي باللوغو والاسم واسم المحل"],fr:["Confirmation d'activation comme reçu imprimé Hanouti, logo et nom de la boutique"],en:["Plan activation confirmed as a Hanouti printer receipt with logo, name and shop name"]}},
 {v:"1.4 · APK",d:"2 يناير 2027",t:{ar:"الإصدار 1.4",fr:"Version 1.4",en:"Version 1.4"},items:{ar:["طباعة ملخص اليوم ما كتخرجش خاوية في المظهر الداكن"],fr:["Impression du résumé du jour plus blanche en thème sombre"],en:["Day-summary print no longer blank in dark theme"]}},
 {v:"1.3 · APK",d:"2 يناير 2027",t:{ar:"الإصدار 1.3",fr:"Version 1.3",en:"Version 1.3"},items:{ar:["إصلاح زر البيع / سكان في الشريط السفلي"],fr:["Bouton Vendre / Scanner du bas corrigé"],en:["Bottom Sell / Scan button fixed"]}},
 {v:"1.2 · APK",d:"2 يناير 2027",t:{ar:"الإصدار 1.2",fr:"Version 1.2",en:"Version 1.2"},items:{ar:["إصلاح حساب أيام التجربة المجانية"],fr:["Correction du calcul des jours d'essai gratuit"],en:["Free-trial day count fixed"]}},
@@ -200,14 +201,14 @@ document.querySelectorAll(".langs button").forEach(b=>b.onclick=()=>{lang=b.data
 render();
 /* Download: APK hosted on GitHub Pages as base64 text (push tool is UTF-8 only);
    fetch it, decode to a Blob and save as .apk with progress. */
-const EXPECTED_SHA256="a40c80335c69961f97f945d15c51d2cd08c98ca74e071273669abcfc257aeebc";
+const EXPECTED_SHA256="fa69c8f8f7714c5b71ef2bba3d6762267f59ae911f2214c1648553113af92e49";
 const btn=document.getElementById("dlBtn"),bar=document.getElementById("bar"),fill=document.getElementById("barFill"),meta=document.getElementById("meta");
 btn.onclick=async()=>{
  btn.disabled=true;bar.style.display="block";meta.textContent=I[lang].prep;
  try{
   let b64="";
   for(let part=1;part<=10;part++){
-   const res=await fetch("apk-v105.part"+String(part).padStart(2,"0")+".b64");if(!res.ok)throw 0;
+   const res=await fetch("apk-v106.part"+String(part).padStart(2,"0")+".b64");if(!res.ok)throw 0;
    b64+=(await res.text()).replace(/\s+/g,"");fill.style.width=Math.round(part/10*92)+"%";
   }
   const bin=atob(b64),bytes=new Uint8Array(bin.length);
@@ -216,7 +217,7 @@ btn.onclick=async()=>{
   const hex=[...new Uint8Array(dig)].map(b=>b.toString(16).padStart(2,"0")).join("");
   if(hex!==EXPECTED_SHA256)throw new Error("sha256 mismatch");
   fill.style.width="100%";
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.android.package-archive"}));a.download="hanouti-1.4.apk";a.click();
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.android.package-archive"}));a.download="hanouti-1.5.apk";a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);meta.textContent=I[lang].done;
  }catch(e){meta.textContent=I[lang].err}
  btn.disabled=false;setTimeout(()=>{bar.style.display="none";fill.style.width="0"},2500);
