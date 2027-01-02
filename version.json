@@ -1,6 +1,6 @@
 {
-  "webVersion": 78,
+  "webVersion": 79,
   "apkVersion": 77,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "v78: أيقونة المفتاح مرة وحدة فكارط التفعيل، واسم الخطة موحّد فكل بلاصة"
+  "notes": "v79: صلاحيات الخدام، حظر كلمة سر الدخول، زر الرجوع كيسد الشيت، تنبيه التبويبات، ترجمات"
 }
