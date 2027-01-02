@@ -1,6 +1,6 @@
 {
-  "webVersion": 76,
-  "apkVersion": 73,
+  "webVersion": 77,
+  "apkVersion": 77,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "v76: التفعيل خاصو توقيع متحقق + ثمن الشراء مخفي فالتعديل ودخول السلعة"
+  "notes": "v77: نسيت كلمة السر — دخّل الإيميل أولاً للتحقق، عاد كود الاسترجاع"
 }
