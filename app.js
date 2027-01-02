@@ -363,10 +363,10 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 103, apk: 103};
+const APP_VERSION = {web: 104, apk: 104};
 /* الرقم اللي كيشوفو التاجر (قرار حمزة seq791): 1.0 بلاصة 100؛
    الرقم الداخلي كيبقى كيتزاد باش التحديث يتعرف */
-const APP_VERSION_LABEL = '1.2';
+const APP_VERSION_LABEL = '1.3';
 /* الرقم الداخلي -> اللي كيبان: 101 هي 1.0، 102 هي 1.1… (seq799) */
 const versionLabel = (n) => n >= 101 ? '1.' + (n - 101) : String(n);
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
