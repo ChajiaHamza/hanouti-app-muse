@@ -997,10 +997,10 @@ if(syncOk.some(([,c])=>!c)) process.exitCode=1;
 const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8'));
 const updOk=[
  ['activation code compact field both screens', appSrc.includes('activationCodeField')&&!appSrc.includes('textarea id="activationCode"')&&!appSrc.includes('textarea id="trialActivationCode"')],
- ['version.json web 71 apk 71', ver.webVersion===71&&ver.apkVersion===71],
- ['app version web71 apk71', appSrc.includes('APP_VERSION = {web: 71, apk: 71}')],
+ ['version.json web 72 apk 72', ver.webVersion===72&&ver.apkVersion===72],
+ ['app version web72 apk72', appSrc.includes('APP_VERSION = {web: 72, apk: 72}')],
  ['picker panels hidden until tap', appSrc.includes('id="catPanel" hidden') && appSrc.includes('id="unitPanel" hidden') && appSrc.includes('fCatBtn') && appSrc.includes('fUnitBtn')],
- ['sw cache v71 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v71'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
+ ['sw cache v72 + zxing asset', fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes("const CACHE = 'hanouti-v72'") && fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('vendor/zxing.min.js')],
  ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
  ['plan totals end in 99 (99/299/599/1199, 199/599/1199/2399, 349/1049/2099/4199)', appSrc.includes('Math.ceil((plan.price * months + 1) / 50) * 50 - 1') && [99,199,349].every((price,i)=>[1,3,6,12].map(m=>m<=1?price:Math.ceil((price*m+1)/50)*50-1).join('/')===['99/299/599/1199','199/599/1199/2399','349/1049/2099/4199'][i])],
  ['plan card headline = total for selected duration (99->299 at 3mo)', appSrc.includes('<span class="num">${planTotal(plan,months)}</span>') && appSrc.includes("months===12?'درهم/سنة'") && !appSrc.includes('المجموع للمدة المختارة')],
@@ -1029,6 +1029,9 @@ const updOk=[
  ['update card above hero + snooze 3d + no floating banner', appSrc.indexOf('${updateCardHtml()}') < appSrc.indexOf('hero-label') && appSrc.includes('UPDATE_REMIND_MS = 3 * DAY') && appSrc.includes('snoozeUpdateCard') && appSrc.includes('id="updateNowBtn"') && !appSrc.includes("className = 'update-banner'")],
  ['profile card above More title, whole card to settings', appSrc.indexOf('profile-card') < appSrc.indexOf('<div class="page-title">المزيد</div>') && appSrc.includes('<button class="card profile-card" data-go="settings">') && appSrc.includes('activeProducts().length')],
  ['whatsapp channel row + url in own constant', appSrc.includes("WHATSAPP_CHANNEL_URL = 'https://chat.whatsapp.com/HorYijzTDp0BTFbJle4fy3'") && appSrc.includes('href="${WHATSAPP_CHANNEL_URL}"') && appSrc.includes('قناة واتساب')],
+ ['profile stats 3 boxes + credit hidden in trial', appSrc.includes('profile-stats') && appSrc.includes("trialActive() ? '••••••' : fmt(totalOutstanding())") && appSrc.includes('lowStock().length')],
+ ['settings shape3 short line + badge + what happens', (appSrc.match(/شنو كيوقع؟/g)||[]).length>=4 && appSrc.includes('set-item-head') && appSrc.includes('4 أرقام، كيتقفل بوحدو من بعد 5 دقايق')],
+ ['privacy box removed from More', !appSrc.slice(appSrc.indexOf('function viewMore'),appSrc.indexOf('function productPickBtnHtml')).includes('info-box')],
  ['trial ended renamed', appSrc.includes("t('انتهت مدة التجربة')") && !appSrc.includes('التجربة سالت')],
 ];
 
