@@ -334,7 +334,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 82, apk: 80};
+const APP_VERSION = {web: 83, apk: 80};
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
 const UPDATE_PREFS_KEY = 'hanouti:update-prefs';
@@ -1049,7 +1049,7 @@ function save() {
 function blankState() {
   return {
     version: 1,
-    meta: { deviceId: 'dev-' + uid(), seeded: false, onboarded: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'basic', planSince: Date.now(), trialStartedAt: null },
+    meta: { deviceId: 'dev-' + uid(), seeded: false, onboarded: false, tourPending: false, tourDone: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'basic', planSince: Date.now(), trialStartedAt: null },
     settings: { shopName: 'حانوتي', shopType: 'general', categories: [], ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, recoveryHash: null, recoverySalt: null, recoveryFails: 0, recoveryLockedUntil: 0, recoveryAckPending: false, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: true, authFails: 0, authLockedUntil: 0, workerMode: false, workerPerms: {profit:false, reports:false, credit:true, settings:false}, receiptPrintSize: 'thermal80', lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null, securityResetNeeded: false },
     products: [], customers: [], sales: [], purchases: [], adjustments: [],
     payments: [], expenses: [], returns: [], supplierPayments: [], heldCarts: [], cheques: []
@@ -5203,6 +5203,7 @@ function afterAuth() {
   if (gate === 'lock') { showLock(); return; }
   render();
   if (!S.meta.onboarded) setTimeout(openOnboarding, 350);
+  else if (S.meta.tourPending && !S.meta.tourDone) setTimeout(() => startTour(0), 350);
 }
 /* الرجوع بعد reload والتأكيد باقي معلّق: الكود ما كيتعاودش يبان
    (غير الـhash محفوظ)، فالتاجر يا يؤكد بلي حفظو، يا يولّد كود جديد
@@ -5395,6 +5396,7 @@ function showAuth() {
         if (r.locked) { $('#authErr',body).dataset.locked = '1'; authLockTick(); }
         return;
       }
+      if (r.created) { S.meta.tourPending = true; save(); }
       if (r.created && r.recoveryCode) {
         /* الحساب الجديد: الكود كيبان ويتحفظ قبل ما يدخل للتطبيق */
         recoveryScreen(r.recoveryCode,
@@ -5443,7 +5445,8 @@ function openOnboarding() {
     bindShopTypeTrigger(root, 'obShopType');
     $('#obSkip',root).onclick = () => { S.meta.onboarded = true;
       if (!S.meta.trialStartedAt && (S.settings.accountPassHash || S.settings.authSession)) S.meta.trialStartedAt = Date.now();
-      save(); closeSheet(); render(); };
+      save(); closeSheet(); render();
+      if (S.meta.tourPending && !S.meta.tourDone) setTimeout(() => startTour(0), 300); };
     $('#obSave',root).onclick = async () => {
       const shop = $('#obShop',root).value.trim();
       const owner = $('#obOwner',root).value.trim();
@@ -5463,8 +5466,72 @@ function openOnboarding() {
         S.meta.trialStartedAt = Date.now();
       save(); closeSheet(); render();
       toast(`مرحبا بيك في ${S.settings.shopName}`);
+      if (S.meta.tourPending && !S.meta.tourDone) setTimeout(() => startTour(0), 300);
     };
   });
+}
+
+
+/* ---------- تعليم أول مرة: خطوات في الشاشات الحقيقية، مرة وحدة ----------
+   كيبدا غير عند إنشاء حساب جديد (tourPending)، والمستعمل كيدير كل خطوة
+   بيدو: البطاقة لتحت فيها النقط والشرح، والزر المعني مضلّل بـspotlight.
+   «تخطى» كيساليه، وما كيرجعش من بعد ما يسالي ولا يتخطى. */
+let tourStep = 0;
+function endTour() {
+  S.meta.tourDone = true; S.meta.tourPending = false; save();
+  document.querySelectorAll('.tour-spot').forEach(e => e.classList.remove('tour-spot'));
+  const r = document.getElementById('tourRoot'); if (r) r.remove();
+}
+function tourSpot(sel) {
+  document.querySelectorAll('.tour-spot').forEach(e => e.classList.remove('tour-spot'));
+  const el = sel ? document.querySelector(sel) : null;
+  if (el) { el.classList.add('tour-spot'); el.scrollIntoView({block:'center', behavior:'smooth'}); }
+}
+function startTour(step = 0) {
+  if (!S || S.meta.tourDone) return;
+  tourStep = step;
+  const steps = [
+    {title:'الحانوت ديالك', text:'الاسم ونوع الحانوت هما البداية — بالنوع كنقترحو عليك الأصناف المناسبة، ونتا كتزيد وتمسح كيفما بغيتي.',
+     action:'راجع اسم ونوع الحانوت', run:() => openOnboarding(), spot:null,
+     check:() => S.settings.shopName && S.settings.shopName !== 'حانوتي', need:'دخّل اسم الحانوت أولاً'},
+    {title:'زيد أول منتج', text:'الاسم، ثمن الشراء، ثمن البيع، الكمية، وتصويرة إلا بغيتي. غادي يتولد ليه QR خاص بيه.',
+     action:'زيد منتج', run:() => { go('products'); setTimeout(() => openProductForm(), 250); }, spot:'#addProduct',
+     check:() => activeProducts().length > 0, need:'زيد منتج واحد على الأقل باش تكمل'},
+    {title:'طبع ملصق QR', text:'الملصق كيتلصق على السلعة، وبالسكان كتعرفها مباشرة وقت البيع.',
+     action:'شوف الملصقات', run:() => go('labels'), spot:'#labelsBtn', later:true},
+    {title:'أول بيع', text:'سكان الملصق ولا قلّب على المنتج، دخّل الكمية، وخلّص نقداً ولا كريدي.',
+     action:'مشي للبيع', run:() => go('sell'), spot:'[data-route="sell"]',
+     check:() => S.sales.length > 0, need:'كمّل بيعة وحدة باش تكمل، ولا تخطى التعليم'},
+    {title:'الفلوس', text:'هنا كتشوف المبيعات والربح والكريدي الباقي — بالنهار، الأسبوع، ولا الشهر.',
+     action:'شوف الفلوس والتقارير', run:() => go('reports'), spot:'#view .page-title'},
+    {title:'النسخة الاحتياطية', text:'دير نسخة مشفّرة وخليها برا التيليفون — هي اللي كتحمي معلومات الزبناء والكريدي إلا ضاع.',
+     action:'دير نسخة دابا', run:() => { go('settings'); setTimeout(() => exportBackup(), 350); }, spot:'#exportBtn'},
+  ];
+  const s = steps[tourStep];
+  if (!s) { endTour(); return; }
+  let root = document.getElementById('tourRoot');
+  if (!root) { root = document.createElement('div'); root.id = 'tourRoot'; document.body.appendChild(root); }
+  root.innerHTML = `<div class="tour-card" role="dialog" aria-label="تعليم حانوتي">
+    <div class="tour-dots">${steps.map((_,i) => `<span class="tour-dot ${i===tourStep?'on':i<tourStep?'done':''}"></span>`).join('')}</div>
+    <div class="tour-title">${esc(s.title)}</div>
+    <p class="tour-text">${esc(s.text)}</p>
+    <div class="tour-actions">
+      <button class="btn btn-primary btn-sm" id="tourAction">${esc(s.action)}</button>
+      <button class="btn btn-amber btn-sm" id="tourNext">${tourStep === steps.length-1 ? 'ساليت' : 'كمّلت، اللي بعدها'}</button>
+      ${s.later ? '<button class="btn btn-ghost btn-sm" id="tourLater">من بعد</button>' : ''}
+      <button class="link-btn" id="tourSkip">تخطى</button>
+    </div></div>`;
+  translateDom(root);
+  setTimeout(() => tourSpot(s.spot), 350);
+  root.querySelector('#tourAction').onclick = () => s.run();
+  root.querySelector('#tourSkip').onclick = endTour;
+  const later = root.querySelector('#tourLater');
+  if (later) later.onclick = () => startTour(tourStep + 1);
+  root.querySelector('#tourNext').onclick = () => {
+    if (s.check && !s.check()) { toast(s.need || 'كمّل هاد الخطوة أولاً', 'error'); return; }
+    if (tourStep >= steps.length - 1) { endTour(); toast('صافي، وجدتي حانوتك — بالتوفيق'); }
+    else startTour(tourStep + 1);
+  };
 }
 
 function showLock(notice = '') {

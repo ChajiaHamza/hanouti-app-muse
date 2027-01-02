@@ -1001,3 +1001,15 @@ a.menu-item{text-decoration:none;color:inherit}
   color:var(--ink-3);background:var(--sand-200)}
 .cat-chip-del svg.ic{width:13px;height:13px;stroke-width:3}
 .cat-chip-del:active{transform:scale(.9);color:var(--red)}
+
+/* تعليم أول مرة: بطاقة لتحت + spotlight على الزر المعني */
+#tourRoot{position:fixed;inset-inline:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:90;max-width:560px;margin-inline:auto}
+.tour-card{background:var(--card);border:2px solid var(--amber-500);border-radius:20px;padding:16px 18px;box-shadow:var(--shadow-lg)}
+.tour-dots{display:flex;gap:6px;justify-content:center;margin-bottom:10px}
+.tour-dot{width:9px;height:9px;border-radius:50%;background:var(--sand-300)}
+.tour-dot.on{background:var(--amber-600);transform:scale(1.35)}
+.tour-dot.done{background:var(--teal-700)}
+.tour-title{font-weight:900;font-size:1.1rem;color:var(--teal-950);text-align:center}
+.tour-text{color:var(--ink-2);line-height:1.8;text-align:center;margin:6px 0 14px}
+.tour-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+.tour-spot{outline:3px solid var(--amber-500)!important;outline-offset:3px;border-radius:14px;position:relative;z-index:91}
