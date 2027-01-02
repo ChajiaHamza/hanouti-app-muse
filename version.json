@@ -1,7 +1,7 @@
 {
   "webVersion": 94,
-  "apkVersion": 93,
+  "apkVersion": 94,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
   "notes": "v94: إصلاحات أمنية — التجربة ما كترجعش بتبديل التاريخ، خروج الخدام بكلمة سر الحساب، صلاحيات المنتوجات والشيكات، وأكواد HNT2 مربوطة بالحانوت.",
-  "sig": "_ImPHnXiTV3vBpueA9M6UevhirnsWwW-kSr6IhcJ7tu9Ajl8mohYM58xttrMlSwnG23kkLmzd-KGcdSGe-Otow"
+  "sig": "3mDl5Ur03DJVhxHSCzrGka-m973gVKbYFnIdFs88iIR3hUOv-O_J-0sCxPEyaiXdpba40o0xsexiYdyItZQk5w"
 }
