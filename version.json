@@ -1,9 +1,9 @@
 {
-  "webVersion": 98,
-  "apkVersion": 98,
+  "webVersion": 99,
+  "apkVersion": 99,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "apkSha256": "c02be69460011632dbf8f5d98a1f48ab54c16b944792f4cec1e58b123ae9d8fe",
-  "notes": "v98: ترحيل التصاور ملي كيتحل التطبيق، صلاحيات قديمة ما كتوسّعش، شريط سفلي كيبقى داخل الشاشة مع خط كبير، وبداية التجربة من أول تشغيل في الجهاز ماشي من أقدم بيعة.",
-  "sig": "ZFAG9KICFccs_QaL3go96Y_7Z9ViHLKMpd3fHTuceCVCog5uh5WFJGu7HH8-9Vq2j4ymje49nt96CkdEe8Lr1Q",
-  "sig2": "rT2_tnBx1UdvsiMedGlllyzDCDUWFafqruy4qmyZfz1nIJLz5cbXfXaHhFxzTF9n3zpxRgi9urd8OglcQdNjxw"
+  "apkSha256": "30cced76831137fba1a10593a07b884c9a815ae7ce00fcde4e318659b09dcb87",
+  "notes": "v99: الصفحة ما كتخرجش على الجنب مع خط كبير، والشريط السفلي كيبقى داخل الشاشة.",
+  "sig": "cYjC5dm53OLdcyajVa4yehILq_crlQ1SimgBI_wsmGnyu8SLsPsy9wEY0sUwDetgmSOJNzO6mEP82FI6rtcSJw",
+  "sig2": "rMmHPWul_gmr8B5JBdZ5MnTaPbEpPlI8NKHvTaRY4juSOO5U6SN2qqvnX_qlJKsX_GsMXsuYm6ZberbBr2xhzQ"
 }
