@@ -340,7 +340,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 92, apk: 90};
+const APP_VERSION = {web: 93, apk: 90};
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const LEGAL_BASE = UPDATE_BASE + 'legal/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
@@ -1700,7 +1700,7 @@ function renderNav() {
    يبقاو في نفس البلاصة، وآخر صفحة محفوظة محلياً لإعادة فتح التطبيق بلا hash.
    الأوراق المنبثقة (تفاصيل منتوج/زبون…) ما كترجعش — غير الصفحة وحالة الفلاتر. */
 const ROUTES = ['home','products','sell','customers','more','purchase','adjust',
-  'reports','archive','labels','plans','settings','update'];
+  'reports','archive','labels','cheques','plans','settings','update','workers','changelog'];
 const LAST_ROUTE_KEY = 'hanouti:last-route';
 const CART_KEY = 'hanouti:cart-session';
 let restoreScrollY = null;

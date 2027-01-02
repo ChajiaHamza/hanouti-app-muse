@@ -1,7 +1,7 @@
 {
-  "webVersion": 92,
+  "webVersion": 93,
   "apkVersion": 90,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "v92: سجل التغييرات صفحة مستقلة من المزيد (صاحب الحانوت والخدامة)، صفحة الخدامة بوحدها، وإصلاح صيغة التاريخ.",
-  "sig": "rYuqfpeHeDHz-bm3ON1IaLZtZ7vRTdB6fsWXlmBqD2eoaLE2s-CdGdUCzSEYmoj1qgSmk-7Na0X5dDb66x-CAA"
+  "notes": "v93: إصلاح الوصول لصفحتي سجل التغييرات والخدامة (ROUTES) — الضغط عليهما كان كيرجع للرئيسية.",
+  "sig": "HGSZdWTICu63CSIrffWIBQKXpbXTI5WObgGQYi7mzzoUS17LDMViZL4RV48Bn3-7YovrOoCM8t7s8njmLj1HCA"
 }
