@@ -1,9 +1,9 @@
 {
-  "webVersion": 95,
+  "webVersion": 96,
   "apkVersion": 95,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
   "apkSha256": "a8a7d803ddea2e0e04a0348450463c22388f936bc433a9166a3848087e79b0a8",
-  "notes": "v95: إصلاحات أمنية — خروج الخدام بـPIN، صلاحيات الإرجاع ودخول السلعة والتخفيض، سجل HMAC مثبّت، ساعة ما كترجعش، واستيراد موثّق.",
-  "sig": "4CXtaupNkjHWgza8u3hWwxOXz4LgjT7aF2MJPzhRjPFaMJlfVQO0FXndguGnD9GCJuUdBSVVw0qkFLB0S_lrdg",
-  "sig2": "pCUQ7atzXaWJOFShwXuRfC7XY7qPY7oiJjMAC5WeUPjtWeZaw0OORpomPmvpGs-n3tkOzIQF8keJUEXB1fxnPg"
+  "notes": "v96: صلاحيات خدام مفصلة (10)، ورق ملصقات 58/80/A4، تنقل سفلي كيتحرك مع خط كبير، منتوجات أسرع (50+50 وبحث مؤجل)، تصاور منفصلة على الحالة، خروج خدام نظيف وطباعة APK بمقاس صحيح.",
+  "sig": "6mQhjnajrrAfk84hFCbIfyQ3WJrC2P_kgCeZPRJ-mCqRG06J3UY2cYEy-CoYAHyhB2aDchasb-lZzluOX-VOXg",
+  "sig2": "82XzVpSSDacCGmUzGyxGULgrGt_J4oofLvwEhiRAoBcrrikfaUrIj1xQQIP2xXkvRdmTb8wBbXCsZfYr4Nnk4g"
 }

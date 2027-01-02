@@ -130,8 +130,33 @@ const profitHidden = () => !!(typeof S !== 'undefined' && S && S.settings &&
    فيها من الإعدادات، ووضع الخدام كيتفعّل في الجهاز والخروج منو بكلمة سر الحساب
    ولا بـPIN ديال صاحب الحانوت (v95: الـPIN هو ثقة الأونر في هاد الهاتف،
    وبلا بيه الأونر يقدر يتحبس برا إلا ما كانتش كلمة سر حساب). */
-const workerCan = (area) => !(typeof S !== 'undefined' && S?.settings?.workerMode) ||
-  !!(S.settings.workerPerms || {})[area];
+const WORKER_PERM_KEYS = ['sale','returns','stockIn','products','customers','payments','cheques','expenses','reports','backup','profit','settings'];
+const WORKER_PERM_DEFAULTS = {sale:true, returns:false, stockIn:false, products:false, customers:true,
+  payments:false, cheques:false, expenses:false, reports:false, backup:false, profit:false, settings:false};
+/* ترحيل الصلاحيات القديمة (6) للائحة الجديدة (10 + الربح/الإعدادات):
+   اللي كان عندو الكريدي كيبقى عندو الزبناء والدفعات والإرجاع،
+   واللي كان عندو المنتوجات كيبقى عندو دخول السلعة، وهكذا */
+function normalizeWorkerPerms(perms) {
+  const src = (perms && typeof perms === 'object') ? perms : {};
+  const out = {...WORKER_PERM_DEFAULTS};
+  const has = (k) => src[k] !== undefined;
+  if (!has('customers') && has('credit')) out.customers = !!src.credit;
+  if (!has('payments') && has('credit')) out.payments = !!src.credit;
+  if (!has('returns') && has('credit')) out.returns = !!src.credit;
+  if (!has('stockIn') && has('products')) out.stockIn = !!src.products;
+  if (!has('expenses') && has('reports')) out.expenses = !!src.reports;
+  if (!has('backup') && has('settings')) out.backup = !!src.settings;
+  for (const k of WORKER_PERM_KEYS) if (has(k)) out[k] = !!src[k];
+  out.sale = true; /* البيع والسكان ديما خدامين للخدام */
+  return out;
+}
+const workerCan = (area) => {
+  if (!(typeof S !== 'undefined' && S?.settings?.workerMode)) return true;
+  if (area === 'sale') return true;
+  const perms = S.settings.workerPerms || {};
+  if (area === 'credit') return !!perms.customers;
+  return !!perms[area];
+};
 const pMoney = (n, cls='') => profitHidden() ? '••••••' : money(n, cls);
 const pFmt = (n) => profitHidden() ? '••••' : fmt(n);
 const DAY = 86400000;
@@ -341,7 +366,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 95, apk: 95};
+const APP_VERSION = {web: 96, apk: 95};
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const LEGAL_BASE = UPDATE_BASE + 'legal/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
@@ -840,6 +865,40 @@ function rehydratePhotos(state, store) {
   }
   return state;
 }
+/* الحالة المحفوظة في الجهاز بلا تصاور: photoRef بلاصة dataURL،
+   والتصاور في photo-store. إلا فشل حفظ التصاور كنرجعو للشكل
+   القديم كامل (التصاور داخل state) — ما كتضيع حتى تصويرة */
+function stateForStorage(state) {
+  const copy = JSON.parse(JSON.stringify(state));
+  const photos = {};
+  for (const pr of (copy.products || [])) {
+    if (pr && pr.photo) { const k = photoKey(pr.photo); photos[k] = pr.photo; pr.photo = null; pr.photoRef = k; }
+  }
+  return {state: copy, photos};
+}
+let photoMigrationPending = false;
+async function persistState() {
+  const {state: stored, photos} = stateForStorage(S);
+  if (Object.keys(photos).length) {
+    const rawStore = await DB.get(PHOTO_STORE_KEY);
+    const store = (rawStore && typeof rawStore === 'object') ? rawStore : {};
+    Object.assign(store, photos);
+    if (!(await DB.set(PHOTO_STORE_KEY, store))) {
+      /* rollback: الشكل القديم كامل بلا ما نمسحو حتى تصويرة */
+      return DB.set('state', S);
+    }
+  }
+  const ok = await DB.set('state', stored);
+  if (ok !== false && photoMigrationPending) {
+    photoMigrationPending = false;
+    S.meta.photoStoreMigrated = true;
+    appendAudit('ترحيل التصاور', 'التصاور ولات في photo-store والحالة فيها غير مراجع');
+    const again = stateForStorage(S);
+    await DB.set('state', again.state);
+    persistDeviceSecurity();
+  }
+  return ok;
+}
 /* الرجوع لنسخة قديمة ما كيرجعش الـPIN ولا الحساب ديال داك النهار:
    أمان هاد الجهاز كيبقى كيفما هو دابا، كيفما كيدير importBackup */
 function preserveDeviceSettings(restored, current) {
@@ -861,8 +920,7 @@ function preserveDeviceSettings(restored, current) {
   /* وضع الخدام وصلاحياتو ديال هاد الجهاز: ملف مستورد ما يخرجش منو ولا يوسّعها */
   rs.workerMode = !!cs.workerMode;
   rs.activeWorkerId = cs.activeWorkerId || null;
-  rs.workerPerms = Object.assign({profit:false, reports:false, credit:true, settings:false, products:false, cheques:false},
-    (cs.workerPerms && typeof cs.workerPerms === 'object') ? cs.workerPerms : {});
+  rs.workerPerms = normalizeWorkerPerms(cs.workerPerms);
   rs.currency = cs.currency || rs.currency;
   rs.receiptPrintSize = cs.receiptPrintSize || rs.receiptPrintSize;
   rs.securityResetNeeded = !!cs.securityResetNeeded;
@@ -1044,6 +1102,7 @@ async function ensureDailySnapshot() {
   } catch {}
 }
 async function restoreDailySnapshot(day) {
+  if (!workerCan('backup')) { toast('الرجوع لنسخة بصلاحية النسخة الاحتياطية', 'error'); return false; }
   let snap = null;
   if (day === 'pre-restore') {
     const pre = await DB.get('pre-restore-state');
@@ -1124,7 +1183,7 @@ function save() {
     /* سجل الأمان أولاً: إلا تسد التطبيق وسط الحفظ، الـPIN/الحساب
        الجداد كيكونو في السجل المنفصل وكيترجعو في التشغيل الجاي */
     await persistDeviceSecurity();
-    const ok = await DB.set('state', S);
+    const ok = await persistState();
     if (ok !== false) announceTabSave();
     if (ok === false && !saveWarned) {
       saveWarned = true;
@@ -1242,7 +1301,7 @@ function blankState() {
   return {
     version: 1,
     meta: { deviceId: 'dev-' + uid(), shopId: 'shop-' + uid(), seeded: false, onboarded: false, tourPending: false, tourDone: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'basic', planSince: Date.now(), trialStartedAt: null, shopCreatedAt: null, maxSeenAt: Date.now() },
-    settings: { shopName: 'حانوتي', shopType: 'general', categories: [], ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, recoveryHash: null, recoverySalt: null, recoveryFails: 0, recoveryLockedUntil: 0, recoveryAckPending: false, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: true, authFails: 0, authLockedUntil: 0, workerMode: false, activeWorkerId: null, workerPerms: {profit:false, reports:false, credit:true, settings:false, products:false, cheques:false}, receiptPrintSize: 'thermal80', lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null, securityResetNeeded: false },
+    settings: { shopName: 'حانوتي', shopType: 'general', categories: [], ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, recoveryHash: null, recoverySalt: null, recoveryFails: 0, recoveryLockedUntil: 0, recoveryAckPending: false, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: true, authFails: 0, authLockedUntil: 0, workerMode: false, activeWorkerId: null, workerPerms: {sale:true, returns:false, stockIn:false, products:false, customers:true, payments:false, cheques:false, expenses:false, reports:false, backup:false, profit:false, settings:false}, receiptPrintSize: 'thermal80', lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null, securityResetNeeded: false },
     products: [], customers: [], sales: [], purchases: [], adjustments: [],
     payments: [], expenses: [], returns: [], supplierPayments: [], heldCarts: [], cheques: [], workers: [], auditLog: []
   };
@@ -1257,8 +1316,7 @@ function normalizeState(state) {
   out.settings = Object.assign(base.settings, state.settings || {});
   out.settings.recoveryAckPending = !!out.settings.recoveryAckPending;
   out.settings.workerMode = !!out.settings.workerMode;
-  out.settings.workerPerms = Object.assign({profit:false, reports:false, credit:true, settings:false, products:false, cheques:false},
-    (out.settings.workerPerms && typeof out.settings.workerPerms === 'object') ? out.settings.workerPerms : {});
+  out.settings.workerPerms = normalizeWorkerPerms(out.settings.workerPerms);
   if (typeof out.meta.shopId !== 'string' || !/^shop-[a-z0-9-]{6,40}$/.test(out.meta.shopId))
     out.meta.shopId = 'shop-' + uid();
   out.auditLog = (Array.isArray(out.auditLog) ? out.auditLog : [])
@@ -1317,8 +1375,7 @@ function normalizeState(state) {
     passSalt: (typeof w.passSalt === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(w.passSalt)) ? w.passSalt : null,
     passFails: Math.min(100, Math.max(0, Number(w.passFails) || 0)),
     passLockedUntil: Math.max(0, Number(w.passLockedUntil) || 0),
-    perms: Object.assign({profit:false, reports:false, credit:true, settings:false, products:false, cheques:false},
-      (w.perms && typeof w.perms === 'object') ? Object.fromEntries(['profit','reports','credit','settings','products','cheques'].map(k => [k, !!w.perms[k]])) : {}),
+    perms: normalizeWorkerPerms(w.perms),
     createdAt: Number(w.createdAt) || Date.now(), updatedAt: Number(w.updatedAt) || Date.now()
   })).filter(w => w.name);
   if (out.settings.activeWorkerId && !out.workers.some(w => w.id === out.settings.activeWorkerId))
@@ -1876,7 +1933,7 @@ const emptyState = (ic, title, sub, btnHtml='') => `
 /* ---------- التنقل ---------- */
 const UI = { route:'home', params:{}, productQ:'', productCat:'الكل', productSort:'newest',
   customerQ:'', archiveQ:'', archiveType:'all', reportPeriod:'month', cart:[], labelSel:{},
-  discountMode:'amount', discountValue:'' };
+  discountMode:'amount', discountValue:'', productLimit:50 };
 const NAV = [
   {route:'home', label:'الرئيسية', ic:'home'},
   {route:'products', label:'المنتوجات', ic:'box'},
@@ -2065,7 +2122,7 @@ function viewTrialEnded(el) {
 }
 function render() {
   enforceActivationExpiry();
-  const workerBlocked = {reports:'reports', archive:'reports', customers:'credit', cheques:'cheques', settings:'settings', plans:'settings', update:'settings', workers:'settings', changelog:'settings'};
+  const workerBlocked = {reports:'reports', archive:'reports', customers:'customers', cheques:'cheques', purchase:'stockIn', adjust:'stockIn', labels:'products', settings:'settings', plans:'settings', update:'settings', workers:'settings', changelog:'reports'};
   if (workerBlocked[UI.route] && !workerCan(workerBlocked[UI.route])) {
     UI.route = 'home';
     setTimeout(() => toast('هاد البلاصة مخفية على الخدام — صاحب الحانوت كيتحكم فيها من الإعدادات', 'error'), 60);
@@ -2361,7 +2418,7 @@ function viewProducts(el) {
       <button class="btn btn-ghost btn-sm" id="labelsBtn">${icon('printer')} الملصقات</button>
     </div>
     <div style="height:14px"></div>
-    ${list.length ? `<div class="list">${list.map(p=>`
+    ${list.length ? `<div class="list" id="productList">${list.slice(0, UI.productLimit || 50).map(p=>`
       <div class="row-item">
         <button class="row-open" data-product="${esc(p.id)}">${thumbHtml(p)}
           <span class="row-main">
@@ -2374,14 +2431,37 @@ function viewProducts(el) {
               : `<span class="badge teal">${fmt(p.qty)} ${esc(t(p.unit))}</span>`}</div></span>
         </button>
         ${p.qty<=p.threshold ? `<button class="btn btn-amber btn-sm add-stock-btn" data-addstock="${esc(p.id)}">${icon('plus')} زيد</button>` : ''}
-      </div>`).join('')}</div>`
+      </div>`).join('')}</div>
+      ${list.length > (UI.productLimit || 50) ? `<div id="productMore" class="card" style="text-align:center;padding:14px">
+        <button class="btn btn-ghost" id="productMoreBtn">بين المزيد (${fmt(list.length - (UI.productLimit || 50))} باقيين)</button></div>` : ''}`
     : `<div class="card">${emptyState('box','ما كاين حتى منتوج','زيد أول منتوج وغادي يتولد ليه QR خاص بيه.',
         workerCan('products') ? `<button class="btn btn-primary" id="addFirst">${icon('plus')} زيد منتوج</button>` : '')}</div>`}
     ${workerCan('products') ? `<button class="fab" id="addProduct">${icon('plus')} منتوج جديد</button>` : ''}`;
   const pq = $('#pq', el);
-  pq.oninput = () => { UI.productQ = pq.value; syncRouteHash(); const pos = pq.selectionStart; viewProducts(el);
-    const nq = $('#pq', el); nq.focus(); nq.setSelectionRange(pos,pos); };
-  $$('[data-cat]', el).forEach(b => b.onclick = () => { UI.productCat = b.dataset.cat; syncRouteHash(); viewProducts(el); });
+  let pqTimer = null;
+  pq.oninput = () => {
+    const val = pq.value;
+    clearTimeout(pqTimer);
+    /* تأخير 120ms: الكتابة السريعة ما تعاودش بناء اللائحة مع كل حرف */
+    pqTimer = setTimeout(() => {
+      if (UI.productQ === val) return;
+      UI.productQ = val; UI.productLimit = 50; syncRouteHash();
+      const pos = pq.selectionStart; viewProducts(el);
+      const nq = $('#pq', el); nq.focus(); nq.setSelectionRange(pos,pos);
+    }, 120);
+  };
+  $$('[data-cat]', el).forEach(b => b.onclick = () => { UI.productCat = b.dataset.cat; UI.productLimit = 50; syncRouteHash(); viewProducts(el); });
+  const moreBtn = $('#productMoreBtn', el);
+  if (moreBtn) {
+    const loadMore = () => { UI.productLimit = (UI.productLimit || 50) + 50; viewProducts(el); };
+    moreBtn.onclick = loadMore;
+    if (typeof IntersectionObserver !== 'undefined') {
+      const io = new IntersectionObserver((es) => {
+        if (es.some(e => e.isIntersecting)) { io.disconnect(); loadMore(); }
+      }, {rootMargin:'400px'});
+      io.observe(moreBtn);
+    }
+  }
   $('#psortBtn', el).onclick = () => { openProductSortSheet(el); translateDom($('#sheetRoot')); };
   const addProductBtn = $('#addProduct', el);
   if (addProductBtn) addProductBtn.onclick = () => openProductForm();
@@ -2410,7 +2490,7 @@ function compressPhoto(file) {
 
 /* ---------- زيد السلعة لمنتوج موجود (دخول سريع مسجل) ---------- */
 function quickStockIn(productId, {qty, buy, supplier='', paid, date, note=''} = {}) {
-  if (!workerCan('products')) return {error:'هاد البلاصة مخفية على الخدام — دخول السلعة بصلاحية المنتوجات'};
+  if (!workerCan('stockIn')) return {error:'هاد البلاصة مخفية على الخدام — دخول السلعة بصلاحية دخول السلعة'};
   if (date && isFutureDate(date)) return {error:'التاريخ ما يمكنش يكون في المستقبل — شيّك تاريخ الهاتف'};
   const p = productById(productId);
   if (!p || p.deleted) return {error:'المنتوج ما كاينش'};
@@ -2435,7 +2515,7 @@ function quickStockIn(productId, {qty, buy, supplier='', paid, date, note=''} = 
 }
 function openQuickStockIn(p, onDone) {
   if (!p) return;
-  if (!workerCan('products')) return toast('دخول السلعة بصلاحية المنتوجات — صاحب الحانوت كيتحكم فيها من الإعدادات', 'error');
+  if (!workerCan('stockIn')) return toast('دخول السلعة بصلاحية دخول السلعة — صاحب الحانوت كيتحكم فيها من الخدامة', 'error');
   const suppliers = [...new Set(S.purchases.map(x=>x.supplier).filter(Boolean))];
   const hidden = profitHidden();
   openSheet('زيد السلعة', `
@@ -3191,6 +3271,8 @@ function checkout(type) {
   }
 }
 function completeSale({type, paid, customerId}) {
+  if (type === 'credit' && !workerCan('customers'))
+    return toast('البيع بالكريدي بصلاحية الزبناء والكريدي', 'error');
   /* إعادة تحقق وقت الإتمام: السلة تقدر تكون مبدّلة في التخزين، فالثمن
      كيتاخد من المنتوج، والكمية موجبة وما تفوتش المخزون، والخلاص محصور */
   const items = [];
@@ -3289,8 +3371,8 @@ function printHtml(html, kind) {
      (بلا بياض زايد)، والباقي A4. صيغة الطول التلقائي ما صالحاش
      والمتصفح كيطيّحها ويرجع لـA4 — داكشي علاش الطول صريح هنا،
      وكنتجاوزو حتى قواعد الصفحات المسماة في styles.css. */
-  const thermal = kind === 'receipt-thermal58' ? {w:58, margin:3, page:'receipt58'}
-    : (kind === 'receipt-thermal80' || kind === 'receipt') ? {w:80, margin:4, page:'receipt'}
+  const thermal = (kind === 'receipt-thermal58' || kind === 'labels-thermal58') ? {w:58, margin:3, page:'receipt58'}
+    : (kind === 'receipt-thermal80' || kind === 'receipt' || kind === 'labels-thermal80') ? {w:80, margin:4, page:'receipt'}
     : null;
   const rootEl = $('#printRoot');
   rootEl.innerHTML = html;
@@ -3299,7 +3381,7 @@ function printHtml(html, kind) {
     // قياس طول الوصل بالصح: كنبينوه مؤقتاً برا الشاشة بنفس العرض
     const prev = rootEl.getAttribute('style') || '';
     rootEl.setAttribute('style', 'display:block;position:absolute;left:-9999px;top:0;width:' + thermal.w + 'mm');
-    const doc = rootEl.querySelector('.pdoc') || rootEl;
+    const doc = rootEl.querySelector('.pdoc, .label-sheet') || rootEl;
     const contentMm = doc.offsetHeight * 25.4 / 96;
     rootEl.setAttribute('style', prev);
     const h = Math.max(60, Math.ceil(contentMm + thermal.margin * 2 + 2));
@@ -3453,6 +3535,7 @@ function viewCustomers(el) {
   $$('[data-customer]', el).forEach(b => b.onclick = () => openCustomerDetail(b.dataset.customer));
 }
 function openCustomerForm(existing=null) {
+  if (!workerCan('customers')) return toast('الزبناء بصلاحية الزبناء والكريدي — صاحب الحانوت كيتحكم فيها من الخدامة', 'error');
   if (!existing) { const lim = canAddCustomer(); if (!lim.ok) { planLimitDialog(lim.error, lim.kind); return; } }
   const c = existing || {name:'', phone:'', note:''};
   openSheet(existing ? 'تعديل الزبون' : 'زبون جديد', `
@@ -3524,7 +3607,7 @@ function openCustomerDetail(id) {
       <div style="font-size:2rem;font-weight:900;color:${bal>0?'var(--amber-600)':'var(--green)'}">${money(Math.max(0,bal))}</div>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0">
-      <button class="btn btn-primary" id="cdPay" ${bal<=0?'disabled':''}>${icon('cash')} سجّل دفعة</button>
+      ${workerCan('payments') ? `<button class="btn btn-primary" id="cdPay" ${bal<=0?'disabled':''}>${icon('cash')} سجّل دفعة</button>` : ''}
       ${c.phone ? `<a class="btn btn-ghost" target="_blank" rel="noopener"
         href="https://wa.me/${waNumber(c.phone)}?text=${encodeURIComponent(bal>0
           ? `السلام ${c.name}${senderName?`، معاك ${senderName}`:''}. باقي عندك ${fmt(bal)} درهم من الكريدي. شكراً!`
@@ -3549,7 +3632,7 @@ function openCustomerDetail(id) {
     }).join('')}</div>`
     : `<div class="card" style="box-shadow:none">${emptyState('clipboard','السجل خاوي','المبيعات والدفعات ديال هاد الزبون غادي يبانو هنا.')}</div>`}
   `, (root) => {
-    $('#cdPay',root).onclick = () => openPaymentForm(c);
+    const cdPayBtn = $('#cdPay',root); if (cdPayBtn) cdPayBtn.onclick = () => openPaymentForm(c);
     const stBtn = $('#cdStatement',root);
     if (stBtn) stBtn.onclick = () => !c.phone ? toast('زيد رقم هاتف الزبون أولاً', 'error') : planFeatureDialog('كشف حساب الزبون بواتساب');
     $('#cdEdit',root).onclick = () => openCustomerForm(c);
@@ -3563,6 +3646,7 @@ function openCustomerDetail(id) {
   });
 }
 function openPaymentForm(c) {
+  if (!workerCan('payments')) return toast('الدفعات بصلاحية الدفعات وتخليص الدين — صاحب الحانوت كيتحكم فيها من الخدامة', 'error');
   const bal = Math.max(0, customerBalance(c.id));
   openSheet('تسجيل دفعة', `
     <div class="info-box">${icon('wallet')}<span>«${esc(c.name)}» باقي عليه <b class="num">${fmt(bal)}</b> درهم.</span></div>
@@ -3591,7 +3675,7 @@ function openPaymentForm(c) {
 function openSaleDetail(id) {
   const s = S.sales.find(x=>x.id===id); if (!s) return;
   const c = s.customerId ? customerById(s.customerId) : null;
-  const canReturn = workerCan('credit') && s.items.some(l => l.qty - (l.returnedQty||0) > 0);
+  const canReturn = workerCan('returns') && s.items.some(l => l.qty - (l.returnedQty||0) > 0);
   openSheet(`${t('بيعة')} #${s.no}`, `
     <div class="muted small" style="margin-bottom:14px">${fmtDate(s.date)} · ${fmtTime(s.date)}
       · ${t('البائع')}: <span data-no-i18n>${esc(s.seller||'—')}</span> · ${t(s.type==='credit'?'كريدي':'نقداً')}${c?' · <span data-no-i18n>'+esc(c.name)+'</span>':''}</div>
@@ -3616,7 +3700,7 @@ function openSaleDetail(id) {
   });
 }
 function openReturnForm(s) {
-  if (!workerCan('credit')) return toast('إرجاع السلعة بصلاحية الكريدي والزبناء — صاحب الحانوت كيتحكم فيها من الإعدادات', 'error');
+  if (!workerCan('returns')) return toast('إرجاع السلعة بصلاحية الإرجاع — صاحب الحانوت كيتحكم فيها من الخدامة', 'error');
   const rows = s.items.map((l,i) => ({l, i, max: l.qty - (l.returnedQty||0)})).filter(r=>r.max>0);
   openSheet('إرجاع سلعة', `
     <div class="info-box">${icon('undo')}<span>اختار شحال رجّع الزبون من كل منتوج. السلعة غادي ترجع للمخزون، والفلوس/الكريدي غادي يتصححو بوحدهم.</span></div>
@@ -3918,6 +4002,7 @@ function purchaseRemainHint(total) {
   return `غادي يبقى عليك <b class="num">${pFmt(Math.max(0, total - Math.max(0,v)))}</b> درهم دين لهاد المورد.`;
 }
 function openSupplierPayment(supplier) {
+  if (!workerCan('payments')) return toast('تخليص المورد بصلاحية الدفعات — صاحب الحانوت كيتحكم فيها من الخدامة', 'error');
   const bal = supplierBalances().find(x => x.supplier === supplier);
   if (!bal || bal.balance <= 0) return;
   openSheet('تخليص المورد', `
@@ -4023,6 +4108,7 @@ function viewPurchase(el) {
   $$('[data-pu-del]',el).forEach(b => b.onclick = () => { sync(); rows.splice(+b.dataset.puDel,1); viewPurchase(el); });
   $('#puAdd',el).onclick = () => { sync(); rows.push({productId:'',qty:'',buy:''}); viewPurchase(el); };
   $('#puSave',el).onclick = () => {
+    if (!workerCan('stockIn')) return toast('دخول السلعة بصلاحية دخول السلعة', 'error');
     sync();
     const supplier = UI.purchaseSupplier.trim();
     if (!supplier) return toast('دخّل اسم المورد', 'error');
@@ -4201,7 +4287,7 @@ function viewReports(el) {
       </div>`).join('')}</div>`
     : `<div class="card">${emptyState('chart','ما كاينة حتى بيعة في هاد الفترة','بدّل الفترة ولا بدا البيع من زر السكان.')}</div>`}
     <div class="section-title">${icon('wallet')} المصاريف
-      <span class="spacer"></span><button class="link-btn" id="addExpense">+ مصروف جديد</button></div>
+      <span class="spacer"></span>${workerCan('expenses') ? '<button class="link-btn" id="addExpense">+ مصروف جديد</button>' : ''}</div>
     ${expenses.length ? `<div class="list">${expenses.map(e=>`
       <div class="row-item"><span class="thumb-ph">${icon('wallet')}</span>
         <span class="row-main"><span class="row-title" data-no-i18n>${esc(e.label)}</span>
@@ -4216,7 +4302,7 @@ function viewReports(el) {
   if (rt) rt.onchange = () => { UI.reportTo = rt.value; syncRouteHash(); viewReports(el); };
   animateNumbers(el);
   bindSelectableCards(el);
-  $('#addExpense',el).onclick = () => openExpenseForm();
+  const addExpBtn = $('#addExpense',el); if (addExpBtn) addExpBtn.onclick = () => openExpenseForm();
   $('#repDayClose',el).onclick = () => openDayClose(UI.reportPeriod);
   $$('[data-del-exp]',el).forEach(b=>b.onclick=async()=>{
     const ok = await confirmDialog({title:'حذف المصروف؟', danger:true, confirmText:'حذف',
@@ -4227,6 +4313,7 @@ function viewReports(el) {
   });
 }
 function openExpenseForm() {
+  if (!workerCan('expenses')) return toast('المصاريف بصلاحية المصاريف — صاحب الحانوت كيتحكم فيها من الخدامة', 'error');
   openSheet('مصروف جديد', `
     <div class="field"><label>شنو هو المصروف؟ *</label><input class="input" id="exLabel" placeholder="مثال: كراء، ضو، نقل…"></div>
     <div class="field"><label>المبلغ (د.م.) *</label>
@@ -4463,6 +4550,7 @@ function viewArchive(el) {
 /* ---------- ملصقات QR ---------- */
 function viewLabels(el) {
   const size = UI.labelSize || 'm';
+  const paper = UI.labelPaper || (receiptPrintSize() === 'a4' ? 'a4' : receiptPrintSize());
   const selected = activeProducts().filter(p => UI.labelSel[p.id] > 0);
   const labelHtml = (p) => `<div class="qr-label">${qrSvg(p.code, 140)}
     <div class="ql-name">${esc(p.name)}</div>
@@ -4472,6 +4560,11 @@ function viewLabels(el) {
     <div class="page-head"><div><div class="page-title">ملصقات QR</div>
       <div class="page-sub">اختار المنتوجات وعدد النسخ، وطبع الملصقات على الرفوف</div></div></div>
     <div class="warn-box">${icon('alert')}<span>الثمن اللي في الملصق يقدر يولي قديم إلا بدّلتي الأثمنة من بعد — الكود QR كيبقى صحيح ديما، والثمن الحقيقي هو اللي في التطبيق.</span></div>
+    <div class="field"><label>قياس الورقة</label>
+      <div class="seg" id="labelPaper">
+        ${[['a4','A4'],['thermal58','حراري 58'],['thermal80','حراري 80']].map(([v,l])=>
+          `<button data-lpaper="${v}" class="${paper===v?'active':''}">${l}</button>`).join('')}
+      </div></div>
     <div class="field"><label>حجم الملصق</label>
       <div class="seg" id="labelSize">
         ${[['s','صغير'],['m','متوسط'],['l','كبير']].map(([v,l])=>
@@ -4502,6 +4595,7 @@ function viewLabels(el) {
          <button class="btn btn-primary btn-block labels-print-btn" id="printLabels">${icon('printer')} طبع الملصقات</button>`
       : `<div class="card">${emptyState('qr','ما اخترتي حتى منتوج','علّم على المنتوجات اللي بغيتي تطبع ليهم الملصقات.')}</div>`}`;
   $$('#labelSize button',el).forEach(b=>b.onclick=()=>{UI.labelSize=b.dataset.lsize; viewLabels(el);});
+  $$('#labelPaper button',el).forEach(b=>b.onclick=()=>{UI.labelPaper=b.dataset.lpaper; viewLabels(el);});
   $$('[data-label-check]',el).forEach(cb=>cb.onchange=()=>{
     UI.labelSel[cb.dataset.labelCheck] = cb.checked ? (UI.labelSel[cb.dataset.labelCheck]||6) : 0;
     viewLabels(el);
@@ -4516,7 +4610,8 @@ function viewLabels(el) {
     inp.onkeydown=(e)=>{ if(e.key==='Enter') inp.blur(); }; });
   const pb = $('#printLabels',el);
   if (pb) pb.onclick = () => printHtml(
-    `<div class="label-sheet print-labels size-${size}">${selected.flatMap(p=>Array(UI.labelSel[p.id]).fill(labelHtml(p))).join('')}</div>`);
+    `<div class="label-sheet print-labels size-${size} paper-${paper}">${selected.flatMap(p=>Array(UI.labelSel[p.id]).fill(labelHtml(p))).join('')}</div>`,
+    paper === 'thermal58' ? 'labels-thermal58' : paper === 'thermal80' ? 'labels-thermal80' : 'labels-a4');
 }
 
 /* ---------- الاشتراكات ---------- */
@@ -4942,7 +5037,10 @@ async function fullDeviceReset() {
   } catch {}
   location.reload();
 }
-const WORKER_PERM_LABELS = [['profit','الربح وثمن الشراء'],['reports','الفلوس والتقارير'],['credit','الكريدي والزبناء'],['settings','الإعدادات والاشتراك'],['products','المنتوجات: زيادة وتعديل وحذف'],['cheques','الشيكات']];
+const WORKER_PERM_LABELS = [['sale','البيع والسكان (ديما خدام)'],['returns','إرجاع السلعة'],['stockIn','دخول السلعة'],
+  ['products','المنتوجات: زيادة وتعديل وحذف وثمن'],['customers','الزبناء والكريدي'],['payments','الدفعات وتخليص الدين'],
+  ['cheques','الشيكات'],['expenses','المصاريف'],['reports','التقارير والأرشيف'],['backup','النسخة الاحتياطية'],
+  ['profit','الربح وثمن الشراء والتخفيض'],['settings','الإعدادات والاشتراك']];
 function activeWorker() {
   return (S.workers || []).find(w => w.id === S.settings.activeWorkerId) || null;
 }
@@ -5011,7 +5109,8 @@ function exitWorkerMode() {
       if (hasPass && v) ok = (await hashPin(v, S.settings.accountPassSalt)) === S.settings.accountPassHash;
       if (!ok && hasPin && /^\d{4}$/.test(v.trim())) ok = await verifyPin(v.trim());
       if (!ok) { $('#workerExitErr', root).textContent = pinLockMessage() || 'كلمة السر ولا PIN غلط — عاود المحاولة'; return; }
-      S.settings.workerMode = false; S.settings.activeWorkerId = null; appendAudit('خروج وضع الخدام',''); save(); closeSheet(); render();
+      S.settings.workerMode = false; S.settings.activeWorkerId = null; S.settings.authSession = null;
+      appendAudit('خروج وضع الخدام',''); save(); closeSheet(); render();
       toast('رجعتي لوضع صاحب الحانوت');
     };
   });
@@ -5042,7 +5141,9 @@ function viewWorkers(el) {
           <div class="set-item-sub" data-no-i18n>${esc([w.phone, w.email].filter(Boolean).join(' · ') || '—')}</div>
           ${WORKER_PERM_LABELS.map(([k,label]) => `
           <div class="kv" style="margin-top:8px"><span class="k">${label}</span>
-            <span class="v"><button class="btn btn-ghost" data-worker-perm-for="${esc(w.id)}:${k}" style="padding:6px 14px">${w.perms[k] ? 'مفتوح للخدام' : 'مخفي على الخدام'}</button></span></div>`).join('')}
+            <span class="v">${k === 'sale'
+              ? '<button class="btn btn-ghost" disabled style="padding:6px 14px">ديما مفتوح</button>'
+              : `<button class="btn btn-ghost" data-worker-perm-for="${esc(w.id)}:${k}" style="padding:6px 14px">${w.perms[k] ? 'مفتوح للخدام' : 'مخفي على الخدام'}</button>`}</span></div>`).join('')}
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
             <button class="btn btn-primary" data-activate-worker="${esc(w.id)}">${icon('users')} فعّل وضع هاد الخدام</button>
             <button class="btn btn-ghost" data-worker-pass="${esc(w.id)}">${icon('lock')} ${w.passHash ? 'بدّل كلمة سر الخدام' : 'دير كلمة سر للخدام'}</button>
@@ -5139,7 +5240,7 @@ function viewWorkers(el) {
       body:'غادي يتحيّد <b data-no-i18n>' + esc(w.name) + '</b> من لائحة الخدامة. المبيعات اللي دار غادي تبقى مسجلة بسميتو.'});
     if (!ok) return;
     S.workers = S.workers.filter(x => x.id !== w.id);
-    if (S.settings.activeWorkerId === w.id) { S.settings.activeWorkerId = null; S.settings.workerMode = false; }
+    if (S.settings.activeWorkerId === w.id) { S.settings.activeWorkerId = null; S.settings.workerMode = false; S.settings.authSession = null; }
     appendAudit('حذف خدام', w.name);
     save(); render(); toast('تحيّد الخدام');
   });
@@ -5635,6 +5736,9 @@ async function downloadFile(name, text) {
    لا الجلسة لا الإيميل/الهاتف — الاسترجاع كيحافظ على ديال هاد الجهاز */
 function backupExportState(state) {
   const copy = JSON.parse(JSON.stringify(state));
+  /* النسخة الاحتياطية فيها التصاور كاملة داخل الملف (ماشي مراجع)،
+     باش تسترجع في أي جهاز؛ والنسخ القديمة بنفس الشكل كتتقبل */
+  for (const pr of (copy.products || [])) delete pr.photoRef;
   if (copy.settings) {
     delete copy.settings.pinHash; delete copy.settings.pinSalt;
     delete copy.settings.pinFails; delete copy.settings.pinLockedUntil;
@@ -5652,6 +5756,7 @@ function backupExportState(state) {
   return copy;
 }
 function exportBackup() {
+  if (!workerCan('backup')) return toast('النسخة الاحتياطية بصلاحية النسخة الاحتياطية — صاحب الحانوت كيتحكم فيها من الخدامة', 'error');
   if (!crypto?.subtle) {
     toast('التشفير خاصو رابط آمن (https) — افتح التطبيق من الرابط الرسمي', 'error');
     return;
@@ -5728,6 +5833,7 @@ function validEncryptedBackup(data) {
 }
 async function importBackup(file) {
   if (!file) return;
+  if (!workerCan('backup')) return toast('استيراد النسخة بصلاحية النسخة الاحتياطية — صاحب الحانوت كيتحكم فيها من الخدامة', 'error');
   try {
     if (file.size > MAX_BACKUP_BYTES) throw new Error('too-big');
     const data = JSON.parse(await file.text());
@@ -5756,6 +5862,10 @@ async function importBackup(file) {
       }
     }
     const clean = normalizeState(state);
+    if (clean && (clean.products || []).some(pr => pr && pr.photoRef && !pr.photo)) {
+      const rawStore = await DB.get(PHOTO_STORE_KEY);
+      rehydratePhotos(clean, (rawStore && typeof rawStore === 'object') ? rawStore : {});
+    }
     if (!clean || !Array.isArray(clean.products)) throw new Error('bad');
     const ok = await confirmDialog({title:'استرجاع النسخة؟', confirmText:'أييه، رجّعها',
       body:`النسخة فيها <b>${clean.products.length}</b> منتوج، <b>${clean.customers.length}</b> زبون و<b>${clean.sales.length}</b> بيعة. المعلومات اللي في هاد الجهاز دابا غادي تتعوض بيها، ولائحة الخدامة الحالية غادي تبقى كيفما هي.${legacy ? '<br><br><b>تحذير:</b> هادي نسخة قديمة بلا تشفير وبلا تحقق — أي واحد يقدر يبدّل فيها. إلا ما كنتيش متأكد من مصدرها ما تسترجعهاش، ومن بعد الاسترجاع دير نسخة جديدة مشفّرة.' : ''}`});
@@ -6390,6 +6500,15 @@ async function init() {
   const rawState = await DB.get('state');
   const stateReadError = DB._getError;
   S = normalizeState(rawState);
+  if (S) {
+    const hadInlinePhotos = (S.products || []).some(pr => pr && pr.photo);
+    const hadRefs = (S.products || []).some(pr => pr && pr.photoRef);
+    if (hadRefs) {
+      const rawStore = await DB.get(PHOTO_STORE_KEY);
+      rehydratePhotos(S, (rawStore && typeof rawStore === 'object') ? rawStore : {});
+    }
+    if (hadInlinePhotos && !S.meta.photoStoreMigrated) photoMigrationPending = true;
+  }
   let recoveredFromSnapshot = false;
   if (!S) {
     /* البيانات الرئيسية ما صالحاش: كنرجعو للنسخة الداخلية قبل ما نبداو من الصفر */
@@ -6437,7 +6556,7 @@ async function init() {
     /* النسخة المسترجعة مجرّدة من الأسرار: إلا ما لقينا أمان الجهاز
        كنعلمو التاجر يعاود يحط الـPIN */
     S.settings.securityResetNeeded = !restoredSecurity;
-    await DB.set('state', S);
+    await persistState();
     if (!secReadError) persistDeviceSecurity();
     setTimeout(()=>toast(restoredSecurity
       ? 'رجعنا معلوماتك من النسخة الاحتياطية — الـPIN والحساب ديالك باقيين كيفما هما'
