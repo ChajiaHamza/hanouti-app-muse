@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'sha256-MgX1+jUrqBOHbMupTrRRVl8GIdzQqtB49qVNGjtGu8Y=' 'sha256-eM4PGeBQv9+jJUXwi0lKttj3ftfBz0nvoZhlxvBXoXY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://chajiahamza.github.io; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'sha256-MgX1+jUrqBOHbMupTrRRVl8GIdzQqtB49qVNGjtGu8Y=' 'sha256-dnUPfbK43pmMJHRqzsRT+fkHup73+Le2aZOOlzyJxQo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://chajiahamza.github.io; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#084d47">
 <meta name="description" content="حانوتي — تطبيق التاجر المغربي: المخزون، البيع، الكريدي والزبناء، يخدم بلا أنترنت.">
@@ -3497,8 +3497,9 @@ function animateNumbers(root = document) {
 const profitHidden = () => !!(typeof S !== 'undefined' && S && S.settings &&
   (S.settings.hideProfit || (S.settings.workerMode && !(S.settings.workerPerms || {}).profit)));
 /* الأدوار: صاحب الحساب كيقرر شنو يشوف الخدام. الصلاحيات كتتحكم
-   فيها من الإعدادات، ووضع الخدام كيتفعّل في الجهاز والخروج منو
-   بكلمة سر الحساب بوحدها (ماشي PIN) — ماشي بزر عادي يقدر يضغطو الخدام. */
+   فيها من الإعدادات، ووضع الخدام كيتفعّل في الجهاز والخروج منو بكلمة سر الحساب
+   ولا بـPIN ديال صاحب الحانوت (v95: الـPIN هو ثقة الأونر في هاد الهاتف،
+   وبلا بيه الأونر يقدر يتحبس برا إلا ما كانتش كلمة سر حساب). */
 const workerCan = (area) => !(typeof S !== 'undefined' && S?.settings?.workerMode) ||
   !!(S.settings.workerPerms || {})[area];
 const pMoney = (n, cls='') => profitHidden() ? '••••••' : money(n, cls);
@@ -3710,7 +3711,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 94, apk: 94};
+const APP_VERSION = {web: 95, apk: 94};
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const LEGAL_BASE = UPDATE_BASE + 'legal/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
@@ -3746,6 +3747,11 @@ function parseUpdateManifest(m) {
   return {webVersion: web, apkVersion: apk, apkUrl,
     apkUrlRaw: typeof m.apkUrl === 'string' ? m.apkUrl : '',
     sig: typeof m.sig === 'string' ? m.sig.slice(0, 200) : '',
+    sig2: typeof m.sig2 === 'string' ? m.sig2.slice(0, 200) : '',
+    apkSha256: (typeof m.apkSha256 === 'string' && /^[0-9a-f]{64}$/i.test(m.apkSha256.trim()))
+      ? m.apkSha256.trim().toLowerCase() : '',
+    /* النص الكامل كيبقى للتحقق من التوقيع، والعرض بوحدو اللي كيتقطع */
+    notesFull: typeof m.notes === 'string' ? m.notes : '',
     notes: typeof m.notes === 'string' ? m.notes.slice(0, 300) : ''};
 }
 const manifestLatest = (m, native) => native ? m.apkVersion : m.webVersion;
@@ -3766,11 +3772,17 @@ async function verifyEcdsa(publicKeyB64u, signature, data) {
 }
 const UPDATE_PUBLIC_KEY_B64 = 'BJ6nasQsBmjDl1yEpn1cqkMNFTWxfR6aZ2tPF5IQlz-shWo1ju5b2ndzdKOZ31Zu-gd1KBcYNeZPuBugR6eegGk';
 const updateManifestCanonical = (m) => 'hanouti-update-v1|' + m.webVersion + '|' + m.apkVersion + '|' + (m.apkUrlRaw || '') + '|' + (m.notes || '');
+/* v2 كيوقّع النص الكامل ديال notes وبصمة APK. sig ديال v1 كيبقى باش
+   النسخ القديمة تقدر تقرا المانيفست، وv95 كيتحقق من v2 إلا كان. */
+const updateManifestCanonicalV2 = (m) => 'hanouti-update-v2|' + m.webVersion + '|' + m.apkVersion + '|' +
+  (m.apkUrlRaw || '') + '|' + (m.apkSha256 || '') + '|' + (m.notesFull ?? m.notes ?? '');
 async function verifyUpdateManifest(m) {
-  if (!m || typeof m.sig !== 'string' || !m.sig) return false;
-  let sig; try { sig = activationBytesFromB64u(m.sig); } catch { return false; }
+  const raw = m && (m.sig2 || m.sig);
+  if (!m || typeof raw !== 'string' || !raw) return false;
+  let sig; try { sig = activationBytesFromB64u(raw); } catch { return false; }
   if (sig.length !== 64) return false;
-  return verifyEcdsa(UPDATE_PUBLIC_KEY_B64, sig, new TextEncoder().encode(updateManifestCanonical(m)));
+  const canonical = m.sig2 ? updateManifestCanonicalV2(m) : updateManifestCanonical(m);
+  return verifyEcdsa(UPDATE_PUBLIC_KEY_B64, sig, new TextEncoder().encode(canonical));
 }
 let updateState = {status: 'idle', latest: null, manifest: null, checking: false};
 function syncUpdateStateFromPrefs() {
@@ -3856,12 +3868,31 @@ function showUpdateBanner(latest) {
   hideUpdateBanner();
   if (typeof UI !== 'undefined' && UI.route === 'home' && updateCardLatest()) render();
 }
-function applyUpdate() {
+async function applyUpdate() {
   if (isNativeApp()) {
-    const url = updateState.manifest && updateState.manifest.apkUrl;
+    const mf = updateState.manifest;
+    const url = mf && mf.apkUrl;
     if (!url) {
       toast('النسخة الجديدة موجودة، ولكن رابط التنزيل المباشر ما زال ما تنشرش — تواصل معنا باش توصلك النسخة الجديدة', 'error');
       return;
+    }
+    /* بصمة APK الموقّعة في المانيفست خاصها تطابق اللي في صفحة التنزيل
+       (ولا الملف نفسو إلا كان رابط .apk نيشان) قبل ما نعطيو الرابط للمثبّت */
+    if (mf.apkSha256) {
+      try {
+        if (url.endsWith('.apk')) {
+          const buf = await (await fetch(url, {cache:'no-store'})).arrayBuffer();
+          const dig = await crypto.subtle.digest('SHA-256', buf);
+          const hex = [...new Uint8Array(dig)].map(b=>b.toString(16).padStart(2,'0')).join('');
+          if (hex !== mf.apkSha256) throw new Error('apk hash mismatch');
+        } else {
+          const page = await (await fetch(url, {cache:'no-store'})).text();
+          if (!page.toLowerCase().includes(mf.apkSha256)) throw new Error('apk hash mismatch');
+        }
+      } catch {
+        toast('ما قدرناش نتحققو من بصمة النسخة الجديدة — ما تنزّلهاش دابا وعاود المحاولة من بعد', 'error');
+        return;
+      }
     }
     const opened = window.open(url, '_system');
     if (!opened) location.href = url;
@@ -4210,8 +4241,15 @@ function preserveDeviceSettings(restored, current) {
     rs.shopType = shopTypeById(cs.shopType).id;
     rs.ownerName = cs.ownerName || '';
   }
+  /* لائحة الخدامة الحالية كتبقى عبر الاسترجاع: ملف جاي من برا ما
+     يبدّلش الخدامة ولا كلمات سرهم ولا صلاحياتهم */
+  if (Array.isArray(current.workers) && current.workers.length)
+    restored.workers = JSON.parse(JSON.stringify(current.workers));
   if (restored.meta && current.meta) {
     restored.meta.deviceId = current.meta.deviceId;
+    restored.meta.shopCreatedAt = Math.min(
+      ...[restored.meta.shopCreatedAt, current.meta.shopCreatedAt].filter(v=>Number(v)>0)) || null;
+    restored.meta.maxSeenAt = Math.max(restored.meta.maxSeenAt || 0, current.meta.maxSeenAt || 0);
     restored.meta.plan = current.meta.plan;
     restored.meta.planSince = current.meta.planSince;
     restored.meta.activation = current.meta.activation || null;
@@ -4265,7 +4303,11 @@ function deviceSecurityOf(state) {
     recoveryAckPending: !!st.recoveryAckPending,
     authSession: st.authSession ?? null, lastBackupAt: st.lastBackupAt ?? null,
     deviceId: state?.meta?.deviceId || null, shopId: state?.meta?.shopId || null,
-    plan: state?.meta?.plan || null, planSince: state?.meta?.planSince || null, activation: state?.meta?.activation || null, trialStartedAt: state?.meta?.trialStartedAt || null
+    plan: state?.meta?.plan || null, planSince: state?.meta?.planSince || null, activation: state?.meta?.activation || null, trialStartedAt: state?.meta?.trialStartedAt || null,
+    shopCreatedAt: state?.meta?.shopCreatedAt || null,
+    maxSeenAt: Math.max(state?.meta?.maxSeenAt || 0, Date.now()),
+    auditHead: (state?.auditLog?.length ? state.auditLog[state.auditLog.length-1].hash : null),
+    auditKey: DEVICE_AUDIT_KEY || null
   };
 }
 function applyDeviceSecurity(state, sec) {
@@ -4295,8 +4337,17 @@ function applyDeviceSecurity(state, sec) {
     state.meta.planSince = sec.planSince || state.meta.planSince;
     state.meta.activation = sanitizeActivation(sec.activation);
   }
+  /* تاريخ إنشاء الحانوت وأقصى وقت مشوف من سجل الجهاز: مسح state
+     (المبيعات والسجل) ما كيرجعش التجربة، حيت الدليل باقي هنا */
+  if (Number(sec.shopCreatedAt) > 0)
+    state.meta.shopCreatedAt = Math.min(...[state.meta.shopCreatedAt, sec.shopCreatedAt].filter(v=>Number(v)>0));
+  state.meta.maxSeenAt = Math.max(state.meta.maxSeenAt || 0, Number(sec.maxSeenAt) || 0);
+  if (typeof sec.auditKey === 'string' && /^[0-9a-f]{32,128}$/.test(sec.auditKey)) DEVICE_AUDIT_KEY = sec.auditKey;
+  if (typeof sec.auditHead === 'string' && sec.auditHead) ANCHORED_AUDIT_HEAD = sec.auditHead;
   state.meta.trialStartedAt = clampTrialStart(state,
-    [state.meta.trialStartedAt, sec.trialStartedAt]);
+    [state.meta.trialStartedAt, sec.trialStartedAt,
+     state.meta.onboarded ? state.meta.shopCreatedAt : null]);
+  AUDIT_TAMPERED = !verifyAuditChain(state.auditLog, ANCHORED_AUDIT_HEAD);
   return !!(sec.pinHash || sec.accountPassHash || sec.authSession);
 }
 async function persistDeviceSecurity() {
@@ -4393,6 +4444,10 @@ async function restoreDailySnapshot(day) {
   const preOk = await DB.set('pre-restore-state', {day: 'pre-restore', at: Date.now(), state: cur.state});
   if (!preOk) { toast('ما قدرناش نحفظو الحالة الحالية قبل الرجوع — وقّفنا الرجوع', 'error'); return false; }
   S = restored;
+  /* رجوع موثّق من الإعدادات: إعادة تثبيت آخر hash + سطر في السجل */
+  ANCHORED_AUDIT_HEAD = S.auditLog?.length ? S.auditLog[S.auditLog.length-1].hash : null;
+  AUDIT_TAMPERED = false;
+  appendAudit('رجوع لنسخة نهارية', String(day));
   dailySnapshotDayChecked = toDateInput(Date.now());
   UI.cart = [];
   save(); render();
@@ -4435,7 +4490,7 @@ function announceTabSave() {
 function save() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
-    S.meta.updatedAt = Date.now();
+    S.meta.updatedAt = Date.now(); touchClock();
     /* سجل الأمان أولاً: إلا تسد التطبيق وسط الحفظ، الـPIN/الحساب
        الجداد كيكونو في السجل المنفصل وكيترجعو في التشغيل الجاي */
     await persistDeviceSecurity();
@@ -4461,6 +4516,55 @@ function save() {
    فأي مسح ولا تبديل في الوسط كيبان في verifyAuditChain. كيدخل في
    النسخة الاحتياطية حيت جزء من الحالة، وآخر المداخل كيبانو في الإعدادات. */
 const auditHashOf = (str) => { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
+/* مفتاح HMAC ديال هاد الجهاز + آخر hash مثبّت في device-security:
+   مسح السجل ولا ترجيعو لنسخة قديمة كيبان ملي كنقارنو مع المثبّت */
+let DEVICE_AUDIT_KEY = '', ANCHORED_AUDIT_HEAD = null, AUDIT_TAMPERED = false;
+function ensureAuditKey() {
+  if (!DEVICE_AUDIT_KEY) {
+    const b = new Uint8Array(32);
+    if (crypto?.getRandomValues) crypto.getRandomValues(b);
+    else for (let i=0;i<32;i++) b[i] = Math.floor(Math.random()*256);
+    DEVICE_AUDIT_KEY = [...b].map(x=>x.toString(16).padStart(2,'0')).join('');
+  }
+  return DEVICE_AUDIT_KEY;
+}
+/* SHA-256 + HMAC متزامنين (appendAudit ما يقدرش يتسنى crypto.subtle) */
+function sha256Bytes(msg) {
+  const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  let h=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const bytes=[...msg]; const bitLen=bytes.length*8;
+  bytes.push(0x80); while (bytes.length%64!==56) bytes.push(0);
+  for (let i=7;i>=0;i--) bytes.push(Math.floor(bitLen/Math.pow(2,i*8))%256);
+  const rotr=(x,n)=>((x>>>n)|(x<<(32-n)))>>>0;
+  for (let off=0;off<bytes.length;off+=64) {
+    const w=new Array(64);
+    for (let i=0;i<16;i++) w[i]=((bytes[off+i*4]<<24)|(bytes[off+i*4+1]<<16)|(bytes[off+i*4+2]<<8)|bytes[off+i*4+3])>>>0;
+    for (let i=16;i<64;i++){const s0=rotr(w[i-15],7)^rotr(w[i-15],18)^(w[i-15]>>>3);
+      const s1=rotr(w[i-2],17)^rotr(w[i-2],19)^(w[i-2]>>>10);
+      w[i]=(w[i-16]+s0+w[i-7]+s1)>>>0;}
+    let [a,b,c,d,e,f,g,hh]=h;
+    for (let i=0;i<64;i++){const S1=rotr(e,6)^rotr(e,11)^rotr(e,25);
+      const ch=((e&f)^(~e&g))>>>0; const t1=(hh+S1+ch+K[i]+w[i])>>>0;
+      const S0=rotr(a,2)^rotr(a,13)^rotr(a,22);
+      const maj=((a&b)^(a&c)^(b&c))>>>0; const t2=(S0+maj)>>>0;
+      hh=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;}
+    h=[(h[0]+a)>>>0,(h[1]+b)>>>0,(h[2]+c)>>>0,(h[3]+d)>>>0,(h[4]+e)>>>0,(h[5]+f)>>>0,(h[6]+g)>>>0,(h[7]+hh)>>>0];
+  }
+  const out=[]; for (const x of h) for (let i=3;i>=0;i--) out.push((x>>>(i*8))&255);
+  return out;
+}
+const hexToBytes = (hex) => { const o=[]; for (let i=0;i+1<hex.length;i+=2) o.push(parseInt(hex.slice(i,i+2),16)); return o; };
+function hmacSha256Hex(keyHex, text) {
+  let key = hexToBytes(keyHex);
+  if (key.length > 64) key = sha256Bytes(key);
+  while (key.length < 64) key.push(0);
+  const msg = [...new TextEncoder().encode(text)];
+  const inner = sha256Bytes(key.map(b=>b^0x36).concat(msg));
+  return sha256Bytes(key.map(b=>b^0x5c).concat(inner))
+    .map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+const auditEntryHash = (a) => hmacSha256Hex(ensureAuditKey(),
+  a.prev + '|' + a.at + '|' + a.type + '|' + a.detail + '|' + (a.actorId || '') + '|' + (a.actorName || ''));
 function appendAudit(type, detail = '') {
   if (!S) return;
   if (!Array.isArray(S.auditLog)) S.auditLog = [];
@@ -4470,24 +4574,44 @@ function appendAudit(type, detail = '') {
     ? (S.workers || []).find(w => w.id === S.settings.activeWorkerId) : null;
   const entry = {at, type: String(type).slice(0, 40), detail: String(detail).slice(0, 200), prev,
     actorId: aw ? aw.id : null, actorName: aw ? aw.name : (S.settings?.ownerName || 'صاحب الحانوت')};
-  entry.hash = auditHashOf(prev + '|' + at + '|' + entry.type + '|' + entry.detail);
+  entry.hash = auditEntryHash(entry);
   S.auditLog.push(entry);
   if (S.auditLog.length > 500) S.auditLog = S.auditLog.slice(-500);
+  ANCHORED_AUDIT_HEAD = entry.hash;
 }
-function verifyAuditChain(log = S?.auditLog) {
+function verifyAuditChain(log = S?.auditLog, anchoredHead = ANCHORED_AUDIT_HEAD) {
   if (!Array.isArray(log)) return false;
-  let prev = log.length ? log[0].prev : '0';
+  /* سجل خاوي والمثبّت فيه آخر hash = السجل تمسح ولا ترجّع */
+  if (!log.length) return !anchoredHead || anchoredHead === '0';
+  let prev = log[0].prev;
   for (const a of log) {
     if (a.prev !== prev) return false;
-    if (a.hash !== auditHashOf(a.prev + '|' + a.at + '|' + a.type + '|' + a.detail)) return false;
+    const legacy = auditHashOf(a.prev + '|' + a.at + '|' + a.type + '|' + a.detail);
+    if (a.hash !== legacy && a.hash !== auditEntryHash(a)) return false;
     prev = a.hash;
   }
+  /* آخر hash مثبّت خاصو يكون في السلسلة: إلا ما كانش، السجل تقطع
+     ولا ترجّع لورا (الاستيراد الموثّق كيعاود التثبيت بنفسو) */
+  if (anchoredHead && anchoredHead !== '0' && !log.some(a => a.hash === anchoredHead)) return false;
   return true;
 }
+/* الساعة: أقصى وقت مشوف كيتخزن في state وفي device-security،
+   وترجيع ساعة الهاتف لورا ما كيرجعش التجربة ولا كيفتح القفل */
+function effectiveNow() {
+  return Math.max(Date.now(), Number(S?.meta?.maxSeenAt) || 0);
+}
+function touchClock() {
+  if (!S?.meta) return effectiveNow();
+  S.meta.maxSeenAt = Math.max(Number(S.meta.maxSeenAt) || 0, Date.now());
+  if (!S.meta.shopCreatedAt && S.meta.onboarded) S.meta.shopCreatedAt = S.meta.maxSeenAt;
+  return S.meta.maxSeenAt;
+}
+const clockBehindSeen = () => (Number(S?.meta?.maxSeenAt) || 0) > Date.now() + 5 * 60 * 1000;
+const isFutureDate = (ts, now = effectiveNow()) => Number(ts) > startOfDay(now) + DAY - 1;
 function blankState() {
   return {
     version: 1,
-    meta: { deviceId: 'dev-' + uid(), shopId: 'shop-' + uid(), seeded: false, onboarded: false, tourPending: false, tourDone: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'basic', planSince: Date.now(), trialStartedAt: null },
+    meta: { deviceId: 'dev-' + uid(), shopId: 'shop-' + uid(), seeded: false, onboarded: false, tourPending: false, tourDone: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'basic', planSince: Date.now(), trialStartedAt: null, shopCreatedAt: null, maxSeenAt: Date.now() },
     settings: { shopName: 'حانوتي', shopType: 'general', categories: [], ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, recoveryHash: null, recoverySalt: null, recoveryFails: 0, recoveryLockedUntil: 0, recoveryAckPending: false, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: true, authFails: 0, authLockedUntil: 0, workerMode: false, activeWorkerId: null, workerPerms: {profit:false, reports:false, credit:true, settings:false, products:false, cheques:false}, receiptPrintSize: 'thermal80', lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null, securityResetNeeded: false },
     products: [], customers: [], sales: [], purchases: [], adjustments: [],
     payments: [], expenses: [], returns: [], supplierPayments: [], heldCarts: [], cheques: [], workers: [], auditLog: []
@@ -4510,10 +4634,10 @@ function normalizeState(state) {
   out.auditLog = (Array.isArray(out.auditLog) ? out.auditLog : [])
     .filter(a => a && typeof a === 'object')
     .map(a => ({at: Number(a.at) || 0, type: String(a.type || '').slice(0, 40),
-      detail: String(a.detail || '').slice(0, 200), prev: String(a.prev || '').slice(0, 16),
+      detail: String(a.detail || '').slice(0, 200), prev: String(a.prev || '').slice(0, 64),
       actorId: (typeof a.actorId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(a.actorId)) ? a.actorId : null,
       actorName: String(a.actorName || '').slice(0, 80),
-      hash: String(a.hash || '').slice(0, 16)})).slice(-500);
+      hash: String(a.hash || '').slice(0, 64)})).slice(-500);
   for (const k of ['products','customers','sales','purchases','adjustments','payments','expenses','returns','supplierPayments','heldCarts','cheques','workers'])
     if (!Array.isArray(out[k])) out[k] = [];
   if (!Array.isArray(out.meta.usedCodes)) out.meta.usedCodes = [];
@@ -4598,7 +4722,10 @@ function normalizeState(state) {
   }
   if (!['basic','pro','business'].includes(out.meta.plan)) out.meta.plan = 'basic';
   out.meta.activation = sanitizeActivation(out.meta.activation);
-  out.meta.trialStartedAt = clampTrialStart(out, [out.meta.trialStartedAt]);
+  out.meta.shopCreatedAt = Number(out.meta.shopCreatedAt) > 1577836800000 ? Number(out.meta.shopCreatedAt) : null;
+  out.meta.maxSeenAt = Math.max(Number(out.meta.maxSeenAt) || 0, 0);
+  out.meta.trialStartedAt = clampTrialStart(out,
+    [out.meta.trialStartedAt, out.meta.onboarded ? out.meta.shopCreatedAt : null]);
   if (!['thermal58','thermal80','a4'].includes(out.settings.receiptPrintSize)) out.settings.receiptPrintSize = 'thermal80';
   if (!SHOP_TYPES.some(t => t.id === out.settings.shopType)) out.settings.shopType = 'general';
   /* أصناف الحانوت: لائحة خاصة بيه. الحوانيت القديمة بلا لائحة محفوظة
@@ -4772,6 +4899,8 @@ function earliestShopEvidence(state) {
     const d = Number(a?.at);
     if (Number.isFinite(d) && d > 1577836800000) dates.push(d);
   }
+  if (state?.meta?.onboarded && Number(state.meta.shopCreatedAt) > 1577836800000)
+    dates.push(Number(state.meta.shopCreatedAt));
   return dates.length ? Math.min(...dates) : null;
 }
 function clampTrialStart(state, candidates, now = Date.now()) {
@@ -4784,25 +4913,39 @@ function clampTrialStart(state, candidates, now = Date.now()) {
 }
 const shopHasData = (state) =>
   !!((state?.sales || []).length || (state?.auditLog || []).length);
-const effectiveTrialStart = (now = Date.now()) =>
-  clampTrialStart(S, [S?.meta?.trialStartedAt], now);
-const trialEndAt = (now = Date.now()) => {
+const effectiveTrialStart = (now = effectiveNow()) =>
+  clampTrialStart(S, [S?.meta?.trialStartedAt,
+    S?.meta?.onboarded ? S?.meta?.shopCreatedAt : null], now);
+const trialEndAt = (now = effectiveNow()) => {
   const start = effectiveTrialStart(now);
   return start ? start + TRIAL_DAYS * DAY : null;
 };
-const trialActive = (now = Date.now()) => !!trialEndAt(now) && now < trialEndAt(now);
-const trialDaysLeft = (now = Date.now()) => trialActive(now) ? Math.ceil((trialEndAt() - now) / DAY) : 0;
+const trialActive = (now = effectiveNow()) => !!trialEndAt(now) && now < trialEndAt(now);
+const trialDaysLeft = (now = effectiveNow()) => trialActive(now) ? Math.ceil((trialEndAt(now) - now) / DAY) : 0;
+/* بداية تجربة ولا بيعة في المستقبل بالنسبة لساعة الهاتف: ما نساليوش
+   التجربة على هاد الأساس، كنقولو لصاحب الحانوت يشيّك تاريخ الهاتف */
+const clockFutureWarning = () => {
+  const start = Number(S?.meta?.trialStartedAt) || 0;
+  const futureSale = (S?.sales || []).some(x => Number(x?.date) > Date.now() + DAY);
+  return start > Date.now() + 5 * 60 * 1000 || futureSale || clockBehindSeen();
+};
 /* التفعيل الصالح هو غير اللي تعاود التحقق من توقيع الكود ديالو في
    هاد الجلسة (verifyStoredActivation) — سجل مكتوب يدوياً بـexpiryAt
    في المستقبل بلا كود موقّع ما كيفتح حتى حاجة، حتى من بعد التجربة */
-const hasValidActivation = (now = Date.now()) => {
+const hasValidActivation = (now = effectiveNow()) => {
   const act = S?.meta?.activation;
   return !!(act?.expiryAt && act.expiryAt > now &&
     activationVerifiedKey &&
     activationVerifiedKey === activationKeyOf(act));
 };
-const trialEnded = (now = Date.now()) => {
+const trialEnded = (now = effectiveNow()) => {
   if (hasValidActivation(now)) return false;
+  /* سلسلة سجل مقطوعة ولا مرجوعة = التجربة سالات (حتى يتفعّل كود) */
+  if (AUDIT_TAMPERED && S?.meta?.onboarded) return true;
+  /* ساعة الهاتف مرجوعة لورا على بداية التجربة: ما نساليوهاش،
+     غير كنحذّرو يشيّك التاريخ (clockFutureWarning في الرئيسية) */
+  if (Number(S?.meta?.trialStartedAt) > Date.now() + 5 * 60 * 1000 &&
+      !(Number(S?.meta?.maxSeenAt) >= Number(S?.meta?.trialStartedAt))) return false;
   /* حانوت فيه بيانات (بيعة ولا سجل) بلا بداية تجربة صالحة — محذوفة
      ولا في المستقبل — التجربة سالات، ماشي «ما كاينش تجربة» */
   if (!effectiveTrialStart(now))
@@ -4811,6 +4954,9 @@ const trialEnded = (now = Date.now()) => {
 };
 const effectivePlanId = () => trialActive() ? 'business' : (S?.meta?.plan || 'basic');
 function trialBannerHtml() {
+  if (clockFutureWarning()) return `<div class="card trial-banner"><span class="mic">${icon('alert')}</span>
+    <div class="row-main"><b>شيّك تاريخ وساعة الهاتف</b>
+    <div class="tiny muted">كاين تاريخ في المستقبل بالنسبة لساعة الهاتف — صحّح التاريخ باش تبقى التجربة والتقارير مضبوطين.</div></div></div>`;
   if (!trialActive()) return '';
   const left = trialDaysLeft();
   const label = left <= 1 ? t('اليوم آخر يوم فالتجربة المجانية')
@@ -4900,6 +5046,26 @@ const productById = (id) => recordById(S.products, id);
 const customerById = (id) => recordById(S.customers, id);
 const saleNet = (s) => Math.max(0, round2(s.total - (s.returnedTotal || 0)));
 const saleOutstanding = (s) => Math.max(0, round2(saleNet(s) - s.paid));
+/* الرجيع: نقص الكريدي هو غير اللي باقي بالصح على ديك البيعة من بعد
+   ما تخلّص عند البيعة والأداءات المخصصة ليها؛ الباقي كيترجع كاش */
+const returnDebtReduced = (amount, saleNetBefore, paid, paymentsForSale) =>
+  round2(Math.min(amount, Math.max(0, saleNetBefore - (paid || 0) - (paymentsForSale || 0))));
+function paymentsAllocatedToSale(sale) {
+  if (!sale?.customerId) return 0;
+  let pool = round2((S.payments || [])
+    .filter(p=>p.customerId===sale.customerId && !isFutureDate(p.date))
+    .reduce((a,p)=>a+p.amount,0));
+  const mine = [...S.sales].filter(x=>x.customerId===sale.customerId)
+    .sort((a,b)=>(a.date-b.date)||String(a.id).localeCompare(String(b.id)));
+  for (const x of mine) {
+    const due = Math.max(0, round2(saleNet(x) - (x.paid || 0)));
+    const alloc = Math.min(pool, due);
+    if (x.id === sale.id) return alloc;
+    pool = round2(pool - alloc);
+    if (pool <= 0) return 0;
+  }
+  return 0;
+}
 const saleSubtotal = (s) => s.subtotal !== undefined ? s.subtotal : round2(s.total + (s.discount || 0));
 const saleProfit = (s) => {
   const gross = s.items.reduce((a,l)=>a + (l.sell - l.buy) * (l.qty - (l.returnedQty||0)), 0);
@@ -4933,7 +5099,7 @@ function supplierBalances() {
     map[name].paid = round2(map[name].paid + (pu.paid ?? pu.total));
     map[name].lastDate = Math.max(map[name].lastDate, pu.date);
   }
-  for (const sp of (S.supplierPayments || [])) {
+  for (const sp of (S.supplierPayments || []).filter(x=>!isFutureDate(x.date))) {
     const name = (sp.supplier || '').trim(); if (!name) continue;
     map[name] = map[name] || {supplier:name, total:0, paid:0, lastDate:0};
     map[name].paid = round2(map[name].paid + sp.amount);
@@ -4953,7 +5119,8 @@ const productMatches = (p, q) => !q || norm(p.name).includes(norm(q)) ||
   norm(p.code).includes(norm(q)) || (p.barcode && p.barcode.includes(String(q).trim()));
 function customerBalance(cid) {
   const owed = S.sales.filter(s=>s.customerId===cid).reduce((a,s)=>a+saleOutstanding(s),0);
-  const paid = S.payments.filter(p=>p.customerId===cid).reduce((a,p)=>a+p.amount,0);
+  /* دفعة بتاريخ في المستقبل ما كتنقصش الكريدي حتى يوصل نهارها */
+  const paid = S.payments.filter(p=>p.customerId===cid && !isFutureDate(p.date)).reduce((a,p)=>a+p.amount,0);
   return round2(owed - paid);
 }
 const totalOutstanding = () => round2(activeCustomers().reduce((a,c)=>a+Math.max(0,customerBalance(c.id)),0));
@@ -4967,7 +5134,7 @@ function periodStats(from, to) {
   /* المدفوع عند البيعة كيتحسب على المجموع الأصلي، والاسترجاع النقدي كيتنقص مرة وحدة في refunds.
    (قبل: min(paid, saleNet) كان كينقص الاسترجاع من المدفوع، ومن بعد refunds كتنقصو ثاني مرة.) */
   const paidAtSale = sales.reduce((a,s)=>a+Math.min(s.paid, s.total),0);
-  const payList = S.payments.filter(p=>p.date>=from && p.date<to);
+  const payList = S.payments.filter(p=>p.date>=from && p.date<to && !isFutureDate(p.date));
   const payments = payList.reduce((a,p)=>a+p.amount,0);
   const retList = S.returns.filter(r=>r.date>=from && r.date<to);
   const refunds = retList.reduce((a,r)=>a+(r.cashRefund||0),0);
@@ -4976,14 +5143,14 @@ function periodStats(from, to) {
     const net = saleNet(s); if (!net) return a;
     return a + saleProfit(s) * (saleOutstanding(s) / net);
   },0));
-  const expList = S.expenses.filter(e=>e.date>=from && e.date<to);
+  const expList = S.expenses.filter(e=>e.date>=from && e.date<to && !isFutureDate(e.date));
   const expenses = round2(expList.reduce((a,e)=>a+e.amount,0));
   /* تعريف واحد للصافي النقدي في كل الشاشات (الرئيسية/التقارير/ملخص الفترة/الطبع/واتساب):
      الصافي النقدي = اللي تخلّص − المصاريف − تخليص ديون الموردين − الشراء المخلّص.
      الربح بوحدو وما كيدخلش في هاد الحساب. */
-  const supPayList = (S.supplierPayments||[]).filter(x=>x.date>=from && x.date<to);
+  const supPayList = (S.supplierPayments||[]).filter(x=>x.date>=from && x.date<to && !isFutureDate(x.date));
   const supplierPayments = round2(supPayList.reduce((a,x)=>a+x.amount,0));
-  const purList = S.purchases.filter(x=>x.date>=from && x.date<to);
+  const purList = S.purchases.filter(x=>x.date>=from && x.date<to && !isFutureDate(x.date));
   const purchasesPaid = round2(purList.reduce((a,x)=>a+(x.paid ?? x.total),0));
   const supplierOut = round2(supplierPayments + purchasesPaid);
   const cashOut = round2(expenses + supplierOut);
@@ -5613,6 +5780,8 @@ function compressPhoto(file) {
 
 /* ---------- زيد السلعة لمنتوج موجود (دخول سريع مسجل) ---------- */
 function quickStockIn(productId, {qty, buy, supplier='', paid, date, note=''} = {}) {
+  if (!workerCan('products')) return {error:'هاد البلاصة مخفية على الخدام — دخول السلعة بصلاحية المنتوجات'};
+  if (date && isFutureDate(date)) return {error:'التاريخ ما يمكنش يكون في المستقبل — شيّك تاريخ الهاتف'};
   const p = productById(productId);
   if (!p || p.deleted) return {error:'المنتوج ما كاينش'};
   const q = parseFloat(String(qty).replace(',', '.'));
@@ -5628,13 +5797,15 @@ function quickStockIn(productId, {qty, buy, supplier='', paid, date, note=''} = 
   const item = {productId:p.id, code:p.code, name:p.name, qty:round2(q), buy:round2(b)};
   p.qty = round2(p.qty + q); p.buy = round2(b); stamp(p);
   const purchase = newRec({supplier:sup, date: date || Date.now(), items:[item],
-    total, paid:paidAmt, note:String(note||'').trim()});
+    total, paid:paidAmt, note:String(note||'').trim(), ...currentActor()});
   S.purchases.push(purchase);
+  appendAudit('دخول سلعة', p.name + ' +' + fmt(q) + (sup ? ' من ' + sup : ''));
   save();
   return {ok:true, purchase, product:p};
 }
 function openQuickStockIn(p, onDone) {
   if (!p) return;
+  if (!workerCan('products')) return toast('دخول السلعة بصلاحية المنتوجات — صاحب الحانوت كيتحكم فيها من الإعدادات', 'error');
   const suppliers = [...new Set(S.purchases.map(x=>x.supplier).filter(Boolean))];
   const hidden = profitHidden();
   openSheet('زيد السلعة', `
@@ -5659,7 +5830,7 @@ function openQuickStockIn(p, onDone) {
         <input class="input" id="qsSupplier" list="qsSuppliers" placeholder="اسم المورد">
         <datalist id="qsSuppliers">${suppliers.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div>
       <div class="field"><label>التاريخ</label>
-        <input class="input" id="qsDate" type="date" value="${toDateInput(Date.now())}"></div>
+        <input class="input" id="qsDate" type="date" max="${toDateInput(Date.now())}" value="${toDateInput(Date.now())}"></div>
     </div>
     <div class="total-line grand"><span>مجموع الشراء</span><span id="qsTotal">${money(0)}</span></div>
     <div class="field" style="margin-top:10px"><label>شحال خلّصتي المورد دابا؟</label>
@@ -5958,6 +6129,9 @@ function setCartQty(productId, val) {
 }
 const cartSubtotal = () => round2(UI.cart.reduce((a,l)=>a + l.qty * productById(l.productId).sell, 0));
 const cartDiscount = () => {
+  /* التخفيض صلاحية: خدام بلا صلاحية الربح ما يقدرش يدير تخفيض،
+     حتى إلا تبدلات السلة في التخزين */
+  if (!workerCan('profit')) return 0;
   const sub = cartSubtotal(), v = parseFloat(UI.discountValue) || 0;
   if (v <= 0) return 0;
   return round2(Math.min(sub, UI.discountMode === 'pct' ? sub * Math.min(v,100) / 100 : v));
@@ -6177,7 +6351,7 @@ function renderCart(el) {
           </div>
         </div>
       </div>`; }).join('')}
-      <div class="field-row" style="margin-top:14px;align-items:end">
+      ${workerCan('profit') ? `<div class="field-row" style="margin-top:14px;align-items:end">
         <div class="field" style="margin:0"><label>تخفيض للزبون (اختياري)</label>
           <input class="input num" id="discountVal" type="number" inputmode="decimal" min="0" step="any"
             placeholder="0" value="${esc(UI.discountValue)}"></div>
@@ -6185,7 +6359,7 @@ function renderCart(el) {
           <button data-dmode="amount" class="${UI.discountMode==='amount'?'active':''}">درهم</button>
           <button data-dmode="pct" class="${UI.discountMode==='pct'?'active':''}">%</button>
         </div></div>
-      </div>
+      </div>` : ''}
       ${discount > 0 ? `<div class="total-line"><span>المجموع قبل التخفيض</span><span>${money(subtotal)}</span></div>
       <div class="total-line"><span>التخفيض</span><span class="neg">− ${money(discount)}</span></div>` : ''}
       <div class="total-line"><span>الربح في هاد البيعة</span><span class="${profit>=0?'pos':'neg'}">${pMoney(profit)}</span></div>
@@ -6209,7 +6383,7 @@ function renderCart(el) {
   });
   $('#clearCart', box).onclick = () => { UI.cart = []; UI.discountValue=''; renderCart(el); };
   const dv = $('#discountVal', box);
-  dv.onchange = () => { UI.discountValue = dv.value; renderCart(el); };
+  if (dv) dv.onchange = () => { UI.discountValue = dv.value; renderCart(el); };
   $$('#discountMode button', box).forEach(b => b.onclick = () => {
     UI.discountMode = b.dataset.dmode; renderCart(el); });
   $('#holdCart', box).onclick = () => openHoldCartSheet(el);
@@ -6408,8 +6582,11 @@ function completeSale({type, paid, customerId}) {
   const saleTotal = round2(subtotal - discount);
   const sale = newRec({no:S.meta.saleSeq, date:Date.now(), items, subtotal, discount,
     total: saleTotal, paid: Math.min(saleTotal, Math.max(0, round2(Number(paid) || 0))),
-    customerId, type, seller: currentSellerName(), sellerId: currentActor().actorId, returnedTotal:0});
+    customerId, type, seller: currentSellerName(), sellerId: currentActor().actorId,
+    ...currentActor(), returnedTotal:0});
   S.sales.push(sale);
+  appendAudit('بيعة', '#' + sale.no + ' · ' + fmt(saleTotal) + ' درهم');
+  if (discount > 0) appendAudit('تخفيض', 'بيعة #' + sale.no + ' · −' + fmt(discount) + ' درهم');
   UI.cart = []; UI.discountValue = '';
   save(); closeSheet();
   toast(`تسجلات البيعة #${sale.no}`);
@@ -6762,16 +6939,18 @@ function openPaymentForm(c) {
     <div class="field"><label>شحال خلّص؟ (د.م.) *</label>
       <input class="input num" id="payAmount" type="number" inputmode="decimal" min="0" step="any" value="${bal}"></div>
     <div class="field"><label>التاريخ</label>
-      <input class="input" id="payDate" type="date" value="${toDateInput(Date.now())}"></div>
+      <input class="input" id="payDate" type="date" max="${toDateInput(Date.now())}" value="${toDateInput(Date.now())}"></div>
     <div class="field"><label>ملاحظة</label><input class="input" id="payNote" placeholder="اختياري"></div>
     <button class="btn btn-primary btn-block" id="savePayment">${icon('check')} سجّل الدفعة</button>
   `, (root) => {
     $('#savePayment',root).onclick = () => {
       const amount = parseFloat($('#payAmount',root).value);
       if (!(amount > 0)) return toast('دخّل مبلغ الدفعة', 'error');
+      const payDate = fromDateInput($('#payDate',root).value || toDateInput(Date.now()));
+      if (isFutureDate(payDate)) return toast('التاريخ ما يمكنش يكون في المستقبل — شيّك تاريخ الهاتف', 'error');
       S.payments.push(newRec({customerId:c.id, amount:round2(amount),
-        date: fromDateInput($('#payDate',root).value || toDateInput(Date.now())),
-        note: $('#payNote',root).value.trim()}));
+        date: payDate, note: $('#payNote',root).value.trim(), ...currentActor()}));
+      appendAudit('دفعة كريدي', c.name + ' · ' + fmt(amount) + ' درهم');
       save(); toast(`تسجلات دفعة ${fmt(amount)} درهم`);
       openCustomerDetail(c.id); render();
     };
@@ -6782,7 +6961,7 @@ function openPaymentForm(c) {
 function openSaleDetail(id) {
   const s = S.sales.find(x=>x.id===id); if (!s) return;
   const c = s.customerId ? customerById(s.customerId) : null;
-  const canReturn = s.items.some(l => l.qty - (l.returnedQty||0) > 0);
+  const canReturn = workerCan('credit') && s.items.some(l => l.qty - (l.returnedQty||0) > 0);
   openSheet(`${t('بيعة')} #${s.no}`, `
     <div class="muted small" style="margin-bottom:14px">${fmtDate(s.date)} · ${fmtTime(s.date)}
       · ${t('البائع')}: <span data-no-i18n>${esc(s.seller||'—')}</span> · ${t(s.type==='credit'?'كريدي':'نقداً')}${c?' · <span data-no-i18n>'+esc(c.name)+'</span>':''}</div>
@@ -6807,6 +6986,7 @@ function openSaleDetail(id) {
   });
 }
 function openReturnForm(s) {
+  if (!workerCan('credit')) return toast('إرجاع السلعة بصلاحية الكريدي والزبناء — صاحب الحانوت كيتحكم فيها من الإعدادات', 'error');
   const rows = s.items.map((l,i) => ({l, i, max: l.qty - (l.returnedQty||0)})).filter(r=>r.max>0);
   openSheet('إرجاع سلعة', `
     <div class="info-box">${icon('undo')}<span>اختار شحال رجّع الزبون من كل منتوج. السلعة غادي ترجع للمخزون، والفلوس/الكريدي غادي يتصححو بوحدهم.</span></div>
@@ -6829,7 +7009,7 @@ function openReturnForm(s) {
       const factor = saleSubtotal(s) > 0 ? s.total / saleSubtotal(s) : 1;
       const amount = round2(gross * factor);
       $('#retTotal',root).innerHTML = money(amount);
-      const debtPart = Math.min(amount, saleOutstanding(s));
+      const debtPart = returnDebtReduced(amount, saleNet(s), s.paid, paymentsAllocatedToSale(s));
       $('#retExplain',root).textContent = amount > 0
         ? (debtPart > 0
           ? `غادي ينقص ${fmt(debtPart)} درهم من الكريدي${amount>debtPart?` وترجع ${fmt(amount-debtPart)} درهم نقداً للزبون`:''}.`
@@ -6857,10 +7037,11 @@ function openReturnForm(s) {
         const p = productById(l.productId); if (p) { p.qty = round2(p.qty + q); stamp(p); }
         lines.push({productId:l.productId, name:l.name, qty:q, sell:l.sell});
       });
-      const debtReduced = Math.min(amount, saleOutstanding(s));
+      const debtReduced = returnDebtReduced(amount, saleNet(s), s.paid, paymentsAllocatedToSale(s));
       s.returnedTotal = round2((s.returnedTotal||0) + amount); stamp(s);
       S.returns.push(newRec({saleId:s.id, saleNo:s.no, customerId:s.customerId, date:Date.now(),
         items:lines, amount, debtReduced, cashRefund: round2(amount - debtReduced), ...currentActor()}));
+      appendAudit('إرجاع', 'بيعة #' + s.no + ' · ' + fmt(amount) + ' درهم');
       save(); closeSheet(); render();
       toast(`تسجّل الإرجاع: ${fmt(amount)} درهم`);
     };
@@ -7120,7 +7301,8 @@ function openSupplierPayment(supplier) {
       const amount = Math.min(bal.balance, Math.max(0, parseFloat($('#spAmount',root).value) || 0));
       if (!(amount > 0)) return toast('دخّل المبلغ', 'error');
       S.supplierPayments.push(newRec({supplier, amount: round2(amount),
-        note: $('#spNote',root).value.trim(), date: Date.now()}));
+        note: $('#spNote',root).value.trim(), date: Date.now(), ...currentActor()}));
+      appendAudit('تخليص مورد', supplier + ' · ' + fmt(amount) + ' درهم');
       save(); closeSheet(); render();
       toast(amount >= bal.balance ? `تخلّص ${supplier} كامل` : `تسجّل تخليص ${fmt(amount)} درهم`);
     };
@@ -7136,7 +7318,7 @@ function viewPurchase(el) {
       <div class="field"><label>المورد *</label>
         <input class="input" id="puSupplier" placeholder="اسم المورد ولا الشركة" value="${esc(UI.purchaseSupplier||'')}"></div>
       <div class="field"><label>التاريخ</label>
-        <input class="input" id="puDate" type="date" value="${UI.purchaseDate || toDateInput(Date.now())}"></div>
+        <input class="input" id="puDate" type="date" max="${toDateInput(Date.now())}" value="${UI.purchaseDate || toDateInput(Date.now())}"></div>
       <div class="section-title" style="margin-top:6px">السلعة اللي دخلت</div>
       <div id="puRows">
       ${rows.map((r,i)=>`
@@ -7230,8 +7412,11 @@ function viewPurchase(el) {
     const purTotal = round2(items.reduce((a,l)=>a+l.qty*l.buy,0));
     const paidRaw = parseFloat(UI.purchasePaid);
     const paid = isNaN(paidRaw) ? purTotal : Math.min(purTotal, Math.max(0, round2(paidRaw)));
-    S.purchases.push(newRec({supplier, date: fromDateInput(UI.purchaseDate || toDateInput(Date.now())),
-      items, total: purTotal, paid, note: UI.purchaseNote.trim()}));
+    const purDate = fromDateInput(UI.purchaseDate || toDateInput(Date.now()));
+    if (isFutureDate(purDate)) return toast('التاريخ ما يمكنش يكون في المستقبل — شيّك تاريخ الهاتف', 'error');
+    S.purchases.push(newRec({supplier, date: purDate,
+      items, total: purTotal, paid, note: UI.purchaseNote.trim(), ...currentActor()}));
+    appendAudit('دخول سلعة', supplier + ' · ' + fmt(purTotal) + ' درهم');
     UI.purchaseRows = [{productId:'',qty:'',buy:''}]; UI.purchaseSupplier=''; UI.purchaseNote=''; UI.purchasePaid='';
     save(); toast(paid < purTotal
       ? `تسجّل دخول السلعة — باقي عليك ${fmt(purTotal-paid)} درهم للمورد`
@@ -7300,6 +7485,7 @@ function viewAdjust(el) {
     p.qty = round2(p.qty + delta); stamp(p);
     S.adjustments.push(newRec({productId:p.id, code:p.code, name:p.name, delta, reason,
       note: $('#adjNote',el).value.trim(), date: Date.now(), ...currentActor()}));
+    appendAudit('جرد', p.name + ' ' + (delta > 0 ? '+' : '') + fmt(delta) + ' · ' + reason);
     save(); toast('تسجّل التعديل'); render();
   };
 }
@@ -7422,7 +7608,7 @@ function openExpenseForm() {
       </div></div>
     <div class="field" id="exCustomWrap"><label>اسم الصنف *</label>
       <input class="input" id="exCustom" placeholder="كتب اسم الصنف، مثال: صيانة، إشهار…"></div>
-    <div class="field"><label>التاريخ</label><input class="input" id="exDate" type="date" value="${toDateInput(Date.now())}"></div>
+    <div class="field"><label>التاريخ</label><input class="input" id="exDate" type="date" max="${toDateInput(Date.now())}" value="${toDateInput(Date.now())}"></div>
     <button class="btn btn-primary btn-block" id="saveExpense">${icon('check')} سجّل المصروف</button>
   `, (root) => {
     let cat = 'أخرى';
@@ -7438,8 +7624,11 @@ function openExpenseForm() {
       if (!label || !(amount > 0)) return toast('دخّل اسم المصروف والمبلغ', 'error');
       const category = cat === 'أخرى' ? $('#exCustom',root).value.trim() : cat;
       if (!category) return toast('كتب اسم الصنف', 'error');
+      const exDate = fromDateInput($('#exDate',root).value || toDateInput(Date.now()));
+      if (isFutureDate(exDate)) return toast('التاريخ ما يمكنش يكون في المستقبل — شيّك تاريخ الهاتف', 'error');
       S.expenses.push(newRec({label, amount:round2(amount), category,
-        date: fromDateInput($('#exDate',root).value || toDateInput(Date.now()))}));
+        date: exDate, ...currentActor()}));
+      appendAudit('مصروف', label + ' · ' + fmt(amount) + ' درهم');
       save(); closeSheet(); render(); toast('تسجّل المصروف');
     };
   });
@@ -7933,11 +8122,11 @@ async function legacyHashPin(pin, salt) {
   }
   return hashPin(pin, salt);
 }
-const pinLockRemainingSec = () => lockRemainingSec(S?.settings?.pinLockedUntil || 0);
+const pinLockRemainingSec = () => lockRemainingSec(S?.settings?.pinLockedUntil || 0, effectiveNow());
 const pinLockMessage = () => lockMessage(pinLockRemainingSec());
 /* نفس حظر PIN على كلمة سر الحساب في شاشة الدخول: 5 محاولات غالطة
    ← 30 ثانية، وكتضاعف حتى 15 دقيقة، والعداد محفوظ في الجهاز */
-const authLockRemainingSec = () => lockRemainingSec(S?.settings?.authLockedUntil || 0);
+const authLockRemainingSec = () => lockRemainingSec(S?.settings?.authLockedUntil || 0, effectiveNow());
 const authLockMessage = () => lockMessage(authLockRemainingSec());
 /* التحقق من الرمز في بلاصة وحدة: عدّاد المحاولات والقفل المؤقت هنا،
    باش شاشة القفل وإظهار الربح وتبديل/تحييد الرمز كلهم محميين بنفس الحد */
@@ -8016,7 +8205,7 @@ function recoveryGateAction() {
   if (S.settings.recoveryAckPending) return 'pending';
   return 'app';
 }
-const recoveryLockRemainingSec = () => lockRemainingSec(S?.settings?.recoveryLockedUntil || 0);
+const recoveryLockRemainingSec = () => lockRemainingSec(S?.settings?.recoveryLockedUntil || 0, effectiveNow());
 const recoveryLockMessage = () => lockMessage(recoveryLockRemainingSec());
 /* تبديل كلمة السر بالكود: نفس حد المحاولات ديال PIN (5 غلطات = قفل
    مؤقت كيكبر)، والعدّاد كيتحفظ نيشان باش إعادة فتح التطبيق ما تصفّروش */
@@ -8140,7 +8329,8 @@ function workerActivity() {
   const out = [];
   const push = (at, cat, label, detail, actorId, actorName, amount) =>
     out.push({at: Number(at) || 0, cat, label, detail: detail || '', actorId: actorId || null,
-      actorName: actorName || 'صاحب الحانوت', amount: amount ?? null});
+      /* سطور قديمة بلا actor: «غير معروف» ماشي «صاحب الحانوت» */
+      actorName: actorName || 'غير معروف', amount: amount ?? null});
   for (const x of S.sales || []) push(x.date, 'sale', 'بيعة #' + x.no,
     (x.items || []).map(l => l.name + ' ×' + fmt(l.qty)).join('، '), x.sellerId, x.seller, x.total);
   for (const x of S.returns || []) push(x.date, 'return', 'إرجاع من بيعة #' + x.saleNo,
@@ -8151,14 +8341,19 @@ function workerActivity() {
     (x.items || []).map(l => l.name + ' ×' + fmt(l.qty)).join('، '), x.actorId, x.actorName, -x.total);
   for (const x of S.payments || []) push(x.date, 'money', 'دفعة كريدي', x.note || '', x.actorId, x.actorName, x.amount);
   for (const x of S.expenses || []) push(x.date, 'money', 'مصروف: ' + x.label, x.category || '', x.actorId, x.actorName, -x.amount);
+  for (const x of S.supplierPayments || []) push(x.date, 'money', 'تخليص مورد: ' + x.supplier, x.note || '', x.actorId, x.actorName, -x.amount);
   for (const a of S.auditLog || []) {
-    if (['بيعة','إرجاع','جرد'].includes(a.type)) continue;
+    if (['بيعة','إرجاع','جرد','دفعة كريدي','دخول سلعة','مصروف','تخليص مورد','تخفيض'].includes(a.type)) continue;
     const cat = /منتوج|ثمن|مخزون/.test(a.type) ? 'stock' : /خدام|دخول|خروج|PIN/.test(a.type) ? 'login' : 'other';
     push(a.at, cat, a.type, a.detail, a.actorId, a.actorName, null);
   }
   return out.sort((a, b) => b.at - a.at);
 }
 function enterWorkerMode(worker) {
+  /* بلا كلمة سر حساب وبلا PIN ما كاينش خروج موثوق: ما يدخلش الخدام
+     حتى يحدد صاحب الحانوت واحد فيهم */
+  if (!S.settings.accountPassHash && !S.settings.pinHash)
+    return toast('حدّد كلمة سر الحساب ولا PIN أولاً، باش تقدر تخرج من وضع الخدام من بعد', 'error');
   if (worker) {
     S.settings.activeWorkerId = worker.id;
     S.settings.workerPerms = Object.assign({}, worker.perms);
@@ -8166,23 +8361,26 @@ function enterWorkerMode(worker) {
   S.settings.workerMode = true;
   appendAudit('دخول وضع الخدام', worker ? worker.name : '');
   save(); go('home');
-  toast('تفعّل وضع الخدام — الخروج بكلمة سر الحساب');
+  toast('تفعّل وضع الخدام — الخروج بكلمة سر الحساب ولا PIN');
 }
 function exitWorkerMode() {
-  /* الخروج من وضع الخدام بكلمة سر الحساب بوحدها — PIN ما كيفتحش
-     وضع صاحب الحانوت أبداً، حيت الخدام يقدر يعرفو ولا يخمّنو */
+  /* الخروج بكلمة سر الحساب ولا بـPIN ديال صاحب الحانوت: الـPIN هو
+     الثقة ديال الأونر في هاد الهاتف، وبلا بيه الأونر اللي ما عندوش
+     كلمة سر حساب كيتحبس برا وضع الأونر (v95) */
+  const hasPass = !!S.settings.accountPassHash, hasPin = !!S.settings.pinHash;
   openSheet('خروج من وضع الخدام', `
-    <p class="muted small" style="line-height:1.8;margin-top:0">دخّل كلمة سر الحساب ديال صاحب الحانوت باش ترجع لوضع صاحب الحانوت.</p>
-    ${S.settings.accountPassHash ? `<div class="field"><label>كلمة السر</label>
+    <p class="muted small" style="line-height:1.8;margin-top:0">دخّل ${hasPass && hasPin ? 'كلمة سر الحساب ولا رمز PIN' : hasPin ? 'رمز PIN' : 'كلمة سر الحساب'} ديال صاحب الحانوت باش ترجع لوضع صاحب الحانوت.</p>
+    ${(hasPass || hasPin) ? `<div class="field"><label>${hasPin && !hasPass ? 'رمز PIN' : 'كلمة السر ولا PIN'}</label>
       <input class="input" id="workerExitSecret" type="password" autocomplete="current-password" placeholder="••••••••"></div>`
-      : '<div class="warn-box">ما كاينة حتى كلمة سر حساب في هاد الجهاز، فالخروج من وضع الخدام ما يمكنش دابا. تواصل مع دعم حانوتي بواتساب من صفحة الاشتراك.</div>'}
+      : '<div class="warn-box">ما كاينة حتى كلمة سر حساب ولا PIN في هاد الجهاز. تواصل مع دعم حانوتي بواتساب من صفحة الاشتراك.</div>'}
     <div class="tiny" id="workerExitErr" style="color:var(--red);min-height:1.4em;margin-bottom:8px"></div>
-    <button class="btn btn-primary btn-block" id="workerExitGo" ${S.settings.accountPassHash ? '' : 'disabled'}>${icon('lock')} تأكيد الخروج</button>`, (root) => {
+    <button class="btn btn-primary btn-block" id="workerExitGo" ${(hasPass || hasPin) ? '' : 'disabled'}>${icon('lock')} تأكيد الخروج</button>`, (root) => {
     $('#workerExitGo', root).onclick = async () => {
       const v = $('#workerExitSecret', root).value;
-      const ok = !!S.settings.accountPassHash &&
-        (await hashPin(v, S.settings.accountPassSalt)) === S.settings.accountPassHash;
-      if (!ok) { $('#workerExitErr', root).textContent = 'كلمة السر غلط — عاود المحاولة'; return; }
+      let ok = false;
+      if (hasPass && v) ok = (await hashPin(v, S.settings.accountPassSalt)) === S.settings.accountPassHash;
+      if (!ok && hasPin && /^\d{4}$/.test(v.trim())) ok = await verifyPin(v.trim());
+      if (!ok) { $('#workerExitErr', root).textContent = pinLockMessage() || 'كلمة السر ولا PIN غلط — عاود المحاولة'; return; }
       S.settings.workerMode = false; S.settings.activeWorkerId = null; appendAudit('خروج وضع الخدام',''); save(); closeSheet(); render();
       toast('رجعتي لوضع صاحب الحانوت');
     };
@@ -8331,6 +8529,8 @@ function viewChangelog(el) {
     <div class="page-head"><div><div class="page-title">سجل التغييرات</div>
       <div class="page-sub">تغييرات صاحب الحانوت والخدامة بجوج، من الجديد للقديم</div></div></div>
     <div class="tiny muted" style="margin-bottom:8px">معرف الحانوت: <span class="num" data-no-i18n>${esc(S.meta.shopId || '')}</span></div>
+    ${verifyAuditChain() ? `<div class="info-box">${icon('shield')}<span>سلسلة السجل سليمة — حتى سطر ما تمسح ولا تبدّل.</span></div>`
+      : `<div class="warn-box">${icon('alert')}<span>سلسلة السجل مقطوعة ولا مرجوعة — كاين سطر تمسح ولا تبدّل. التجربة كتعتبر سالات حتى يتفعّل كود.</span></div>`}
     <div class="chips">
       <button class="chip ${!UI.logActorId || UI.logActorId==='all' ? 'active' : ''}" data-log-actor="all">كلشي</button>
       <button class="chip ${UI.logActorId==='owner' ? 'active' : ''}" data-log-actor="owner">صاحب الحانوت</button>
@@ -8913,18 +9113,40 @@ async function importBackup(file) {
       state = JSON.parse(new TextDecoder().decode(plain)).state;
     } else {
       state = data.state || data; legacy = true;
+      /* نسخة قديمة بلا تشفير: كتقبل غير بكلمة سر الحساب، ولا في جهاز
+         جديد ما فيه حتى حانوت بعد (ترحيل). غير ذلك كترفض */
+      const freshDevice = !S.meta.onboarded && !(S.sales || []).length && !(S.products || []).length;
+      if (!freshDevice) {
+        if (!S.settings.accountPassHash)
+          throw new Error('legacy-no-account');
+        const pw = await askBackupPassword();
+        if (!pw) return;
+        if ((await hashPin(pw, S.settings.accountPassSalt)) !== S.settings.accountPassHash)
+          throw new Error('legacy-bad-password');
+      }
     }
     const clean = normalizeState(state);
     if (!clean || !Array.isArray(clean.products)) throw new Error('bad');
     const ok = await confirmDialog({title:'استرجاع النسخة؟', confirmText:'أييه، رجّعها',
-      body:`النسخة فيها <b>${clean.products.length}</b> منتوج، <b>${clean.customers.length}</b> زبون و<b>${clean.sales.length}</b> بيعة. المعلومات اللي في هاد الجهاز دابا غادي تتعوض بيها.${legacy ? '<br><br>هادي نسخة قديمة بلا تشفير — من بعد الاسترجاع دير نسخة جديدة مشفّرة.' : ''}`});
+      body:`النسخة فيها <b>${clean.products.length}</b> منتوج، <b>${clean.customers.length}</b> زبون و<b>${clean.sales.length}</b> بيعة. المعلومات اللي في هاد الجهاز دابا غادي تتعوض بيها، ولائحة الخدامة الحالية غادي تبقى كيفما هي.${legacy ? '<br><br><b>تحذير:</b> هادي نسخة قديمة بلا تشفير وبلا تحقق — أي واحد يقدر يبدّل فيها. إلا ما كنتيش متأكد من مصدرها ما تسترجعهاش، ومن بعد الاسترجاع دير نسخة جديدة مشفّرة.' : ''}`});
     if (!ok) return;
     /* ملف جاي من برا ما يبدّلش أمان ولا إعدادات هاد الجهاز:
        PIN والحساب والجلسة وإخفاء الربح والخطة واسم الحانوت كيبقاو ديال دابا */
     preserveDeviceSettings(clean, S);
-    S = clean; appendAudit('استيراد نسخة احتياطية', clean.products.length + ' منتوج');
+    S = clean;
+    /* استيراد موثّق (مشفر ولا بكلمة سر الحساب): كنعاودو تثبيت آخر
+       hash على السجل المستورد، ماشي كنعتبروه مقطوع */
+    ANCHORED_AUDIT_HEAD = S.auditLog?.length ? S.auditLog[S.auditLog.length-1].hash : null;
+    AUDIT_TAMPERED = false;
+    appendAudit('استيراد نسخة احتياطية', clean.products.length + ' منتوج');
     UI.cart = []; save(); go('home'); toast('ترجعات النسخة الاحتياطية بنجاح');
-  } catch { toast('ما قدرناش نفتحو هاد الملف — تأكد من كلمة السر ولا من الملف', 'error'); }
+  } catch (e) {
+    toast(e && e.message === 'legacy-no-account'
+      ? 'هادي نسخة قديمة بلا تشفير: حدّد كلمة سر الحساب أولاً ولا استعمل نسخة مشفّرة'
+      : e && e.message === 'legacy-bad-password'
+      ? 'كلمة سر الحساب غلط — ما تسترجعاتش النسخة القديمة'
+      : 'ما قدرناش نفتحو هاد الملف — تأكد من كلمة السر ولا من الملف', 'error');
+  }
 }
 
 /* ---------- شاشة القفل ---------- */
@@ -8988,19 +9210,21 @@ const Auth = {
     return {ok:true, created:true, recoveryCode};
   },
   async worker(identifier, password) {
+    if (!S.settings.accountPassHash && !S.settings.pinHash)
+      return {error:'صاحب الحانوت خاصو يحدد كلمة سر الحساب ولا PIN أولاً، باش يقدر يخرج من وضع الخدام'};
     const id = String(identifier || '').trim().toLowerCase();
     const digits = id.replace(/[^0-9+]/g, '');
     const w = (S.workers || []).find(x => x.passHash &&
       ((x.email && x.email === id) || (x.phone && x.phone.replace(/[^0-9+]/g,'') === digits)));
     if (!w) return {error:'ما لقينا حتى خدام بهاد الإيميل ولا الرقم — تأكد مع مول المحل'};
-    const remain = lockRemainingSec(w.passLockedUntil || 0);
+    const remain = lockRemainingSec(w.passLockedUntil || 0, effectiveNow());
     if (remain > 0) return {error: lockMessage(remain), locked: true};
     const iterations = Math.min(2000000, Math.max(1, parseInt(String(w.passHash).split('$')[1], 10) || PIN_ITERATIONS));
     if ((await hashPin(password, w.passSalt, iterations)) !== w.passHash) {
       w.passFails = (w.passFails || 0) + 1;
       if (w.passFails >= 5) w.passLockedUntil = Date.now() + Math.min(30 * Math.pow(2, w.passFails - 5), 900) * 1000;
       appendAudit('محاولة دخول خدام غلاطة', w.name); save();
-      const r2 = lockRemainingSec(w.passLockedUntil || 0);
+      const r2 = lockRemainingSec(w.passLockedUntil || 0, effectiveNow());
       return {error: r2 > 0 ? lockMessage(r2) : 'كلمة السر غلط', locked: r2 > 0};
     }
     w.passFails = 0; w.passLockedUntil = 0;
@@ -9295,6 +9519,7 @@ function openOnboarding() {
   `, (root) => {
     bindShopTypeTrigger(root, 'obShopType');
     $('#obSkip',root).onclick = () => { S.meta.onboarded = true;
+      if (!S.meta.shopCreatedAt) S.meta.shopCreatedAt = Date.now();
       if (!S.meta.trialStartedAt && (S.settings.accountPassHash || S.settings.authSession)) S.meta.trialStartedAt = Date.now();
       save(); closeSheet(); render();
       if (S.meta.tourPending && !S.meta.tourDone) setTimeout(() => startTour(0), 300); };
@@ -9312,6 +9537,7 @@ function openOnboarding() {
         S.settings.pinHash = await hashPin(pin, S.settings.pinSalt); S.settings.securityResetNeeded = false;
       }
       S.meta.onboarded = true;
+      if (!S.meta.shopCreatedAt) S.meta.shopCreatedAt = Date.now();
       /* التجربة كتبدا من خلق الحانوت بعد الحساب، ماشي من فتح التطبيق */
       if (!S.meta.trialStartedAt && (S.settings.accountPassHash || S.settings.authSession))
         S.meta.trialStartedAt = Date.now();
@@ -9404,12 +9630,16 @@ function showLock(notice = '') {
       <button class="pin-key" data-key="del" aria-label="مسح">${icon('back')}</button>
     </div>
     <button class="lock-forgot" id="lockForgotPin">نسيت الـPIN؟</button>
+    <button class="lock-forgot" id="lockSignOut">خروج من الحساب</button>
     ${lockWorker?.passHash ? `<div style="width:min(320px,86vw);margin-top:16px;text-align:start">
       <div style="color:#bfe3da;font-size:.9rem;margin-bottom:8px">ولا دخّل بكلمة سر الخدام <b data-no-i18n>${esc(lockWorker.name)}</b> باش تكمل في وضع الخدام</div>
       <input class="input" id="lockWorkerPass" type="password" autocomplete="current-password" placeholder="كلمة سر الخدام">
       <button class="btn btn-amber btn-block" id="lockWorkerGo" style="margin-top:10px">دخول كخدام</button>
     </div>` : ''}`;
   $('#lockForgotPin', el).onclick = () => showPinReset();
+  $('#lockSignOut', el).onclick = () => {
+    Auth.signOut(); el.hidden = true; el.innerHTML = ''; showAuth();
+  };
   const lockWorkerGo = $('#lockWorkerGo', el);
   if (lockWorkerGo) lockWorkerGo.onclick = async () => {
     const res = await Auth.worker(lockWorker.email || lockWorker.phone,
@@ -9422,7 +9652,7 @@ function showLock(notice = '') {
   const msg = $('#lockMsg', el);
   let lockTimer = null;
   const refreshLock = () => {
-    const remain = Math.ceil(((S.settings.pinLockedUntil || 0) - Date.now()) / 1000);
+    const remain = Math.ceil(((S.settings.pinLockedUntil || 0) - effectiveNow()) / 1000);
     if (remain > 0) {
       msg.textContent = `محاولات كثيرة غلط — تسنّى ${remain} ثانية وعاود`;
       lockTimer = setTimeout(refreshLock, 1000);
@@ -9588,6 +9818,8 @@ async function init() {
   /* التفعيل كيتعاود التحقق من توقيع الكود المحفوظ في كل تشغيل،
      قبل ما تتحل البوابة ولا يترسم أي شيء بالخطة المدفوعة */
   await verifyStoredActivation();
+  touchClock();
+  AUDIT_TAMPERED = !verifyAuditChain(S.auditLog, ANCHORED_AUDIT_HEAD);
   if (!secReadError) persistDeviceSecurity();
   ensureDailySnapshot();
   restoreRouteOnLoad();

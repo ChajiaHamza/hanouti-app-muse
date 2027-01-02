@@ -1035,6 +1035,7 @@ const tests=`
     S.workers=[{id:'w89',name:'يوسف',phone:'0612345678',email:'youssef@test.ma',
       passSalt:salt89, passHash: await hashPin('workerpass89', salt89), passFails:0, passLockedUntil:0,
       perms:{profit:false,reports:false,credit:true,settings:false}, createdAt:Date.now(), updatedAt:Date.now()}];
+    S.settings.pinHash = S.settings.pinHash || 'owner-pin-hash';
     const bad89 = await Auth.worker('youssef@test.ma','wrongpass');
     ok('v89 worker wrong password rejected', !!bad89.error && !S.settings.workerMode);
     const good89 = await Auth.worker('0612345678','workerpass89');
@@ -1052,6 +1053,69 @@ const tests=`
     ok('v89 export strips worker hash', !exp89.workers[0].passHash && !exp89.workers[0].passSalt);
     Auth.signOut();
     ok('v89 signout clears worker mode', !S.settings.workerMode && !S.settings.activeWorkerId);
+  }
+
+  // v95 security fixes (seq 749 + 751)
+  {
+    const keepS = S;
+    S = blankState(); S.meta.onboarded = true; S.meta.seeded = false;
+    S.meta.shopCreatedAt = Date.now() - 20*DAY; S.meta.trialStartedAt = S.meta.shopCreatedAt;
+    S.settings.ownerName = 'الأونر';
+    // HMAC audit chain + anchor
+    DEVICE_AUDIT_KEY = 'aa'.repeat(32); ANCHORED_AUDIT_HEAD = null; AUDIT_TAMPERED = false;
+    ok('v95 sha256 known vector', sha256Bytes([...new TextEncoder().encode('abc')]).map(b=>b.toString(16).padStart(2,'0')).join('')==='ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+    appendAudit('بيعة', '#1'); appendAudit('إرجاع', '#1');
+    ok('v95 audit hmac 64hex + verifies', S.auditLog[0].hash.length===64 && verifyAuditChain(S.auditLog, ANCHORED_AUDIT_HEAD));
+    const anchor = ANCHORED_AUDIT_HEAD;
+    ok('v95 audit wiped log vs anchor tampered', !verifyAuditChain([], anchor));
+    ok('v95 audit truncated vs anchor tampered', !verifyAuditChain(S.auditLog.slice(0,1), anchor));
+    const forged = JSON.parse(JSON.stringify(S.auditLog)); forged[0].detail = 'مزور';
+    ok('v95 audit forged entry rejected', !verifyAuditChain(forged, anchor));
+    // clock max-seen: trial computed on max seen, not rolled-back clock
+    S.meta.maxSeenAt = Date.now() + 30*DAY;
+    ok('v95 effectiveNow uses maxSeen', effectiveNow() >= Date.now() + 29*DAY);
+    ok('v95 trial ended by maxSeen despite clock', trialEnded());
+    S.meta.maxSeenAt = Date.now();
+    // future trial start: not ended, warning shown
+    S.meta.trialStartedAt = Date.now() + 3*DAY; S.meta.shopCreatedAt = null; S.sales = []; S.auditLog = [];
+    ok('v95 future trial start not ended + warning', !trialEnded() && clockFutureWarning());
+    S.meta.trialStartedAt = Date.now() - DAY; S.meta.shopCreatedAt = Date.now() - 20*DAY;
+    // shopCreatedAt evidence survives wiped sales/audit
+    ok('v95 trial clamped to shopCreatedAt evidence', effectiveTrialStart() <= Date.now() - 19*DAY);
+    // return debt formula
+    ok('v95 returnDebtReduced formula', returnDebtReduced(30,100,0,60)===30 && returnDebtReduced(50,100,20,60)===20 && returnDebtReduced(10,50,50,0)===0);
+    // worker all perms off: no discount, no stock-in
+    const prod = newRec({code:'HNT-TEST95',name:'منتوج',category:'',buy:5,sell:10,qty:10,threshold:1,unit:'قطعة',photo:null,barcode:'',expiry:null,deleted:false});
+    S.products = [prod];
+    S.workers = [{id:'w95',name:'خدام',phone:'0600000000',email:'w95@test.ma',passHash:null,passSalt:null,perms:{profit:false,reports:false,credit:false,settings:false,products:false,cheques:false}}];
+    S.settings.workerMode = true; S.settings.activeWorkerId = 'w95';
+    S.settings.workerPerms = {...S.workers[0].perms};
+    UI.cart = [{productId:prod.id,qty:1}]; UI.discountMode='pct'; UI.discountValue='100';
+    ok('v95 worker no-profit discount forced 0', cartDiscount()===0 && cartTotal()===10);
+    ok('v95 worker no-products stock-in blocked', !!quickStockIn(prod.id,{qty:5}).error && prod.qty===10);
+    ok('v95 worker no-credit return gated', !workerCan('credit'));
+    // actor stamped on stock-in when owner
+    S.settings.workerMode = false; S.settings.activeWorkerId = null;
+    const qs = quickStockIn(prod.id,{qty:2,supplier:'مورد',paid:0});
+    ok('v95 purchase actor + audit stock-in', qs.ok && qs.purchase.actorName==='الأونر' && S.auditLog.some(a=>a.type==='دخول سلعة'));
+    ok('v95 future stock-in date rejected', !!quickStockIn(prod.id,{qty:1,date:Date.now()+7*DAY}).error);
+    // unknown actor for old rows
+    S.payments = [newRec({customerId:'c1',amount:5,date:Date.now(),note:''})];
+    ok('v95 old row actor unknown not owner', workerActivity().find(a=>a.label==='دفعة كريدي').actorName==='غير معروف');
+    // future payment excluded from balance
+    S.customers = [newRec({name:'زبون',phone:'0611111111',note:'',deleted:false})];
+    const cid = S.customers[0].id;
+    S.sales = [newRec({no:1,date:Date.now(),items:[],subtotal:100,discount:0,total:100,paid:0,customerId:cid,type:'credit',seller:'x',returnedTotal:0})];
+    S.payments = [newRec({customerId:cid,amount:100,date:Date.now()+7*DAY,note:'',actorId:null,actorName:'الأونر'})];
+    ok('v95 future payment not in balance', customerBalance(cid)===100);
+    // manifest v2 canonical full notes + sha
+    const mf = parseUpdateManifest({webVersion:95,apkVersion:94,apkUrl:'https://chajiahamza.github.io/hanouti-app-muse/download/',apkSha256:'A'.repeat(64),notes:'x'.repeat(400),sig:'s',sig2:'s2'});
+    ok('v95 manifest notesFull kept + sha normalized', mf.notesFull.length===400 && mf.notes.length===300 && mf.apkSha256==='a'.repeat(64) && updateManifestCanonicalV2(mf).includes('x'.repeat(400)));
+    // preserve workers through restore
+    const restored95 = normalizeState(JSON.parse(JSON.stringify(keepS)));
+    preserveDeviceSettings(restored95, S);
+    ok('v95 restore keeps current workers', restored95.workers.length===1 && restored95.workers[0].id==='w95');
+    S = keepS; AUDIT_TAMPERED = false;
   }
   const failed=T.filter(t=>!t[1]);
   T.forEach(t=>console.log((t[1]?'PASS':'FAIL')+' '+t[0]));
@@ -1148,22 +1212,29 @@ const updOk=[
  ['v86 SOLID pure helpers', appSrc.includes('lockRemainingSec')&&appSrc.includes('canAddToPlan')&&appSrc.includes('activeRecords')&&appSrc.includes('waUrl')&&appSrc.includes('verifyEcdsa')],
  ['v86 shop-bound HNT2 + signed update + audit chain', appSrc.includes('HNT2-')&&appSrc.includes('shopIdHashBytes')&&appSrc.includes('verifyUpdateManifest')&&appSrc.includes('appendAudit')&&appSrc.includes('verifyAuditChain')],
  ['v86 CSP + sw app-only cache', idxHtml.includes('Content-Security-Policy')&&fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('appPath')],
- ['version.json web 94 apk 94 signed', ver.webVersion===94&&ver.apkVersion===94&&typeof ver.sig==='string'&&ver.sig.length>40],
+ ['version.json web 95 apk 94 signed v1+v2+sha', ver.webVersion===95&&ver.apkVersion===94&&typeof ver.sig==='string'&&ver.sig.length>40&&typeof ver.sig2==='string'&&/^[0-9a-f]{64}$/.test(ver.apkSha256||'')],
  ['plan feats + wa button EN/FR i18n v80', appSrc.includes('Customer statement via WhatsApp')&&appSrc.includes('Suivi des chèques')&&appSrc.includes('esc(t(f))')&&appSrc.includes('plan-wa-btn')&&appSrc.includes("t('بواتساب')")],
  ['low-stock row + restock head layout v80', appSrc.includes('row-item low-row')&&appSrc.includes('restock-head')&&css.includes('.row-open .badge')&&css.includes('.section-title{flex-wrap:wrap}')],
- ['app version web94 apk94', appSrc.includes('APP_VERSION = {web: 94, apk: 94}')],
+ ['app version web95 apk94', appSrc.includes('APP_VERSION = {web: 95, apk: 94}')],
  ['download legal links styled, no browser blue, 2-col on phone', (()=>{const dl=fs.readFileSync(path.join(__dirname,'..','download/index.html'),'utf8');return dl.includes('class="legal"')&&dl.includes('.legal a{color:var(--teal800);text-decoration:none')&&dl.includes('.legal a:visited{color:var(--teal800)}')&&dl.includes('grid-template-columns:auto auto')&&!dl.includes('<div style="margin:10px 0"><a href="../legal/');})()],
- ['v94 trial: future start rejected, clamped to oldest evidence, data+no-start ended', appSrc.includes('function clampTrialStart')&&appSrc.includes('n <= now')&&appSrc.includes('earliestShopEvidence')&&appSrc.includes('return shopHasData(S) && !(S.meta.seeded && !S.meta.onboarded)')&&appSrc.includes('clampTrialStart(state,')&&appSrc.includes('clampTrialStart(restored,')&&appSrc.includes('clampTrialStart(out, [out.meta.trialStartedAt])')],
- ['v94 worker exit account password only + lock accepts worker password', appSrc.includes('الخروج من وضع الخدام بكلمة سر الحساب بوحدها')&&!appSrc.includes('usePin ? await verifyPin')&&appSrc.includes('id="lockWorkerPass"')&&appSrc.includes('Auth.worker(lockWorker.email || lockWorker.phone')],
+ ['v94 trial: future start rejected, clamped to oldest evidence, data+no-start ended', appSrc.includes('function clampTrialStart')&&appSrc.includes('n <= now')&&appSrc.includes('earliestShopEvidence')&&appSrc.includes('return shopHasData(S) && !(S.meta.seeded && !S.meta.onboarded)')&&appSrc.includes('clampTrialStart(state,')&&appSrc.includes('clampTrialStart(restored,')&&appSrc.includes('out.meta.onboarded ? out.meta.shopCreatedAt : null')],
+  ['v95 worker exit account password OR owner PIN + lock sign-out + worker password', appSrc.includes('كلمة سر الحساب ولا بـPIN ديال صاحب الحانوت')&&appSrc.includes('await verifyPin(v.trim())')&&appSrc.includes('id="lockSignOut"')&&appSrc.includes('id="lockWorkerPass"')&&appSrc.includes('Auth.worker(lockWorker.email || lockWorker.phone')],
  ['v94 products+cheques own worker perms', appSrc.includes("['products','المنتوجات: زيادة وتعديل وحذف'],['cheques','الشيكات']")&&appSrc.includes("cheques:'cheques'")&&appSrc.includes("workerCan('products') ? `<button class=\"btn btn-ghost\" id=\"pdEdit\"")&&appSrc.includes("if (!workerCan('products'))")],
  ['v94 CSP script hashes, no unsafe-inline scripts', (()=>{const idx=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');const csp=(idx.match(/Content-Security-Policy\" content=\"([^\"]+)\"/)||[])[1]||'';const scripts=[...idx.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);const crypto=require('crypto');return scripts.length===2&&scripts.every(x=>csp.includes("'sha256-"+crypto.createHash('sha256').update(x).digest('base64')+"'"))&&!/script-src[^;]*unsafe-inline/.test(csp)&&!/script-src[^;]*unsafe-eval/.test(csp);})()],
  ['v94 admin issues HNT2 only, shopId required', (()=>{const ad=fs.readFileSync(path.join(__dirname,'..','admin/index.html'),'utf8');return ad.includes("return {code:'HNT2-'+group4(base32(all))")&&!ad.includes("'HNT1-'+group4")&&ad.includes("throw new Error('shopId-required')");})()],
+  ['v95 gates: return credit, stock-in products, discount profit, audit lines', appSrc.includes("if (!workerCan('credit')) return toast('إرجاع السلعة")&&appSrc.includes("if (!workerCan('products')) return {error:'هاد البلاصة مخفية")&&appSrc.includes("if (!workerCan('profit')) return 0;")&&appSrc.includes("appendAudit('بيعة'")&&appSrc.includes("appendAudit('دفعة كريدي'")&&appSrc.includes("appendAudit('دخول سلعة'")&&appSrc.includes("appendAudit('تخفيض'")],
+  ['v95 actor on six types + unknown old rows', (appSrc.match(/\.\.\.currentActor\(\)/g)||[]).length>=6&&appSrc.includes("actorName: actorName || 'غير معروف'")],
+  ['v95 clock maxSeen + shopCreatedAt in device security', appSrc.includes('maxSeenAt: Math.max(state?.meta?.maxSeenAt')&&appSrc.includes('shopCreatedAt: state?.meta?.shopCreatedAt')&&appSrc.includes('function effectiveNow()')&&appSrc.includes('شيّك تاريخ وساعة الهاتف')],
+  ['v95 audit HMAC + anchor + verify on load/changelog + tamper ends trial', appSrc.includes('function hmacSha256Hex')&&appSrc.includes('auditHead:')&&appSrc.includes('AUDIT_TAMPERED = !verifyAuditChain(S.auditLog, ANCHORED_AUDIT_HEAD);')&&appSrc.includes('سلسلة السجل سليمة')&&appSrc.includes('if (AUDIT_TAMPERED && S?.meta?.onboarded) return true;')],
+  ['v95 import legacy needs account password + workers preserved + warn', appSrc.includes('legacy-no-account')&&appSrc.includes('نسخة قديمة بلا تشفير وبلا تحقق')&&appSrc.includes('restored.workers = JSON.parse(JSON.stringify(current.workers))')],
+  ['v95 manifest v2 full notes + apk sha verify before installer + download page sha', appSrc.includes('updateManifestCanonicalV2')&&appSrc.includes('notesFull')&&appSrc.includes('apk hash mismatch')&&fs.readFileSync(path.join(__dirname,'..','download/index.html'),'utf8').includes('EXPECTED_SHA256')&&fs.readFileSync(path.join(__dirname,'..','download/index.html'),'utf8').includes('sha256 mismatch')],
+  ['v95 future dates blocked + excluded', appSrc.includes('isFutureDate(payDate)')&&appSrc.includes('isFutureDate(exDate)')&&appSrc.includes('!isFutureDate(p.date)')&&appSrc.includes('max="${toDateInput(Date.now())}"')],
  ['v93 ROUTES includes workers+changelog+cheques', /const ROUTES = \[[^\]]*'workers'[^\]]*'changelog'/.test(appSrc)&&/const ROUTES = \[[^\]]*'cheques'/.test(appSrc)],
  ['v92 changelog+workers standalone pages + ISO date', appSrc.includes('function viewChangelog')&&appSrc.includes('function viewWorkers')&&appSrc.includes("item('changelog'")&&appSrc.includes("item('workers'")&&appSrc.includes('fmtDateISO(a.at)')&&!appSrc.includes("toLocaleDateString('ar-MA')")],
  ['v91 scanner 8s BarcodeDetector timer to ZXing', appSrc.includes('scanTimer = setTimeout')&&appSrc.includes('}, 8000);')&&appSrc.includes('clearScanTimer')&&appSrc.includes('bdActive = false;\n        startZxing();')],
  ['v90 scanner BarcodeDetector fallback + QR quiet zone', appSrc.includes('getSupportedFormats')&&appSrc.includes("supported.includes('qr_code')")&&appSrc.includes('startZxing')&&appSrc.includes('quiet = 4')],
  ['picker panels hidden until tap', appSrc.includes('id="catPanel" hidden') && appSrc.includes('id="unitPanel" hidden') && appSrc.includes('fCatBtn') && appSrc.includes('fUnitBtn')],
- ['sw cache v94 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v94'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
+ ['sw cache v95 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v95'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
  ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
  ['plan totals end in 99 (99/299/599/1199, 199/599/1199/2399, 349/1049/2099/4199)', appSrc.includes('Math.ceil((plan.price * months + 1) / 50) * 50 - 1') && [99,199,349].every((price,i)=>[1,3,6,12].map(m=>m<=1?price:Math.ceil((price*m+1)/50)*50-1).join('/')===['99/299/599/1199','199/599/1199/2399','349/1049/2099/4199'][i])],
  ['plan card headline = total for selected duration (99->299 at 3mo)', appSrc.includes('<span class="num">${planTotal(plan,months)}</span>') && appSrc.includes("months===12?'درهم/سنة'") && !appSrc.includes('المجموع للمدة المختارة')],

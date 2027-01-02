@@ -189,6 +189,7 @@ document.querySelectorAll(".langs button").forEach(b=>b.onclick=()=>{lang=b.data
 render();
 /* Download: APK hosted on GitHub Pages as base64 text (push tool is UTF-8 only);
    fetch it, decode to a Blob and save as .apk with progress. */
+const EXPECTED_SHA256="b4bfd528032a4b9a4bb10e29866cf714812408907b01e06c708f08cabdf33def";
 const btn=document.getElementById("dlBtn"),bar=document.getElementById("bar"),fill=document.getElementById("barFill"),meta=document.getElementById("meta");
 btn.onclick=async()=>{
  btn.disabled=true;bar.style.display="block";meta.textContent=I[lang].prep;
@@ -200,6 +201,9 @@ btn.onclick=async()=>{
   }
   const bin=atob(b64),bytes=new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  const dig=await crypto.subtle.digest("SHA-256",bytes);
+  const hex=[...new Uint8Array(dig)].map(b=>b.toString(16).padStart(2,"0")).join("");
+  if(hex!==EXPECTED_SHA256)throw new Error("sha256 mismatch");
   fill.style.width="100%";
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.android.package-archive"}));a.download="hanouti-v94.apk";a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);meta.textContent=I[lang].done;
