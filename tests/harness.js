@@ -1018,6 +1018,31 @@ const tests=`
     const man86=parseUpdateManifest({webVersion:86,apkVersion:80,apkUrl:'https://chajiahamza.github.io/hanouti-app-muse/download/',notes:'x',sig:''});
     ok('v86 unsigned manifest rejected', (await verifyUpdateManifest(man86))===false);
   }
+  // v89 worker password + activity archive
+  {
+    S = blankState(); S.settings.ownerName='مول المحل';
+    const salt89 = randomSalt();
+    S.workers=[{id:'w89',name:'يوسف',phone:'0612345678',email:'youssef@test.ma',
+      passSalt:salt89, passHash: await hashPin('workerpass89', salt89), passFails:0, passLockedUntil:0,
+      perms:{profit:false,reports:false,credit:true,settings:false}, createdAt:Date.now(), updatedAt:Date.now()}];
+    const bad89 = await Auth.worker('youssef@test.ma','wrongpass');
+    ok('v89 worker wrong password rejected', !!bad89.error && !S.settings.workerMode);
+    const good89 = await Auth.worker('0612345678','workerpass89');
+    ok('v89 worker login by phone+password', good89.ok===true && S.settings.workerMode && S.settings.activeWorkerId==='w89');
+    ok('v89 worker session kept', Auth.current()?.method==='worker');
+    S.sales.push({id:'s89',no:89,date:Date.now(),items:[{name:'زيت',qty:2}],total:150,seller:'يوسف',sellerId:'w89'});
+    S.returns.push({id:'r89',saleNo:89,date:Date.now(),items:[{name:'زيت',qty:1}],amount:75,actorId:'w89',actorName:'يوسف'});
+    S.adjustments.push({id:'a89',date:Date.now(),name:'زيت',delta:-3,reason:'تالف',note:'',actorId:'w89',actorName:'يوسف'});
+    appendAudit('زيادة منتوج','سكر');
+    const acts89 = workerActivity().filter(a=>a.actorId==='w89');
+    ok('v89 activity sale+return+stock+product', ['sale','return','stock'].every(c=>acts89.some(a=>a.cat===c)) && acts89.some(a=>a.label==='زيادة منتوج'));
+    const norm89 = normalizeState(JSON.parse(JSON.stringify(S)));
+    ok('v89 normalize keeps worker hash, no plaintext', norm89.workers[0].passHash===S.workers[0].passHash && !JSON.stringify(norm89.workers).includes('workerpass89'));
+    const exp89 = backupExportState(S);
+    ok('v89 export strips worker hash', !exp89.workers[0].passHash && !exp89.workers[0].passSalt);
+    Auth.signOut();
+    ok('v89 signout clears worker mode', !S.settings.workerMode && !S.settings.activeWorkerId);
+  }
   const failed=T.filter(t=>!t[1]);
   T.forEach(t=>console.log((t[1]?'PASS':'FAIL')+' '+t[0]));
 
@@ -1113,12 +1138,12 @@ const updOk=[
  ['v86 SOLID pure helpers', appSrc.includes('lockRemainingSec')&&appSrc.includes('canAddToPlan')&&appSrc.includes('activeRecords')&&appSrc.includes('waUrl')&&appSrc.includes('verifyEcdsa')],
  ['v86 shop-bound HNT2 + signed update + audit chain', appSrc.includes('HNT2-')&&appSrc.includes('shopIdHashBytes')&&appSrc.includes('verifyUpdateManifest')&&appSrc.includes('appendAudit')&&appSrc.includes('verifyAuditChain')],
  ['v86 CSP + sw app-only cache', idxHtml.includes('Content-Security-Policy')&&fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('appPath')],
- ['version.json web 88 apk 88 signed', ver.webVersion===88&&ver.apkVersion===88&&typeof ver.sig==='string'&&ver.sig.length>40],
+ ['version.json web 89 apk 89 signed', ver.webVersion===89&&ver.apkVersion===89&&typeof ver.sig==='string'&&ver.sig.length>40],
  ['plan feats + wa button EN/FR i18n v80', appSrc.includes('Customer statement via WhatsApp')&&appSrc.includes('Suivi des chèques')&&appSrc.includes('esc(t(f))')&&appSrc.includes('plan-wa-btn')&&appSrc.includes("t('بواتساب')")],
  ['low-stock row + restock head layout v80', appSrc.includes('row-item low-row')&&appSrc.includes('restock-head')&&css.includes('.row-open .badge')&&css.includes('.section-title{flex-wrap:wrap}')],
- ['app version web88 apk88', appSrc.includes('APP_VERSION = {web: 88, apk: 88}')],
+ ['app version web89 apk89', appSrc.includes('APP_VERSION = {web: 89, apk: 89}')],
  ['picker panels hidden until tap', appSrc.includes('id="catPanel" hidden') && appSrc.includes('id="unitPanel" hidden') && appSrc.includes('fCatBtn') && appSrc.includes('fUnitBtn')],
- ['sw cache v88 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v88'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
+ ['sw cache v89 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v89'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
  ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
  ['plan totals end in 99 (99/299/599/1199, 199/599/1199/2399, 349/1049/2099/4199)', appSrc.includes('Math.ceil((plan.price * months + 1) / 50) * 50 - 1') && [99,199,349].every((price,i)=>[1,3,6,12].map(m=>m<=1?price:Math.ceil((price*m+1)/50)*50-1).join('/')===['99/299/599/1199','199/599/1199/2399','349/1049/2099/4199'][i])],
  ['plan card headline = total for selected duration (99->299 at 3mo)', appSrc.includes('<span class="num">${planTotal(plan,months)}</span>') && appSrc.includes("months===12?'درهم/سنة'") && !appSrc.includes('المجموع للمدة المختارة')],

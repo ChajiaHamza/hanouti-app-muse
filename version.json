@@ -1,7 +1,7 @@
 {
-  "webVersion": 88,
-  "apkVersion": 88,
+  "webVersion": 89,
+  "apkVersion": 89,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "v88: قسم الخدامة في الإعدادات — زيادة خدام بمعلوماتو وصلاحياتو. APK v88 موقّع بالمفتاح الرسمي.",
-  "sig": "oBGGSy7EsCql7olITWNSWbjtadeITAA3QsmuCFmN8e4J9eemWZtbdtrWKedoiHB2SRKY9RACfNS7tyKcRafd-g"
+  "notes": "v89: كلمة سر الخدام من عند مول المحل + دخول الخدام بإيميلو/رقمو + أرشيف نشاط الخدامة بالفلترة. APK v89 موقّع بالمفتاح الرسمي.",
+  "sig": "_9ztK0VjJ4E2SAKGUqnd3j9an7PVbWlRNvVnJuXvMHmda_70_MBiSOgNP8WIvl1M9QwvJ1RjjqMX429USn8tUA"
 }
