@@ -327,7 +327,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 73, apk: 73};
+const APP_VERSION = {web: 74, apk: 73};
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
 const UPDATE_PREFS_KEY = 'hanouti:update-prefs';
@@ -5419,7 +5419,7 @@ async function init() {
   window.addEventListener('offline', updateNetBadge);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js').catch(()=>{});
+    navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
   }
   const gate = recoveryGateAction();
   if (gate === 'auth') showAuth();

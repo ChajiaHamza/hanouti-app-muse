@@ -1,7 +1,7 @@
 /* حانوتي — Service Worker: التطبيق كامل يخدم بلا أنترنت.
    ASSETS فيها غير الملفات اللي كاينة بالصح في نسخة الريبو (index.html ملف واحد
    فيه الخطوط والأيقونات مضمّنة)، وكل ملف كيتزاد بوحدو باش إلا نقص واحد ما يطيحش التثبيت. */
-const CACHE = 'hanouti-v73';
+const CACHE = 'hanouti-v74';
 const ASSETS = [
   './',
   './index.html',
@@ -34,16 +34,24 @@ self.addEventListener('activate', (e) => {
 /* الشبكة أولاً: التحديثات توصل مباشرة ملي كاين أنترنت، والكاش غير للخدمة بلا أنترنت */
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  const url = new URL(e.request.url);
+  if (url.origin !== self.location.origin) return;
+  /* version.json ما كيتكاشاش: فحص التحديث خاصو يكون جديد ديما */
+  const noCache = url.pathname.endsWith('/version.json');
   e.respondWith(
     fetch(e.request).then((res) => {
-      if (res && res.ok) {
+      if (res && res.ok && !noCache) {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
       }
       return res;
     }).catch(() =>
-      caches.match(e.request, { ignoreSearch: true })
-        .then((hit) => hit || caches.match('./index.html'))
+      caches.match(e.request, { ignoreSearch: true }).then((hit) => {
+        if (hit) return hit;
+        /* غير التنقّل كيرجع لـindex؛ سكريبت/ستايل ما كياخدش HTML */
+        if (e.request.mode === 'navigate') return caches.match('./index.html');
+        return new Response('', { status: 504, statusText: 'offline' });
+      })
     )
   );
 });
