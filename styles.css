@@ -1028,3 +1028,21 @@ a.menu-item{text-decoration:none;color:inherit}
 /* v84 legal/accessibility: visible keyboard focus */
 a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--amber,#d99a2b);outline-offset:2px}
 .menu-item{text-decoration:none;color:inherit}
+
+/* ===== خط 200%: الكاردات يتقلصو وما يخرجوش من الشاشة (seq789) ===== */
+.card,.hero-card,.stat-card,.quick-btn,.hero-stat,.chart-col{min-width:0;max-width:100%}
+.grid-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(min-width:640px){.grid-2{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.quick-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.quick-btn{overflow:hidden;overflow-wrap:anywhere}
+.hero-amount,.hero-amount .num,.stat-v{overflow-wrap:anywhere}
+.hero-stat{flex:1 1 0}
+.hero-stat .v{flex-wrap:wrap;overflow-wrap:anywhere}
+.chart-col{flex:1 1 0}
+.chart-val,.chart-day{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seg button{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+.field-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.set-item-head>*{min-width:0}
+.set-item-title,.set-item-sub{overflow-wrap:anywhere}
+.row-item>*,.card>*{min-width:0}
+.input,select.input,textarea.input{max-width:100%}

@@ -363,7 +363,10 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 100, apk: 100};
+const APP_VERSION = {web: 101, apk: 101};
+/* الرقم اللي كيشوفو التاجر (قرار حمزة seq791): 1.0 بلاصة 100؛
+   الرقم الداخلي كيبقى كيتزاد باش التحديث يتعرف */
+const APP_VERSION_LABEL = '1.0';
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const LEGAL_BASE = UPDATE_BASE + 'legal/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
@@ -3957,7 +3960,7 @@ function viewMore(el) {
       ${item('workers','users','الخدامة','زيد خدام، صلاحياتهم ونشاطهم')}
       ${item('changelog','shield','سجل التغييرات','تغييرات صاحب الحانوت والخدامة بجوج')}
       ${item('update','refresh','تحديث التطبيق',
-        `<span>النسخة</span> <span class="num">${currentAppVersion()}</span> · <span>${updatePrefs().auto ? 'التحديث التلقائي خدام' : 'التحديث التلقائي واقف'}</span>`,
+        `<span>النسخة</span> <span class="num">${APP_VERSION_LABEL}</span> · <span>${updatePrefs().auto ? 'التحديث التلقائي خدام' : 'التحديث التلقائي واقف'}</span>`,
         updateState.status === 'available' || updatePrefs().lastAvailable > currentAppVersion()
           ? '<span class="badge amber">كاينة نسخة جديدة</span>' : '')}
       <a class="menu-item" href="${WHATSAPP_CHANNEL_URL}" target="_blank" rel="noopener"><span class="mic">${icon('whatsapp')}</span>
