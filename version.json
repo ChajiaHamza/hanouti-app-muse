@@ -1,7 +1,7 @@
 {
-  "webVersion": 90,
+  "webVersion": 91,
   "apkVersion": 90,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "notes": "v90: إصلاح السكان (رجوع لـZXing إلا فشل BarcodeDetector) + هامش أبيض حول QR باش يتقرا في الوضع الليلي والطباعة.",
-  "sig": "sZtVgAkPHdtaQc3of5TlflenwOLM_WHXq8eN1X44fJ85ZIzfHGeA-INOKGQi1VV_cX53hFBMBiheEdpTE9KaJg"
+  "notes": "v91: مؤقت 8 ثواني للسكان — إلا ما تقراش كود بـBarcodeDetector كيرجع لـZXing بوحدو.",
+  "sig": "X3SUT_endMcaVDf25BiwKeq9z2EGCnO3GqMaNcbNlM6MeRo4-2iD9PM5_G_isIx14Ur8pMWL8Wf-nQYPNSXK5Q"
 }

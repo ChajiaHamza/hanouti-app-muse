@@ -3709,7 +3709,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 90, apk: 90};
+const APP_VERSION = {web: 91, apk: 90};
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const LEGAL_BASE = UPDATE_BASE + 'legal/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
@@ -6197,12 +6197,16 @@ async function startScanner(el) {
   const video = $('#scanVideo', box);
   video.srcObject = stream; await video.play().catch(()=>{});
   let alive = true, lastCode = '', lastAt = 0, reader = null;
+  let scanTimer = null, bdActive = false;
+  const clearScanTimer = () => { if (scanTimer) { clearTimeout(scanTimer); scanTimer = null; } };
   const stopTracks = () => stream.getTracks().forEach(t=>t.stop());
-  const stop = () => { alive = false; try { reader?.stopContinuousDecode?.(); reader?.reset?.(); } catch {} stopTracks(); if (UI.route==='sell') viewSell(el); };
+  const stop = () => { alive = false; bdActive = false; clearScanTimer(); try { reader?.stopContinuousDecode?.(); reader?.reset?.(); } catch {} stopTracks(); if (UI.route==='sell') viewSell(el); };
   $('#scanStop', box).onclick = stop;
   const onCode = (rawIn) => {
     const raw = String(rawIn||'').trim().toUpperCase();
-    if (!raw || (raw === lastCode && Date.now() - lastAt <= 1800)) return;
+    if (!raw) return;
+    clearScanTimer();
+    if (raw === lastCode && Date.now() - lastAt <= 1800) return;
     lastCode = raw; lastAt = Date.now();
     if (navigator.vibrate) navigator.vibrate(60);
     const p = findByAnyCode(raw);
@@ -6214,6 +6218,7 @@ async function startScanner(el) {
   const startZxing = async () => {
   if (zxingStarted || !alive) return;
   zxingStarted = true;
+  clearScanTimer();
   // WebView / Safari / BarcodeDetector failure — decode with vendored ZXing (QR + EAN + Code128/39)
   try {
     const ZX = await loadZxing();
@@ -6237,12 +6242,23 @@ async function startScanner(el) {
       if (!supported.includes('qr_code')) throw new Error('qr_code unsupported');
       const formats = ['qr_code','ean_13','ean_8','code_128','code_39'].filter(f => supported.includes(f));
       const detector = new BarcodeDetector({formats});
+      bdActive = true;
       const loop = async () => {
-        if (!alive || UI.route !== 'sell') { stopTracks(); return; }
-        try { for (const c of await detector.detect(video)) onCode(c.rawValue); }
-        catch { if (alive && UI.route === 'sell') startZxing(); return; }
-        if (alive) setTimeout(loop, 220);
+        if (!alive || !bdActive || UI.route !== 'sell') { clearScanTimer(); if (UI.route !== 'sell') stopTracks(); return; }
+        try {
+          const codes = await detector.detect(video);
+          if (!bdActive) return;
+          for (const c of codes) onCode(c.rawValue);
+        } catch { clearScanTimer(); if (alive && UI.route === 'sell') startZxing(); return; }
+        if (alive && bdActive) setTimeout(loop, 220);
       };
+      // BarcodeDetector يقدر يبقى خدام بلا ما يقرا والو: إلا دازو 8 ثواني بلا كود، وقّف loop ورجع لـZXing
+      scanTimer = setTimeout(() => {
+        scanTimer = null;
+        if (!alive || UI.route !== 'sell') return;
+        bdActive = false;
+        startZxing();
+      }, 8000);
       loop();
       return;
     } catch { /* constructor / formats failure: fall through to ZXing */ }
