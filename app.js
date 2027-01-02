@@ -134,19 +134,15 @@ const profitHidden = () => !!(typeof S !== 'undefined' && S && S.settings &&
 const WORKER_PERM_KEYS = ['sale','returns','stockIn','products','customers','payments','cheques','expenses','reports','backup','profit','settings'];
 const WORKER_PERM_DEFAULTS = {sale:true, returns:false, stockIn:false, products:false, customers:true,
   payments:false, cheques:false, expenses:false, reports:false, backup:false, profit:false, settings:false};
-/* ترحيل الصلاحيات القديمة (6) للائحة الجديدة (10 + الربح/الإعدادات):
-   اللي كان عندو الكريدي كيبقى عندو الزبناء والدفعات والإرجاع،
-   واللي كان عندو المنتوجات كيبقى عندو دخول السلعة، وهكذا */
+/* ترحيل الصلاحيات القديمة للائحة الجديدة بلا توسيع (v98) */
 function normalizeWorkerPerms(perms) {
   const src = (perms && typeof perms === 'object') ? perms : {};
   const out = {...WORKER_PERM_DEFAULTS};
+  if (src.credit !== undefined && src.customers === undefined) out.customers = false; /* قديم: الكريدي بوحدو ما كيشعلش الزبناء */
   const has = (k) => src[k] !== undefined;
-  if (!has('customers') && has('credit')) out.customers = !!src.credit;
-  if (!has('payments') && has('credit')) out.payments = !!src.credit;
-  if (!has('returns') && has('credit')) out.returns = !!src.credit;
-  if (!has('stockIn') && has('products')) out.stockIn = !!src.products;
-  if (!has('expenses') && has('reports')) out.expenses = !!src.reports;
-  if (!has('backup') && has('settings')) out.backup = !!src.settings;
+  /* ترحيل ضيق (v98): الصلاحيات القديمة ما كتوسّعش — اللي كان عندو
+     غير «الكريدي» ما كيوليش عندو الزبناء والدفعات والإرجاع مشعلين؛
+     كيبقاو مطفيين حتى يشعلهم صاحب الحانوت بيدو من الخدامة. */
   for (const k of WORKER_PERM_KEYS) if (has(k)) out[k] = !!src[k];
   out.sale = true; /* البيع والسكان ديما خدامين للخدام */
   return out;
@@ -367,7 +363,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 97, apk: 97};
+const APP_VERSION = {web: 98, apk: 98};
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const LEGAL_BASE = UPDATE_BASE + 'legal/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
@@ -942,9 +938,11 @@ function preserveDeviceSettings(restored, current) {
     restored.meta.plan = current.meta.plan;
     restored.meta.planSince = current.meta.planSince;
     restored.meta.activation = current.meta.activation || null;
-    /* تاريخ بداية التجربة كيبقى الأقدم: الـbackup ما كيرجعش التجربة من جديد */
-    restored.meta.trialStartedAt = clampTrialStart(restored,
-      [restored.meta.trialStartedAt, current.meta.trialStartedAt]);
+    /* بداية التجربة ديال هاد الجهاز (أول تشغيل فيه)، ماشي ديال
+       الـbackup: تاجر كيسترجع نسخة قديمة في جهاز جديد ما كيلقاش
+       التجربة سالات من أول نهار (v98) */
+    restored.meta.firstRunAt = current.meta.firstRunAt || null;
+    restored.meta.trialStartedAt = current.meta.trialStartedAt || current.meta.firstRunAt || null;
   }
   return restored;
 }
@@ -992,7 +990,7 @@ function deviceSecurityOf(state) {
     recoveryAckPending: !!st.recoveryAckPending,
     authSession: st.authSession ?? null, lastBackupAt: st.lastBackupAt ?? null,
     deviceId: state?.meta?.deviceId || null, shopId: state?.meta?.shopId || null,
-    plan: state?.meta?.plan || null, planSince: state?.meta?.planSince || null, activation: state?.meta?.activation || null, trialStartedAt: state?.meta?.trialStartedAt || null,
+    plan: state?.meta?.plan || null, planSince: state?.meta?.planSince || null, activation: state?.meta?.activation || null, trialStartedAt: state?.meta?.trialStartedAt || null, firstRunAt: state?.meta?.firstRunAt || null,
     shopCreatedAt: state?.meta?.shopCreatedAt || null,
     maxSeenAt: Math.max(state?.meta?.maxSeenAt || 0, Date.now()),
     auditHead: (state?.auditLog?.length ? state.auditLog[state.auditLog.length-1].hash : null),
@@ -1033,9 +1031,10 @@ function applyDeviceSecurity(state, sec) {
   state.meta.maxSeenAt = Math.max(state.meta.maxSeenAt || 0, Number(sec.maxSeenAt) || 0);
   if (typeof sec.auditKey === 'string' && /^[0-9a-f]{32,128}$/.test(sec.auditKey)) DEVICE_AUDIT_KEY = sec.auditKey;
   if (typeof sec.auditHead === 'string' && sec.auditHead) ANCHORED_AUDIT_HEAD = sec.auditHead;
+  if (Number(sec.firstRunAt) > 0)
+    state.meta.firstRunAt = Math.min(...[state.meta.firstRunAt, sec.firstRunAt].filter(v=>Number(v)>0));
   state.meta.trialStartedAt = clampTrialStart(state,
-    [state.meta.trialStartedAt, sec.trialStartedAt,
-     state.meta.onboarded ? state.meta.shopCreatedAt : null]);
+    [sec.trialStartedAt, state.meta.trialStartedAt]);
   AUDIT_TAMPERED = !verifyAuditChain(state.auditLog, ANCHORED_AUDIT_HEAD);
   return !!(sec.pinHash || sec.accountPassHash || sec.authSession);
 }
@@ -1301,7 +1300,7 @@ const isFutureDate = (ts, now = effectiveNow()) => Number(ts) > startOfDay(now) 
 function blankState() {
   return {
     version: 1,
-    meta: { deviceId: 'dev-' + uid(), shopId: 'shop-' + uid(), seeded: false, onboarded: false, tourPending: false, tourDone: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'basic', planSince: Date.now(), trialStartedAt: null, shopCreatedAt: null, maxSeenAt: Date.now() },
+    meta: { deviceId: 'dev-' + uid(), shopId: 'shop-' + uid(), seeded: false, onboarded: false, tourPending: false, tourDone: false, codeSeq: 0, usedCodes: [], saleSeq: 0, plan: 'basic', planSince: Date.now(), trialStartedAt: null, firstRunAt: null, shopCreatedAt: null, maxSeenAt: Date.now() },
     settings: { shopName: 'حانوتي', shopType: 'general', categories: [], ownerName: '', accountEmail: '', accountPhone: '', accountPassHash: null, accountPassSalt: null, recoveryHash: null, recoverySalt: null, recoveryFails: 0, recoveryLockedUntil: 0, recoveryAckPending: false, currency: 'د.م.', pinHash: null, pinSalt: null, hideProfit: true, authFails: 0, authLockedUntil: 0, workerMode: false, activeWorkerId: null, workerPerms: {sale:true, returns:false, stockIn:false, products:false, customers:true, payments:false, cheques:false, expenses:false, reports:false, backup:false, profit:false, settings:false}, receiptPrintSize: 'thermal80', lastBackupAt: null, pinFails: 0, pinLockedUntil: 0, authSession: null, securityResetNeeded: false },
     products: [], customers: [], sales: [], purchases: [], adjustments: [],
     payments: [], expenses: [], returns: [], supplierPayments: [], heldCarts: [], cheques: [], workers: [], auditLog: []
@@ -1412,8 +1411,8 @@ function normalizeState(state) {
   out.meta.activation = sanitizeActivation(out.meta.activation);
   out.meta.shopCreatedAt = Number(out.meta.shopCreatedAt) > 1577836800000 ? Number(out.meta.shopCreatedAt) : null;
   out.meta.maxSeenAt = Math.max(Number(out.meta.maxSeenAt) || 0, 0);
-  out.meta.trialStartedAt = clampTrialStart(out,
-    [out.meta.trialStartedAt, out.meta.onboarded ? out.meta.shopCreatedAt : null]);
+  out.meta.firstRunAt = Number(out.meta.firstRunAt) > 1577836800000 ? Number(out.meta.firstRunAt) : null;
+  out.meta.trialStartedAt = clampTrialStart(out, [out.meta.trialStartedAt]);
   if (!['thermal58','thermal80','a4'].includes(out.settings.receiptPrintSize)) out.settings.receiptPrintSize = 'thermal80';
   if (!SHOP_TYPES.some(t => t.id === out.settings.shopType)) out.settings.shopType = 'general';
   /* أصناف الحانوت: لائحة خاصة بيه. الحوانيت القديمة بلا لائحة محفوظة
@@ -1592,18 +1591,17 @@ function earliestShopEvidence(state) {
   return dates.length ? Math.min(...dates) : null;
 }
 function clampTrialStart(state, candidates, now = Date.now()) {
+  /* v98: بداية التجربة من أول تشغيل في الجهاز، ماشي من أقدم بيعة
+     ولا سجل — نسخة قديمة مسترجعة ما كتساليش التجربة من أول نهار.
+     غير المستقبل كيترفض، وحماية الساعة maxSeenAt باقية. */
   const valid = (candidates || []).map(v => validTrialStart(v, now)).filter(Boolean);
   if (!valid.length) return null;
-  let start = Math.min(...valid);
-  const evidence = earliestShopEvidence(state);
-  if (evidence && evidence <= now) start = Math.min(start, evidence);
-  return start;
+  return Math.min(...valid);
 }
 const shopHasData = (state) =>
   !!((state?.sales || []).length || (state?.auditLog || []).length);
 const effectiveTrialStart = (now = effectiveNow()) =>
-  clampTrialStart(S, [S?.meta?.trialStartedAt,
-    S?.meta?.onboarded ? S?.meta?.shopCreatedAt : null], now);
+  clampTrialStart(S, [S?.meta?.trialStartedAt || S?.meta?.firstRunAt], now);
 const trialEndAt = (now = effectiveNow()) => {
   const start = effectiveTrialStart(now);
   return start ? start + TRIAL_DAYS * DAY : null;
@@ -5223,7 +5221,7 @@ function viewWorkers(el) {
     const passSalt = randomSalt();
     S.workers.push({id: uid(), name, phone, email,
       passSalt, passHash: await hashPin(pass, passSalt), passFails: 0, passLockedUntil: 0,
-      perms: {profit:false, reports:false, credit:true, settings:false, products:false, cheques:false},
+      perms: {...WORKER_PERM_DEFAULTS},
       createdAt: Date.now(), updatedAt: Date.now()});
     appendAudit('زيادة خدام', name);
     save(); render(); toast('تزاد الخدام');
@@ -6539,7 +6537,7 @@ async function init() {
       const rawStore = await DB.get(PHOTO_STORE_KEY);
       rehydratePhotos(S, (rawStore && typeof rawStore === 'object') ? rawStore : {});
     }
-    if (hadInlinePhotos && !S.meta.photoStoreMigrated) photoMigrationPending = true;
+    if ((hadInlinePhotos || hadRefs) && !S.meta.photoStoreMigrated) photoMigrationPending = true;
   }
   let recoveredFromSnapshot = false;
   if (!S) {
@@ -6598,6 +6596,13 @@ async function init() {
   }
   /* التفعيل كيتعاود التحقق من توقيع الكود المحفوظ في كل تشغيل،
      قبل ما تتحل البوابة ولا يترسم أي شيء بالخطة المدفوعة */
+  /* أول تشغيل في هاد الجهاز كيتسجل مرة وحدة (v98): هو بداية
+     التجربة. جهاز قديم عندو trialStartedAt كيبقى بيه بلا ما ترجع
+     التجربة من جديد. */
+  if (!S.meta.firstRunAt) S.meta.firstRunAt = S.meta.trialStartedAt || Date.now();
+  /* ترحيل التصاور ملي كيتحل التطبيق (v98)، بعد ما تأكدنا أن
+     التخزين خدام والقراءة ما طاحتش — ماشي غير ملي كيتسجل شي حاجة */
+  if (photoMigrationPending && !stateReadError) await persistState();
   await verifyStoredActivation();
   touchClock();
   AUDIT_TAMPERED = !verifyAuditChain(S.auditLog, ANCHORED_AUDIT_HEAD);

@@ -216,7 +216,7 @@ const tests=`
   ok('seeded demo before onboarding not locked', !trialEnded());
   S.meta.seeded=false; S.meta.onboarded=true;
   ok('future trial start rejected', normalizeState({...blankState(),meta:{...blankState().meta,trialStartedAt:Date.now()+7*DAY}}).meta.trialStartedAt===null);
-  ok('trial start clamped to first sale', (()=>{const st=blankState(); st.meta.trialStartedAt=Date.now()-1*DAY; st.sales=[{date:Date.now()-20*DAY}]; return normalizeState(st).meta.trialStartedAt===st.sales[0].date;})());
+  ok('v98 trial start not clamped to first sale', (()=>{const st=blankState(); const t0=Date.now()-1*DAY; st.meta.trialStartedAt=t0; st.sales=[{date:Date.now()-20*DAY}]; return normalizeState(st).meta.trialStartedAt===t0;})());
   S.sales=savedSales94; S.auditLog=savedAudit94;
   // كارط التحديث: كيبان غير ملي كاين جديد، التأجيل 3 أيام، ويمشي بعد التحديث
   saveUpdatePrefs({auto:true,lastCheck:0,lastAvailable:0,dismissed:0,snoozedVersion:0,snoozedUntil:0});
@@ -1081,7 +1081,7 @@ const tests=`
     ok('v95 future trial start not ended + warning', !trialEnded() && clockFutureWarning());
     S.meta.trialStartedAt = Date.now() - DAY; S.meta.shopCreatedAt = Date.now() - 20*DAY;
     // shopCreatedAt evidence survives wiped sales/audit
-    ok('v95 trial clamped to shopCreatedAt evidence', effectiveTrialStart() <= Date.now() - 19*DAY);
+    ok('v98 trial start from trialStartedAt not shop evidence', effectiveTrialStart() === S.meta.trialStartedAt);
     // return debt formula
     ok('v95 returnDebtReduced formula', returnDebtReduced(30,100,0,60)===30 && returnDebtReduced(50,100,20,60)===20 && returnDebtReduced(10,50,50,0)===0);
     // worker all perms off: no discount, no stock-in
@@ -1120,7 +1120,7 @@ const tests=`
   // v96 (seq 753/755/756/760/763/765)
   {
     const mig = normalizeWorkerPerms({profit:false,reports:true,credit:true,settings:false,products:true,cheques:false});
-    ok('v96 old perms migrate to 10', mig.sale===true&&mig.customers&&mig.payments&&mig.returns&&mig.stockIn&&mig.expenses&&!mig.backup&&!mig.cheques);
+    ok('v98 legacy perms migrate narrow, no widening', mig.sale===true&&!mig.customers&&!mig.payments&&!mig.returns&&!mig.stockIn&&mig.reports&&!mig.expenses&&!mig.backup&&!mig.cheques);
     const def = normalizeWorkerPerms({});
     ok('v96 perm defaults sale+customers on rest off', def.sale&&def.customers&&!def.returns&&!def.stockIn&&!def.products&&!def.payments&&!def.expenses&&!def.reports&&!def.backup);
     const keepS2 = S;
@@ -1168,6 +1168,25 @@ const tests=`
     S.meta.plan='business';
     ok('v97 device slots business=5', planLimit('devices')===5 && canAddDeviceSlot(1,3) && !canAddDeviceSlot(1,4) && !canAddDeviceSlot(3,2));
     S = keepS97;
+  }
+  // v98 (seq 771/774/775)
+  {
+    const keepS98 = S;
+    const legacy98 = normalizeWorkerPerms({credit:true});
+    ok('v98 legacy credit does not enable customers/payments/returns', !legacy98.customers&&!legacy98.payments&&!legacy98.returns&&legacy98.sale);
+    S = blankState(); S.meta.onboarded = true; S.meta.seeded = false;
+    S.meta.firstRunAt = Date.now(); S.meta.trialStartedAt = null;
+    S.sales.push({id:'old98',no:1,date:Date.now()-180*DAY,items:[],total:10,paid:10});
+    S.auditLog.push({at:Date.now()-180*DAY,type:'بيعة',detail:'old'});
+    ok('v98 trial from first run, old backup data does not end it', trialActive() && !trialEnded() && trialDaysLeft()>=13);
+    const restored98 = normalizeState(JSON.parse(JSON.stringify(S)));
+    const current98 = blankState(); current98.meta.firstRunAt = Date.now(); current98.meta.trialStartedAt = null;
+    restored98.meta.trialStartedAt = Date.now()-180*DAY;
+    preserveDeviceSettings(restored98, current98);
+    ok('v98 import keeps device first-run trial', Math.abs(restored98.meta.trialStartedAt-current98.meta.firstRunAt)<5000);
+    S.meta.maxSeenAt = Date.now() + 30*DAY;
+    ok('v98 maxSeen clock protection kept', effectiveNow() >= Date.now()+29*DAY);
+    S = keepS98;
   }
   const failed=T.filter(t=>!t[1]);
   T.forEach(t=>console.log((t[1]?'PASS':'FAIL')+' '+t[0]));
@@ -1264,16 +1283,16 @@ const updOk=[
  ['v86 SOLID pure helpers', appSrc.includes('lockRemainingSec')&&appSrc.includes('canAddToPlan')&&appSrc.includes('activeRecords')&&appSrc.includes('waUrl')&&appSrc.includes('verifyEcdsa')],
  ['v86 shop-bound HNT2 + signed update + audit chain', appSrc.includes('HNT2-')&&appSrc.includes('shopIdHashBytes')&&appSrc.includes('verifyUpdateManifest')&&appSrc.includes('appendAudit')&&appSrc.includes('verifyAuditChain')],
  ['v86 CSP + sw app-only cache', idxHtml.includes('Content-Security-Policy')&&fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('appPath')],
- ['version.json web 97 apk 97 signed v1+v2+sha', ver.webVersion===97&&ver.apkVersion===97&&typeof ver.sig==='string'&&ver.sig.length>40&&typeof ver.sig2==='string'&&/^[0-9a-f]{64}$/.test(ver.apkSha256||'')],
+ ['version.json web 98 apk 98 signed v1+v2+sha', ver.webVersion===98&&ver.apkVersion===98&&typeof ver.sig==='string'&&ver.sig.length>40&&typeof ver.sig2==='string'&&/^[0-9a-f]{64}$/.test(ver.apkSha256||'')],
  ['plan feats + wa button EN/FR i18n v80', appSrc.includes('Customer statement via WhatsApp')&&appSrc.includes('Suivi des chèques')&&appSrc.includes('esc(t(f))')&&appSrc.includes('plan-wa-btn')&&appSrc.includes("t('بواتساب')")],
  ['low-stock row + restock head layout v80', appSrc.includes('row-item low-row')&&appSrc.includes('restock-head')&&css.includes('.row-open .badge')&&css.includes('.section-title{flex-wrap:wrap}')],
- ['app version web97 apk97', appSrc.includes('APP_VERSION = {web: 97, apk: 97}')],
+ ['app version web98 apk98', appSrc.includes('APP_VERSION = {web: 98, apk: 98}')],
  ['download legal links styled, no browser blue, 2-col on phone', (()=>{const dl=fs.readFileSync(path.join(__dirname,'..','download/index.html'),'utf8');return dl.includes('class="legal"')&&dl.includes('.legal a{color:var(--teal800);text-decoration:none')&&dl.includes('.legal a:visited{color:var(--teal800)}')&&dl.includes('grid-template-columns:auto auto')&&!dl.includes('<div style="margin:10px 0"><a href="../legal/');})()],
- ['v94 trial: future start rejected, clamped to oldest evidence, data+no-start ended', appSrc.includes('function clampTrialStart')&&appSrc.includes('n <= now')&&appSrc.includes('earliestShopEvidence')&&appSrc.includes('return shopHasData(S) && !(S.meta.seeded && !S.meta.onboarded)')&&appSrc.includes('clampTrialStart(state,')&&appSrc.includes('clampTrialStart(restored,')&&appSrc.includes('out.meta.onboarded ? out.meta.shopCreatedAt : null')],
+ ['v98 trial first-run not oldest evidence + photo migration on open', appSrc.includes('function clampTrialStart')&&appSrc.includes('firstRunAt')&&!appSrc.includes('start = Math.min(start, evidence)')&&appSrc.includes('if (photoMigrationPending && !stateReadError) await persistState();')],
   ['v97 worker never exits to owner, sign-out only + lock worker password', !appSrc.includes('exitWorkerMode')&&appSrc.includes('function signOutWorker')&&appSrc.includes('الخروج الوحيد')&&appSrc.includes('id="lockSignOut"')&&appSrc.includes('id="lockWorkerPass"')&&appSrc.includes("appendAudit('تسجيل خروج خدام'")],
  ['v96 per-worker 10 perms + gates + sale always', appSrc.includes('normalizeWorkerPerms')&&appSrc.includes("['returns','إرجاع السلعة']")&&appSrc.includes("['stockIn','دخول السلعة']")&&appSrc.includes("['backup','النسخة الاحتياطية']")&&appSrc.includes("purchase:'stockIn'")&&appSrc.includes("if (!workerCan('payments'))")&&appSrc.includes("if (!workerCan('expenses'))")&&appSrc.includes("if (!workerCan('backup'))")&&appSrc.includes('out.sale = true')],
  ['v96 labels paper choice + thermal kinds', appSrc.includes('id="labelPaper"')&&appSrc.includes("'labels-thermal58'")&&appSrc.includes("'labels-thermal80'")&&css.includes('.print-labels.paper-thermal58')],
- ['v96 bottom nav scroll + capped font', css.includes('overflow-x:auto')&&css.includes('.bottom-nav::-webkit-scrollbar{display:none}')&&css.includes('flex:1 0 auto;min-width:68px')&&css.includes('font-size:min(.74rem,12px)')],
+ ['v98 bottom nav fits 320/390 at 200% font', css.includes('.nav-item{flex:1 1 0;min-width:0')&&css.includes('.nav-center{position:relative;flex:1 1 0;min-width:0')&&css.includes('font-size:min(.74rem,12px)')&&css.includes('overflow-x:auto')&&[320,390].every(w=>5*(w/5)<=w)],
  ['v96 products 50+scroll + search debounce 120ms', appSrc.includes('list.slice(0, UI.productLimit || 50)')&&appSrc.includes('IntersectionObserver')&&appSrc.includes('}, 120);')&&appSrc.includes('productMoreBtn')],
  ['v96 photos separated + migration audit + rollback', appSrc.includes('function stateForStorage')&&appSrc.includes('async function persistState')&&appSrc.includes("appendAudit('ترحيل التصاور'")&&appSrc.includes("return DB.set('state', S);")&&appSrc.includes('photoMigrationPending')],
  ['v97 worker caps 0/1/4 + plan cards owner+4 + expired locks worker', appSrc.includes('workers:0')&&appSrc.includes('workers:1')&&appSrc.includes('business:{workers:4, devices:5}')&&appSrc.includes('صاحب المحل + 4 خدامة كحد أقصى')&&!appSrc.includes('خدامة بلا حدود')&&appSrc.includes('const subscriptionLocked')&&appSrc.includes('id="lockedWorkerSignOut"')&&appSrc.includes('if (!canAddWorker().ok) return workerLimitDialog();')],
@@ -1291,7 +1310,7 @@ const updOk=[
  ['v91 scanner 8s BarcodeDetector timer to ZXing', appSrc.includes('scanTimer = setTimeout')&&appSrc.includes('}, 8000);')&&appSrc.includes('clearScanTimer')&&appSrc.includes('bdActive = false;\n        startZxing();')],
  ['v90 scanner BarcodeDetector fallback + QR quiet zone', appSrc.includes('getSupportedFormats')&&appSrc.includes("supported.includes('qr_code')")&&appSrc.includes('startZxing')&&appSrc.includes('quiet = 4')],
  ['picker panels hidden until tap', appSrc.includes('id="catPanel" hidden') && appSrc.includes('id="unitPanel" hidden') && appSrc.includes('fCatBtn') && appSrc.includes('fUnitBtn')],
- ['sw cache v97 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v97'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
+ ['sw cache v98 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v98'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
  ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
  ['plan totals end in 99 (99/299/599/1199, 199/599/1199/2399, 349/1049/2099/4199)', appSrc.includes('Math.ceil((plan.price * months + 1) / 50) * 50 - 1') && [99,199,349].every((price,i)=>[1,3,6,12].map(m=>m<=1?price:Math.ceil((price*m+1)/50)*50-1).join('/')===['99/299/599/1199','199/599/1199/2399','349/1049/2099/4199'][i])],
  ['plan card headline = total for selected duration (99->299 at 3mo)', appSrc.includes('<span class="num">${planTotal(plan,months)}</span>') && appSrc.includes("months===12?'درهم/سنة'") && !appSrc.includes('المجموع للمدة المختارة')],
