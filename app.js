@@ -363,7 +363,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 99, apk: 99};
+const APP_VERSION = {web: 100, apk: 100};
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const LEGAL_BASE = UPDATE_BASE + 'legal/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
@@ -1096,6 +1096,11 @@ async function ensureDailySnapshot() {
     list.forEach(e => collectPhotoRefs(e.state, refs));
     if (pre) collectPhotoRefs(pre.state || pre, refs);
     if (internal) collectPhotoRefs(internal.state || internal, refs);
+    /* الحالة الحية حتى هي: تصويرة مترحلة ولا جديدة اليوم ما كايناش
+       في نسخة النهار، وبلا هاد السطر التنقية كتمسحها (seq782) */
+    const curState = await DB.get('state');
+    if (curState) collectPhotoRefs(curState, refs);
+    collectPhotoRefs(stateForStorage(S).state, refs);
     const pruned = {};
     for (const k of refs) if (store[k]) pruned[k] = store[k];
     if (Object.keys(pruned).length !== Object.keys(store).length) await DB.set(PHOTO_STORE_KEY, pruned);
@@ -5146,7 +5151,7 @@ function viewWorkers(el) {
       <div class="hint" style="margin-bottom:10px">${(() => { const max = planLimit('workers'); const n = (S.workers || []).length;
         return max === 0 ? 'خطتك دابا بلا خدامة — الاحترافية كتزيد خدام واحد، والأعمال حتى 4 خدامة.'
           : 'عندك ' + n + ' من ' + max + ' خدامة في خطتك' + (n > max ? ' — فوق الحد: اللي عندك باقيين، والزيادة واقفة حتى ترقّي ولا تنقص.' : '.'); })()}
-        <br>بلايص الأجهزة: خطتك فيها ${planLimit('devices')} ${planLimit('devices') === 1 ? 'جهاز واحد' : 'أجهزة'} في المجموع بأي خلطة (هاتف ولا طابليت ولا حاسوب) — أجهزة مول المحل + أجهزة الخدامة ما يفوتوش الحد. إلا تعمّرو البلايص، الدخول من جهاز ثالث كيتحبس حتى يتحيّد الحساب من واحد من الأجهزة المشغولة وتتحرّر بلاصة للخدام ولا لمول المحل. العدّ الحقيقي بين الأجهزة غادي يتفعّل مع السيرفر.</div>
+        <br>بلايص الأجهزة: خطتك فيها ${planLimit('devices')} ${planLimit('devices') === 1 ? 'جهاز واحد' : 'أجهزة'} في المجموع بأي خلطة (هاتف ولا طابليت ولا حاسوب) — أجهزة مول المحل + أجهزة الخدامة ما يفوتوش الحد. إلا تعمّرو البلايص، الدخول من جهاز ثالث كيتحبس حتى يتحيّد الحساب من واحد من الأجهزة المشغولة وتتحرّر بلاصة للخدام ولا لمول المحل. دابا الحد كيتطبق على هاد الجهاز بوحدو، والعدّ الحقيقي على جوج هواتف ولا أكثر كيجي مع الاشتراك ملي يتفعّل السيرفر.</div>
       <div class="field"><label>اسم الخدام</label>
         <input class="input" id="workerName" placeholder="مثال: يوسف" autocomplete="off"></div>
       <div class="field"><label>رقم الهاتف</label>
