@@ -196,8 +196,12 @@ const tests=`
   ok('trial ended locks (no valid activation)', trialEnded() && !trialActive());
   const elTrial=makeElStub(); viewTrialEnded(elTrial);
   ok('trial ended screen code+backup+whatsapp', elTrial.innerHTML.includes('انتهت مدة التجربة') && !elTrial.innerHTML.includes('التجربة سالت') && elTrial.innerHTML.includes('trialActivationCode') && elTrial.innerHTML.includes('trialBackupBtn') && elTrial.innerHTML.includes('wa.me'));
-  S.meta.activation={plan:'basic',expiryAt:Date.now()+DAY,serial:'X'};
+  S.meta.activation={plan:'business',expiryAt:Date.now()+DAY,serial:'X'};
+  ok('forged activation without signed code stays locked', trialEnded() && !hasValidActivation());
+  S.meta.activation={plan:'basic',expiryAt:Date.now()+DAY,serial:'X',code:'HNT1-TEST'};
+  activationVerifiedKey=activationKeyOf(S.meta.activation);
   ok('valid activation unlocks after trial', !trialEnded());
+  activationVerifiedKey=null;
   S.meta.activation=null;
   ok('backup export keeps trial start, strips activation', (()=>{const b=backupExportState(S); return b.meta.trialStartedAt===S.meta.trialStartedAt && !b.meta.activation;})());
   ok('import keeps oldest trial start', (()=>{const r=blankState(); r.meta.trialStartedAt=Date.now(); const c=blankState(); c.meta.trialStartedAt=Date.now()-20*DAY; preserveDeviceSettings(r,c); return r.meta.trialStartedAt===c.meta.trialStartedAt;})());
@@ -998,15 +1002,17 @@ const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'u
 const updOk=[
  ['forgot password link always on sign-in', appSrc.includes('id="authForgot"') && !appSrc.includes("hasAccount ? '<button class=\"link-btn\" id=\"authForgot\"") && appSrc.includes('"نسيت كلمة السر؟"')],
  ['activation code compact field both screens', appSrc.includes('activationCodeField')&&!appSrc.includes('textarea id="activationCode"')&&!appSrc.includes('textarea id="trialActivationCode"')],
- ['version.json web 75 apk 73', ver.webVersion===75&&ver.apkVersion===73],
- ['app version web75 apk73', appSrc.includes('APP_VERSION = {web: 75, apk: 73}')],
+ ['version.json web 76 apk 73', ver.webVersion===76&&ver.apkVersion===73],
+ ['app version web76 apk73', appSrc.includes('APP_VERSION = {web: 76, apk: 73}')],
  ['picker panels hidden until tap', appSrc.includes('id="catPanel" hidden') && appSrc.includes('id="unitPanel" hidden') && appSrc.includes('fCatBtn') && appSrc.includes('fUnitBtn')],
- ['sw cache v75 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v75'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
+ ['sw cache v76 + zxing asset + no version.json cache + navigate-only fallback', (()=>{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');return sw.includes("const CACHE = 'hanouti-v76'")&&sw.includes('vendor/zxing.min.js')&&sw.includes("endsWith('/version.json')")&&sw.includes("e.request.mode === 'navigate'");})()],
  ['plan activation opens Hamza WhatsApp with plan/months/price', appSrc.includes("SUPPORT_WHATSAPP = '212635070498'") && appSrc.includes('planWhatsAppUrl(plan, months)') && appSrc.includes('data-months')],
  ['plan totals end in 99 (99/299/599/1199, 199/599/1199/2399, 349/1049/2099/4199)', appSrc.includes('Math.ceil((plan.price * months + 1) / 50) * 50 - 1') && [99,199,349].every((price,i)=>[1,3,6,12].map(m=>m<=1?price:Math.ceil((price*m+1)/50)*50-1).join('/')===['99/299/599/1199','199/599/1199/2399','349/1049/2099/4199'][i])],
  ['plan card headline = total for selected duration (99->299 at 3mo)', appSrc.includes('<span class="num">${planTotal(plan,months)}</span>') && appSrc.includes("months===12?'درهم/سنة'") && !appSrc.includes('المجموع للمدة المختارة')],
  ['iphone home-screen: touch icon file + title + manifest standalone/icons', idxHtml.includes('rel="apple-touch-icon" sizes="192x192" href="icons/icon-192.png"') && idxHtml.includes('apple-mobile-web-app-title') && (()=>{const mf=JSON.parse(fs.readFileSync(path.join(__dirname,'..','manifest.webmanifest'),'utf8'));return mf.display==='standalone'&&mf.start_url==='.'&&mf.theme_color&&mf.background_color&&mf.icons.some(i=>i.sizes==='192x192')&&mf.icons.some(i=>i.sizes==='512x512')&&mf.icons.some(i=>i.purpose==='maskable');})()],
  ['shop name strips trailing version tag', appSrc.includes('cleanShopName') && 'حانوت التجربة v73'.replace(/\s*[-–—]?\s*[\(\[]?\s*v\d+\s*[\)\]]?\s*$/i,'').trim()==='حانوت التجربة'],
+ ['activation needs verified signature (forged expiry opens nothing)', appSrc.includes('activationVerifiedKey === activationKeyOf(act)') && !appSrc.includes('!!(S?.meta?.activation?.expiryAt')],
+ ['buy price masked in product edit + purchase when profit hidden', appSrc.includes('const hideBuy = profitHidden()') && appSrc.includes('!rows[i].buy && !profitHidden()') && appSrc.includes('pMoney(total)')],
  ['apkUrl download page', ver.apkUrl==='https://chajiahamza.github.io/hanouti-app-muse/download/'],
  ['zxing fallback scan QR+EAN stop tracks manual', appSrc.includes('loadZxing') && appSrc.includes('BrowserMultiFormatReader') && appSrc.includes('BarcodeFormat.EAN_13') && appSrc.includes('stopTracks') && fs.existsSync(path.join(__dirname,'..','vendor','zxing.min.js'))],
  ['no substring i18n regex', !appSrc.includes('i18nRegex') && !appSrc.includes('_i18nRx')],

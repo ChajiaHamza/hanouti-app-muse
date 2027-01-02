@@ -3632,7 +3632,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
    النسخة مكتوبة هنا وفي sw.js وفي بناء الأندرويد، وversion.json المنشور
    في الموقع الرسمي هو اللي كيقول شنو آخر نسخة. الفحص كيجيب غير هاد
    الملف الصغير — حتى معلومة من الحانوت ما كتخرج من التلفون. */
-const APP_VERSION = {web: 75, apk: 73};
+const APP_VERSION = {web: 76, apk: 73};
 const UPDATE_BASE = 'https://chajiahamza.github.io/hanouti-app-muse/';
 const UPDATE_MANIFEST_URL = UPDATE_BASE + 'version.json';
 const UPDATE_PREFS_KEY = 'hanouti:update-prefs';
@@ -4518,8 +4518,15 @@ const TRIAL_DAYS = 14;
 const trialEndAt = () => S?.meta?.trialStartedAt ? S.meta.trialStartedAt + TRIAL_DAYS * DAY : null;
 const trialActive = (now = Date.now()) => !!trialEndAt() && now < trialEndAt();
 const trialDaysLeft = (now = Date.now()) => trialActive(now) ? Math.ceil((trialEndAt() - now) / DAY) : 0;
-const hasValidActivation = (now = Date.now()) =>
-  !!(S?.meta?.activation?.expiryAt && S.meta.activation.expiryAt > now);
+/* التفعيل الصالح هو غير اللي تعاود التحقق من توقيع الكود ديالو في
+   هاد الجلسة (verifyStoredActivation) — سجل مكتوب يدوياً بـexpiryAt
+   في المستقبل بلا كود موقّع ما كيفتح حتى حاجة، حتى من بعد التجربة */
+const hasValidActivation = (now = Date.now()) => {
+  const act = S?.meta?.activation;
+  return !!(act?.expiryAt && act.expiryAt > now &&
+    activationVerifiedKey &&
+    activationVerifiedKey === activationKeyOf(act));
+};
 const trialEnded = (now = Date.now()) =>
   !!trialEndAt() && now >= trialEndAt() && !hasValidActivation(now);
 const effectivePlanId = () => trialActive() ? 'business' : (S?.meta?.plan || 'basic');
@@ -5336,13 +5343,13 @@ function openQuickStockIn(p, onDone) {
       const q = parseFloat($('#qsQty',root).value) || 0;
       const b = hidden ? p.buy : (parseFloat($('#qsBuy',root).value) || 0);
       const total = round2(q * b);
-      $('#qsTotal',root).innerHTML = money(total);
+      $('#qsTotal',root).innerHTML = pMoney(total);
       const paidRaw = parseFloat($('#qsPaid',root).value);
       const sup = $('#qsSupplier',root).value.trim();
       $('#qsHint',root).innerHTML = (!sup)
         ? 'بلا مورد ما كيتسجل حتى دين — غادي يتحسب مخلّص كامل.'
         : (!isNaN(paidRaw) && paidRaw < total)
-          ? `غادي يبقى عليك <b class="num">${fmt(total - Math.max(0,paidRaw))}</b> درهم دين لـ${esc(sup)}.`
+          ? `غادي يبقى عليك <b class="num">${pFmt(total - Math.max(0,paidRaw))}</b> درهم دين لـ${esc(sup)}.`
           : 'إلا خليتيه خاوي، غادي يتحسب مخلّص كامل.';
     };
     ['qsQty','qsPaid','qsSupplier', ...(hidden?[]:['qsBuy'])].forEach(id => $('#'+id,root).oninput = upd);
@@ -5369,6 +5376,7 @@ function openProductForm(existing=null, opts={}) {
   if (!existing) { const lim = canAddProduct(); if (!lim.ok) { planLimitDialog(lim.error, lim.kind); return; } }
   const p = existing || {name: opts.prefillName || '', category: shopCategories()[0], buy:'', sell:'', qty:'', threshold:5, unit:shopUnits()[0], photo:null, barcode:'', expiry:null};
   const cats = [...new Set([...shopCategories(), ...activeProducts().map(x=>x.category)])];
+  const hideBuy = profitHidden() && !!existing;
   let photo = p.photo;
   openSheet(existing ? 'تعديل المنتوج' : 'منتوج جديد', `
     <div class="field"><label>تصويرة المنتوج</label>
@@ -5399,8 +5407,11 @@ function openProductForm(existing=null, opts={}) {
         </div></div>
     </div>
     <div class="field-row">
-      <div class="field"><label>ثمن الشراء (د.م.) *</label>
-        <input class="input num" id="fBuy" type="number" inputmode="decimal" min="0" step="0.01" value="${p.buy}"></div>
+      ${hideBuy
+        ? `<div class="field"><label>ثمن الشراء</label>
+             <div class="info-box" style="margin:0">${icon('lock')}<span>•••••• مخفي — غادي يبقى كيفما هو.</span></div></div>`
+        : `<div class="field"><label>ثمن الشراء (د.م.) *</label>
+        <input class="input num" id="fBuy" type="number" inputmode="decimal" min="0" step="0.01" value="${p.buy}"></div>`}
       <div class="field"><label>ثمن البيع (د.م.) *</label>
         <input class="input num" id="fSell" type="number" inputmode="decimal" min="0" step="0.01" value="${p.sell}"></div>
     </div>
@@ -5428,7 +5439,7 @@ function openProductForm(existing=null, opts={}) {
     <button class="btn btn-primary btn-block" id="saveProduct">${icon('check')} ${existing?'حفظ التعديلات':'زيد المنتوج'}</button>
   `, (root) => {
     const warn = () => {
-      const buy = parseFloat($('#fBuy',root).value), sell = parseFloat($('#fSell',root).value);
+      const buy = hideBuy ? existing.buy : parseFloat($('#fBuy',root).value), sell = parseFloat($('#fSell',root).value);
       $('#priceWarn',root).innerHTML = (buy > 0 && sell > 0 && sell < buy)
         ? `<div class="warn-box">${icon('alert')}<span>انتبه: ثمن البيع قل من ثمن الشراء — غادي تخسر <b>${pMoney(buy-sell)}</b> في كل ${esc($('#fUnit',root).value)}.</span></div>`
         : (buy > 0 && sell > buy)
@@ -5449,7 +5460,7 @@ function openProductForm(existing=null, opts={}) {
       $('#fUnitLabel',root).textContent=b.dataset.unit;
       $$('#unitChips .suggest-chip',root).forEach(x=>x.classList.toggle('active',x===b));
       $('#unitPanel',root).hidden=true; $('#fUnitBtn',root).classList.remove('open'); warn(); });
-    $('#fBuy',root).oninput = warn; $('#fSell',root).oninput = warn; warn();
+    if (!hideBuy) $('#fBuy',root).oninput = warn; $('#fSell',root).oninput = warn; warn();
     $('#photoInput',root).onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
       photo = await compressPhoto(f);
@@ -5457,7 +5468,7 @@ function openProductForm(existing=null, opts={}) {
     };
     const saveEdits = (silent=false) => {
       const name = $('#fName',root).value.trim();
-      const buy = parseFloat($('#fBuy',root).value), sell = parseFloat($('#fSell',root).value);
+      const buy = hideBuy ? existing.buy : parseFloat($('#fBuy',root).value), sell = parseFloat($('#fSell',root).value);
       if (!name) { toast('دخّل اسم المنتوج', 'error'); return false; }
       if (!(buy >= 0) || !(sell > 0)) { toast('دخّل ثمن الشراء والبيع', 'error'); return false; }
       const barcode = $('#fBarcode',root).value.replace(/\D/g,'');
@@ -6670,7 +6681,7 @@ function openProductPicker(currentId, onPick) {
 function purchaseRemainHint(total) {
   const v = parseFloat(UI.purchasePaid);
   if (isNaN(v) || v >= total) return 'إلا خليتيه خاوي، غادي يتحسب مخلّص كامل.';
-  return `غادي يبقى عليك <b class="num">${fmt(Math.max(0, total - Math.max(0,v)))}</b> درهم دين لهاد المورد.`;
+  return `غادي يبقى عليك <b class="num">${pFmt(Math.max(0, total - Math.max(0,v)))}</b> درهم دين لهاد المورد.`;
 }
 function openSupplierPayment(supplier) {
   const bal = supplierBalances().find(x => x.supplier === supplier);
@@ -6694,7 +6705,7 @@ function openSupplierPayment(supplier) {
 }
 function viewPurchase(el) {
   const rows = UI.purchaseRows || (UI.purchaseRows = [{productId:'', qty:'', buy:''}]);
-  const total = round2(rows.reduce((a,r)=>a+(parseFloat(r.qty)||0)*(parseFloat(r.buy)||0),0));
+  const total = round2(rows.reduce((a,r)=>a+(parseFloat(r.qty)||0)*((parseFloat(r.buy)||0) || (productById(r.productId)?.buy||0)),0));
   el.innerHTML = `
     <div class="page-head"><div><div class="page-title">دخول السلعة</div>
       <div class="page-sub">شراء جديد من المورد — الكمية غادي تزاد في المخزون وتتسجل في الأرشيف</div></div></div>
@@ -6712,17 +6723,20 @@ function viewPurchase(el) {
           <div class="field-row">
             <div class="field" style="margin:0"><label>الكمية</label>
               <input class="input num" data-pu-qty="${i}" type="number" inputmode="decimal" min="0" step="any" value="${r.qty}"></div>
-            <div class="field" style="margin:0"><label>ثمن الشراء للوحدة</label>
-              <input class="input num" data-pu-buy="${i}" type="number" inputmode="decimal" min="0" step="0.01" value="${r.buy}"></div>
+            ${profitHidden()
+              ? `<div class="field" style="margin:0"><label>ثمن الشراء للوحدة</label>
+                   <div class="info-box" style="margin:0">${icon('lock')}<span>•••••• مخفي</span></div></div>`
+              : `<div class="field" style="margin:0"><label>ثمن الشراء للوحدة</label>
+              <input class="input num" data-pu-buy="${i}" type="number" inputmode="decimal" min="0" step="0.01" value="${r.buy}"></div>`}
           </div>
           ${rows.length>1?`<button class="link-btn neg" data-pu-del="${i}" style="margin-top:8px">حذف هاد السطر</button>`:''}
         </div>`).join('')}
       </div>
       <button class="btn btn-ghost btn-block" id="puAdd">${icon('plus')} زيد منتوج آخر</button>
-      <div class="total-line grand"><span>مجموع الشراء</span><span>${money(total)}</span></div>
+      <div class="total-line grand"><span>مجموع الشراء</span><span>${pMoney(total)}</span></div>
       <div class="field" style="margin-top:10px"><label>شحال خلّصتي المورد دابا؟</label>
         <input class="input num" id="puPaid" type="number" inputmode="decimal" min="0" step="any"
-          placeholder="${fmt(total)} (كامل)" value="${esc(UI.purchasePaid||'')}">
+          placeholder="${profitHidden() ? 'كامل' : fmt(total) + ' (كامل)'}" value="${esc(UI.purchasePaid||'')}">
         <div class="hint" id="puRemainHint">${purchaseRemainHint(total)}</div></div>
       <div class="field" style="margin-top:10px"><label>ملاحظة</label>
         <input class="input" id="puNote" placeholder="رقم الفاتورة مثلاً" value="${esc(UI.purchaseNote||'')}"></div>
@@ -6752,7 +6766,8 @@ function viewPurchase(el) {
     UI.purchaseNote = $('#puNote',el).value;
     rows.forEach((r,i) => {
       r.qty = $(`[data-pu-qty="${i}"]`,el).value;
-      r.buy = $(`[data-pu-buy="${i}"]`,el).value;
+      const buyInp = $(`[data-pu-buy="${i}"]`,el);
+      if (buyInp) r.buy = buyInp.value;
     });
   };
   $$('[data-pu-product]',el).forEach(btn => btn.onclick = () => {
@@ -6760,7 +6775,7 @@ function viewPurchase(el) {
     openProductPicker(rows[i].productId, (id) => {
       rows[i].productId = id;
       const p = productById(id);
-      if (p && !rows[i].buy) rows[i].buy = p.buy;
+      if (p && !rows[i].buy && !profitHidden()) rows[i].buy = p.buy;
       viewPurchase(el);
     });
   });
@@ -6779,7 +6794,7 @@ function viewPurchase(el) {
     const items = rows.filter(r=>r.productId && parseFloat(r.qty)>0).map(r=>{
       const p = productById(r.productId);
       return {productId:p.id, code:p.code, name:p.name, qty:parseFloat(r.qty),
-        buy: round2(parseFloat(r.buy) || p.buy)};
+        buy: round2(profitHidden() ? p.buy : (parseFloat(r.buy) || p.buy))};
     });
     if (!items.length) return toast('زيد على الأقل منتوج واحد بالكمية', 'error');
     items.forEach(l => { const p = productById(l.productId);
