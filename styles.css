@@ -541,7 +541,13 @@ button.row-item:active{transform:scale(.985);border-color:var(--amber-500);
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   /* الورقة بيضاء ديما: بلا هادشي الخلفية حول الوصل كتولي كحلة
      ملي المظهر داكن (color-scheme:dark على html) */
-  :root{color-scheme:light!important}
+  :root,:root[data-theme="dark"]{color-scheme:light!important;
+    --teal-950:#05332f;--teal-900:#084d47;--teal-800:#0b5f57;--teal-700:#0e7468;
+    --teal-100:#d9efe9;--teal-50:#ecf7f3;--sand-50:#fdfaf2;--sand-100:#faf3e3;
+    --sand-200:#f3e7cb;--sand-300:#e8d5a8;--amber-500:#d9a441;--amber-600:#b9822e;
+    --amber-100:#f7ead0;--ink:#1d2a27;--ink-2:#4c5d58;--ink-3:#5f716a;
+    --line:#e7dfc9;--card:#ffffff;--red:#c0392b;--red-bg:#fdeeec;
+    --green:#1e7d4f;--green-bg:#e7f4ec}
   html{background:#fff!important}
   body{background:#fff!important}
   .print-root{background:#fff!important}
