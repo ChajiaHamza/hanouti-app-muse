@@ -1,9 +1,9 @@
 {
-  "webVersion": 102,
-  "apkVersion": 102,
+  "webVersion": 103,
+  "apkVersion": 103,
   "apkUrl": "https://chajiahamza.github.io/hanouti-app-muse/download/",
-  "apkSha256": "b7c0a8302601ef0b0fe50d97b00381ceab11ca9435141b1cc4ccf27eb9b7a249",
-  "notes": "1.1: كارط الملف الشخصي في «المزيد» ما كيتقطعش مع خط كبير، وإصلاحات الإعدادات وشاشة التحديث دخلات في التطبيق.",
-  "sig": "hs-6E6jMGdYzQNoZo08bOcBxo1c1FoZ7r8ClSkA0eNxE3uS2i951QQf2jNkr5-89VtLcQQBuMMJBFZR92VtCaA",
-  "sig2": "spq-MOMFPPLI7xZuuUgSPveue8g973jbjpyW0bpAdU-aHfKWp0tKJhJyYEqCxriIDzwGsyuN5Z6VyO0681RvNg"
+  "apkSha256": "52a610a37f41d163f7c44d99c0c9dc54b073d5951084bf48537b37bd97270335",
+  "notes": "1.2: إصلاح حساب أيام التجربة المجانية.",
+  "sig": "_ZX6MOSDrEUF_mVtR_IlTkb8c2O-KWpgFVI30BwOMlBjbswdud6BDGNrAwIiGvnOWu_1VNtaS2beGKGUi9VYNA",
+  "sig2": "x1e9p6MdqfnulA-_xSG2Wr9k1VgkEANd-vFNJVY1Wiq9J8Vt9k8HNvQObWWaUyYdTCDYO4tW6i-bT0N6goy36g"
 }
