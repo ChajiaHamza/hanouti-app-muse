@@ -216,7 +216,7 @@ const tests=`
   ok('seeded demo before onboarding not locked', !trialEnded());
   S.meta.seeded=false; S.meta.onboarded=true;
   ok('future trial start rejected', normalizeState({...blankState(),meta:{...blankState().meta,trialStartedAt:Date.now()+7*DAY}}).meta.trialStartedAt===null);
-  ok('v98 trial start not clamped to first sale', (()=>{const st=blankState(); const t0=Date.now()-1*DAY; st.meta.trialStartedAt=t0; st.sales=[{date:Date.now()-20*DAY}]; return normalizeState(st).meta.trialStartedAt===t0;})());
+  ok('trial start clamped to oldest sale evidence', (()=>{const st=blankState(); const t0=Date.now()-1*DAY; const saleAt=Date.now()-20*DAY; st.meta.trialStartedAt=t0; st.sales=[{date:saleAt}]; return normalizeState(st).meta.trialStartedAt===saleAt;})());
   S.sales=savedSales94; S.auditLog=savedAudit94;
   // كارط التحديث: كيبان غير ملي كاين جديد، التأجيل 3 أيام، ويمشي بعد التحديث
   saveUpdatePrefs({auto:true,lastCheck:0,lastAvailable:0,dismissed:0,snoozedVersion:0,snoozedUntil:0});
@@ -1081,7 +1081,7 @@ const tests=`
     ok('v95 future trial start not ended + warning', !trialEnded() && clockFutureWarning());
     S.meta.trialStartedAt = Date.now() - DAY; S.meta.shopCreatedAt = Date.now() - 20*DAY;
     // shopCreatedAt evidence survives wiped sales/audit
-    ok('v98 trial start from trialStartedAt not shop evidence', effectiveTrialStart() === S.meta.trialStartedAt);
+    ok('trial start clamped to shopCreatedAt evidence', effectiveTrialStart() === S.meta.shopCreatedAt);
     // return debt formula
     ok('v95 returnDebtReduced formula', returnDebtReduced(30,100,0,60)===30 && returnDebtReduced(50,100,20,60)===20 && returnDebtReduced(10,50,50,0)===0);
     // worker all perms off: no discount, no stock-in
@@ -1178,7 +1178,7 @@ const tests=`
     S.meta.firstRunAt = Date.now(); S.meta.trialStartedAt = null;
     S.sales.push({id:'old98',no:1,date:Date.now()-180*DAY,items:[],total:10,paid:10});
     S.auditLog.push({at:Date.now()-180*DAY,type:'بيعة',detail:'old'});
-    ok('v98 trial from first run, old backup data does not end it', trialActive() && !trialEnded() && trialDaysLeft()>=13);
+    ok('trial clamped to oldest evidence ends it', !trialActive() && trialEnded());
     const restored98 = normalizeState(JSON.parse(JSON.stringify(S)));
     const current98 = blankState(); current98.meta.firstRunAt = Date.now(); current98.meta.trialStartedAt = null;
     restored98.meta.trialStartedAt = Date.now()-180*DAY;
@@ -1288,7 +1288,7 @@ const updOk=[
  ['low-stock row + restock head layout v80', appSrc.includes('row-item low-row')&&appSrc.includes('restock-head')&&css.includes('.row-open .badge')&&css.includes('.section-title{flex-wrap:wrap}')],
  ['app version web102 apk102 label 1.1', appSrc.includes('APP_VERSION = {web: 102, apk: 102}') && appSrc.includes("APP_VERSION_LABEL = '1.1'") && appSrc.includes('${APP_VERSION_LABEL}')],
  ['download legal links styled, no browser blue, 2-col on phone', (()=>{const dl=fs.readFileSync(path.join(__dirname,'..','download/index.html'),'utf8');return dl.includes('class="legal"')&&dl.includes('.legal a{color:var(--teal800);text-decoration:none')&&dl.includes('.legal a:visited{color:var(--teal800)}')&&dl.includes('grid-template-columns:auto auto')&&!dl.includes('<div style="margin:10px 0"><a href="../legal/');})()],
- ['v98 trial first-run not oldest evidence + photo migration on open', appSrc.includes('function clampTrialStart')&&appSrc.includes('firstRunAt')&&!appSrc.includes('start = Math.min(start, evidence)')&&appSrc.includes('if (photoMigrationPending && !stateReadError) await persistState();')],
+ ['trial clamp oldest evidence + photo migration on open', appSrc.includes('function clampTrialStart')&&appSrc.includes('start = Math.min(start, evidence)')&&appSrc.includes('validTrialStart(state?.meta?.firstRunAt, now)')&&appSrc.includes('validTrialStart(state?.meta?.shopCreatedAt, now)')&&appSrc.includes('if (photoMigrationPending && !stateReadError) await persistState();')],
   ['v97 worker never exits to owner, sign-out only + lock worker password', !appSrc.includes('exitWorkerMode')&&appSrc.includes('function signOutWorker')&&appSrc.includes('الخروج الوحيد')&&appSrc.includes('id="lockSignOut"')&&appSrc.includes('id="lockWorkerPass"')&&appSrc.includes("appendAudit('تسجيل خروج خدام'")],
  ['v96 per-worker 10 perms + gates + sale always', appSrc.includes('normalizeWorkerPerms')&&appSrc.includes("['returns','إرجاع السلعة']")&&appSrc.includes("['stockIn','دخول السلعة']")&&appSrc.includes("['backup','النسخة الاحتياطية']")&&appSrc.includes("purchase:'stockIn'")&&appSrc.includes("if (!workerCan('payments'))")&&appSrc.includes("if (!workerCan('expenses'))")&&appSrc.includes("if (!workerCan('backup'))")&&appSrc.includes('out.sale = true')],
  ['v96 labels paper choice + thermal kinds', appSrc.includes('id="labelPaper"')&&appSrc.includes("'labels-thermal58'")&&appSrc.includes("'labels-thermal80'")&&css.includes('.print-labels.paper-thermal58')],

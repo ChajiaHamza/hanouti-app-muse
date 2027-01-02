@@ -1601,12 +1601,21 @@ function earliestShopEvidence(state) {
   return dates.length ? Math.min(...dates) : null;
 }
 function clampTrialStart(state, candidates, now = Date.now()) {
-  /* v98: بداية التجربة من أول تشغيل في الجهاز، ماشي من أقدم بيعة
-     ولا سجل — نسخة قديمة مسترجعة ما كتساليش التجربة من أول نهار.
-     غير المستقبل كيترفض، وحماية الساعة maxSeenAt باقية. */
+  /* بداية التجربة هي الأقدم بين المرشحين الصالحين وكل دليل على
+     الخدمة: أول تشغيل في الجهاز، إنشاء الحانوت، أقدم بيعة وأقدم
+     سطر في الأوديت — اللي بدّل trialStartedAt في التخزين باش
+     يرجّع التجربة كيتقيّد بأقدم دليل. الـanchor ديال الأوديت
+     وحماية الساعة maxSeenAt باقيين فوق هاد الحد. */
   const valid = (candidates || []).map(v => validTrialStart(v, now)).filter(Boolean);
   if (!valid.length) return null;
-  return Math.min(...valid);
+  let start = Math.min(...valid);
+  const evidence = earliestShopEvidence(state);
+  if (evidence && evidence <= now) start = Math.min(start, evidence);
+  const firstRun = validTrialStart(state?.meta?.firstRunAt, now);
+  if (firstRun) start = Math.min(start, firstRun);
+  const shopCreated = validTrialStart(state?.meta?.shopCreatedAt, now);
+  if (shopCreated) start = Math.min(start, shopCreated);
+  return start;
 }
 const shopHasData = (state) =>
   !!((state?.sales || []).length || (state?.auditLog || []).length);
