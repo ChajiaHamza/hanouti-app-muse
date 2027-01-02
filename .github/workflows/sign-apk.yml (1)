@@ -1,0 +1,239 @@
+name: Sign Hanouti APK
+
+# Signs the APK with the release key (stored only in repo secrets), then publishes
+# the 10 base64 parts the download page fetches.
+#
+# Upload protocol (order matters):
+#   1. Push the unsigned APK parts build/apk-unsigned.part01.b64, part02, ...
+#      in as many pushes as needed. Part pushes do NOT trigger this workflow.
+#   2. Push build/version.txt LAST, together with (or after) the final part.
+#      build/version.txt is the only push trigger: it is the "upload complete"
+#      marker, and its content is the expected versionCode (e.g. "80").
+#   Do not use the root version.json as the marker: it changes on every web
+#   release and its apkVersion is only updated after signing, so waiting for
+#   it here would deadlock.
+#
+# As a second line of defence the job also waits (polling origin/main every
+# 20s, up to 10 minutes) until the parts assemble into a complete, valid APK
+# whose versionCode matches build/version.txt, so even a marker pushed early
+# cannot make the run fail on a half-uploaded build.
+#
+# After signing, the job verifies before publishing, and again from
+# origin/main after pushing:
+#   - package name is com.hanouti.app and versionCode matches the marker and
+#     is not lower than the newest already-published download/apk-v* parts;
+#   - signer certificate SHA-256 equals EXPECTED_CERT_SHA256 (the same key
+#     as previous releases, so Android accepts it as an update over the old
+#     install instead of demanding an uninstall);
+#   - exactly 10 download parts, contiguous part01..part10, which reassemble
+#     byte-for-byte to the signed APK (SHA-256 match).
+#
+# Secrets required (Settings -> Secrets and variables -> Actions):
+#   ANDROID_KEYSTORE_B64   the release keystore file, base64 (one line)
+#   ANDROID_KEYSTORE_PASS  its passphrase
+
+on:
+  push:
+    paths:
+      - build/version.txt
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Queue runs instead of cancelling one mid-publish; a queued run re-checks
+# origin/main in its wait loop and finds the finished upload.
+concurrency:
+  group: sign-apk
+  cancel-in-progress: false
+
+env:
+  EXPECTED_CERT_SHA256: bdb5fac6223bbe216edcacfbfb3d7b551a05a6663bbf3af6833667968043ed70
+  EXPECTED_PACKAGE: com.hanouti.app
+  KEY_ALIAS: hanouti
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Wait for complete upload, sign, verify and publish parts
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          if [ -z "${KS_B64:-}" ] || [ -z "${KS_PASS:-}" ]; then
+            echo "::error::ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASS secrets are missing"
+            exit 1
+          fi
+
+          BT=""
+          for d in $(ls -d "$ANDROID_HOME"/build-tools/* | sort -Vr); do
+            if [ -x "$d/apksigner" ] && [ -x "$d/aapt" ] && [ -x "$d/zipalign" ]; then BT="$d"; break; fi
+          done
+          [ -n "$BT" ] || { echo "::error::no usable build-tools"; exit 1; }
+
+          W="$RUNNER_TEMP/w"; mkdir -p "$W"
+
+          # --- Wait until the upload is complete ---------------------------
+          # Complete means: build/version.txt holds a numeric versionCode,
+          # the parts are contiguous from part01 with no gaps, they decode
+          # to a valid APK (zip) and aapt reads the same versionCode and
+          # package name from it. Anything else (parts still uploading,
+          # mixed old/new parts, truncated file) keeps waiting.
+          try_assemble() {
+            local expected parts n i f ver pkg
+            [ -f build/version.txt ] || return 1
+            expected="$(tr -d '[:space:]' < build/version.txt)"
+            case "$expected" in ''|*[!0-9]*) return 1 ;; esac
+
+            if [ -f build/apk-unsigned.b64 ] && [ ! -e build/apk-unsigned.part01.b64 ]; then
+              base64 -d build/apk-unsigned.b64 > "$W/app-unsigned.apk" 2>/dev/null || return 1
+            else
+              parts=(build/apk-unsigned.part*.b64)
+              [ -e "${parts[0]}" ] || return 1
+              n="${#parts[@]}"
+              for i in $(seq 1 "$n"); do
+                f="$(printf 'build/apk-unsigned.part%02d.b64' "$i")"
+                [ -s "$f" ] || return 1
+              done
+              cat build/apk-unsigned.part*.b64 | base64 -d > "$W/app-unsigned.apk" 2>/dev/null || return 1
+            fi
+
+            [ "$(head -c2 "$W/app-unsigned.apk")" = "PK" ] || return 1
+            python3 - "$W/app-unsigned.apk" <<'PY' || return 1
+          import sys, zipfile
+          z = zipfile.ZipFile(sys.argv[1])
+          bad = z.testzip()
+          sys.exit(1 if bad else 0)
+          PY
+            ver="$("$BT/aapt" dump badging "$W/app-unsigned.apk" 2>/dev/null \
+              | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)"
+            [ "$ver" = "$expected" ] || return 1
+            pkg="$("$BT/aapt" dump badging "$W/app-unsigned.apk" 2>/dev/null \
+              | sed -n "s/package: name='\([^']*\)'.*/\1/p" | head -1)"
+            [ "$pkg" = "$EXPECTED_PACKAGE" ] || return 1
+            echo "$expected" > "$W/expected-version.txt"
+            return 0
+          }
+
+          attempt=1
+          until try_assemble; do
+            if [ "$attempt" -ge 30 ]; then
+              echo "::error::upload still incomplete after 10 minutes (build/version.txt=$(cat build/version.txt 2>/dev/null || echo missing), parts: $(ls build/apk-unsigned.part*.b64 2>/dev/null | tr '\n' ' '))"
+              exit 1
+            fi
+            echo "upload not complete yet (attempt $attempt/30), waiting 20s for the remaining parts..."
+            sleep 20
+            git fetch origin main
+            git reset --hard origin/main
+            attempt=$((attempt + 1))
+          done
+          VER="$(cat "$W/expected-version.txt")"
+          echo "complete upload confirmed: versionCode=$VER package=$EXPECTED_PACKAGE"
+
+          # Never publish a versionCode lower than one already published:
+          # Android would refuse it as an update over the newer install.
+          PREV="$(ls download/apk-v*.part01.b64 2>/dev/null \
+            | sed -n 's|download/apk-v\([0-9]*\)\.part01\.b64|\1|p' | sort -n | tail -1)"
+          if [ -n "$PREV" ] && [ "$VER" -lt "$PREV" ]; then
+            echo "::error::versionCode $VER is lower than already-published v$PREV"
+            exit 1
+          fi
+
+          # --- Sign ---------------------------------------------------------
+          printf '%s' "$KS_B64" | base64 -d > "$W/ks.p12"
+          printf '%s\n' "$KS_PASS" > "$W/ks.pass"
+
+          "$BT/zipalign" -f -p 4 "$W/app-unsigned.apk" "$W/app-aligned.apk"
+          "$BT/apksigner" sign \
+            --ks "$W/ks.p12" --ks-type PKCS12 --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "file:$W/ks.pass" \
+            --v1-signing-enabled true --v2-signing-enabled true \
+            --out "$W/app-release.apk" "$W/app-aligned.apk"
+
+          # Same key as every previous release = installs over the old app.
+          "$BT/apksigner" verify --print-certs "$W/app-release.apk" | tee "$W/certs.txt"
+          grep -qi "SHA-256 digest: $EXPECTED_CERT_SHA256" "$W/certs.txt" \
+            || { echo "::error::APK is not signed with the release key"; exit 1; }
+          "$BT/zipalign" -c -p 4 "$W/app-release.apk"
+
+          SHA="$(sha256sum "$W/app-release.apk" | cut -d' ' -f1)"
+          base64 -w0 "$W/app-release.apk" > "$W/apk.b64"
+          SIZE="$(wc -c < "$W/apk.b64")"
+          CHUNK=$(( (SIZE + 9) / 10 ))
+
+          mkdir -p download
+          rm -f "download/apk-v$VER".part*.b64
+          split -b "$CHUNK" -d -a 2 --numeric-suffixes=1 "$W/apk.b64" "$W/p"
+          i=1
+          for f in "$W"/p*; do
+            mv "$f" "download/apk-v$VER.part$(printf '%02d' "$i").b64"
+            i=$((i + 1))
+          done
+          ls -l "download/apk-v$VER".part*.b64
+
+          # --- Verify the parts before publishing ---------------------------
+          verify_parts() {
+            # $1 = directory holding apk-v$VER.partNN.b64, or "origin/main"
+            local src="$1" count j part reassembled
+            reassembled="$W/reassembled.apk"
+            if [ "$src" = "origin/main" ]; then
+              : > "$W/parts.b64"
+              for j in $(seq 1 10); do
+                part="$(printf 'download/apk-v%s.part%02d.b64' "$VER" "$j")"
+                git show "origin/main:$part" >> "$W/parts.b64" 2>/dev/null || return 1
+              done
+              count="$(git ls-tree --name-only origin/main download/ \
+                | grep -c "^download/apk-v$VER\.part[0-9][0-9]\.b64$" || true)"
+            else
+              count="$(ls "$src"/apk-v"$VER".part*.b64 2>/dev/null | wc -l)"
+              cat "$src"/apk-v"$VER".part*.b64 > "$W/parts.b64"
+            fi
+            [ "$count" -eq 10 ] || { echo "::error::expected 10 parts for v$VER in $src, found $count"; return 1; }
+            base64 -d "$W/parts.b64" > "$reassembled" || return 1
+            [ "$(sha256sum "$reassembled" | cut -d' ' -f1)" = "$SHA" ] \
+              || { echo "::error::parts in $src do not reassemble to the signed APK"; return 1; }
+            "$BT/apksigner" verify --print-certs "$reassembled" > "$W/reassembled-certs.txt" || return 1
+            grep -qi "SHA-256 digest: $EXPECTED_CERT_SHA256" "$W/reassembled-certs.txt" || return 1
+            echo "verified: 10 parts in $src reassemble to the signed APK (sha256 $SHA, release key)"
+          }
+          verify_parts download
+
+          {
+            echo "### Signed APK v$VER"
+            echo ""
+            echo "- APK SHA-256: \`$SHA\`"
+            echo "- Signer cert SHA-256: \`$EXPECTED_CERT_SHA256\`"
+            echo "- Parts: \`download/apk-v$VER.part01.b64\` .. \`part10.b64\` (verified: reassemble to the signed APK)"
+            echo "- Installs over the previous release: same package ($EXPECTED_PACKAGE), same signing key, versionCode $VER"
+            echo ""
+            echo "Update download/index.html: part prefix, file name and the footer hash."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # --- Publish, then verify what actually landed on origin/main -----
+          git config user.name "Hanouti release bot"
+          git config user.email "chajiahamza@users.noreply.github.com"
+          git add "download/apk-v$VER".part*.b64
+          if git diff --cached --quiet; then
+            echo "parts unchanged, nothing to commit"
+          else
+            git commit -m "APK v$VER signed with the release key (sha256 $SHA)"
+            pushed=0
+            for try in 1 2 3; do
+              if git push origin HEAD:main; then pushed=1; break; fi
+              echo "push rejected (attempt $try), rebasing onto latest origin/main..."
+              git fetch origin main
+              git rebase origin/main
+            done
+            [ "$pushed" -eq 1 ] || { echo "::error::could not push signed parts"; exit 1; }
+          fi
+
+          git fetch origin main
+          verify_parts origin/main
+          echo "done: APK v$VER published and verified on origin/main"
